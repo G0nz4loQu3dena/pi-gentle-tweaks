@@ -1,0 +1,453 @@
+// Sandbox tests for setup.sh. Every run uses a temporary HOME, a temporary
+// PI_CODING_AGENT_DIR and a stub `pi` (PI_BIN) that records its argv; the real
+// ~/.pi, shell rc files and Pi CLI are never touched.
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const SETUP = path.resolve(here, "../../setup.sh");
+const DEFAULT_SOURCE = "git:github.com/G0nz4loQu3dena/pi-gentle-tweaks";
+const BEGIN = "# >>> pi-gentle-tweaks >>>";
+const END = "# <<< pi-gentle-tweaks <<<";
+const BLOCK = `${BEGIN}\nexport GENTLE_PI_SHELL=off\n${END}\n`;
+
+const STUB = `#!/usr/bin/env node
+const fs = require("fs");
+const path = require("path");
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.STUB_PI_LOG, JSON.stringify(args) + "\\n");
+if (args[0] === "--version") { console.log(process.env.STUB_PI_VERSION || "1.7.0"); process.exit(0); }
+const agent = process.env.PI_CODING_AGENT_DIR;
+const file = path.join(agent, "settings.json");
+const read = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {});
+const src = (p) => (typeof p === "string" ? p : p.source);
+if (args[0] === "install") {
+  if (process.env.STUB_PI_FAIL === "1") { console.error("stub install failure"); process.exit(1); }
+  const s = read();
+  s.packages = s.packages || [];
+  if (!s.packages.some((p) => src(p) === args[1])) s.packages.push(args[1]);
+  fs.mkdirSync(agent, { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(s, null, 2) + "\\n");
+  if (args[1] === "npm:gentle-pi") {
+    const dir = path.join(agent, "npm", "node_modules", "gentle-pi");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "gentle-pi", version: "5.1.0" }));
+  }
+  console.log("Installed " + args[1]);
+} else if (args[0] === "remove") {
+  const s = read();
+  s.packages = (s.packages || []).filter((p) => src(p) !== args[1]);
+  fs.writeFileSync(file, JSON.stringify(s, null, 2) + "\\n");
+  console.log("Removed " + args[1]);
+}
+`;
+
+const roots: string[] = [];
+after(() => {
+	for (const r of roots) fs.rmSync(r, { recursive: true, force: true });
+});
+
+type SandboxOptions = {
+	settings?: unknown | string | null;
+	gentlePiVersion?: string;
+	duplicates?: string[];
+	shell?: string;
+	rc?: string;
+	backup?: string;
+	config?: string;
+};
+
+function sandbox(opts: SandboxOptions = {}) {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pgt-setup-"));
+	roots.push(root);
+	const home = path.join(root, "home");
+	const agent = path.join(root, "agent");
+	const bin = path.join(root, "bin");
+	for (const d of [home, agent, bin]) fs.mkdirSync(d, { recursive: true });
+	const stub = path.join(bin, "pi");
+	fs.writeFileSync(stub, STUB, { mode: 0o755 });
+	const log = path.join(bin, "pi.log");
+	const settings = path.join(agent, "settings.json");
+	if (opts.settings !== null) {
+		const value = opts.settings === undefined ? { theme: "dark", packages: [] } : opts.settings;
+		fs.writeFileSync(settings, typeof value === "string" ? value : JSON.stringify(value, null, 2) + "\n");
+	}
+	if (opts.gentlePiVersion) {
+		const dir = path.join(agent, "npm", "node_modules", "gentle-pi");
+		fs.mkdirSync(dir, { recursive: true });
+		fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "gentle-pi", version: opts.gentlePiVersion }));
+	}
+	for (const name of opts.duplicates ?? []) {
+		fs.mkdirSync(path.join(agent, "extensions", name), { recursive: true });
+		fs.writeFileSync(path.join(agent, "extensions", name, "index.ts"), `// ${name}\n`);
+	}
+	const shell = opts.shell ?? "/bin/zsh";
+	const rcName = path.basename(shell) === "bash" ? ".bashrc" : ".zshrc";
+	const rc = path.join(home, rcName);
+	if (opts.rc !== undefined) fs.writeFileSync(rc, opts.rc);
+	if (opts.backup !== undefined) fs.writeFileSync(settings + ".pi-gentle-tweaks.bak", opts.backup);
+	if (opts.config !== undefined) fs.writeFileSync(path.join(agent, "gentle-tweaks.json"), opts.config);
+	const env: Record<string, string> = {
+		PATH: process.env.PATH ?? "/usr/bin:/bin",
+		HOME: home,
+		PI_CODING_AGENT_DIR: agent,
+		PI_BIN: stub,
+		SHELL: shell,
+		STUB_PI_LOG: log,
+		TMPDIR: os.tmpdir(),
+	};
+	return { root, home, agent, bin, stub, log, settings, rc, backup: settings + ".pi-gentle-tweaks.bak", env };
+}
+
+type Box = ReturnType<typeof sandbox>;
+
+function run(box: Box, args: string[], extraEnv: Record<string, string> = {}) {
+	const r = spawnSync("bash", [SETUP, ...args], {
+		env: { ...box.env, ...extraEnv },
+		input: "",
+		encoding: "utf8",
+	});
+	return { code: r.status, out: r.stdout, err: r.stderr };
+}
+
+function calls(box: Box): string[][] {
+	if (!fs.existsSync(box.log)) return [];
+	return fs
+		.readFileSync(box.log, "utf8")
+		.split("\n")
+		.filter(Boolean)
+		.map((l) => JSON.parse(l));
+}
+
+function hashTree(...dirs: string[]): string {
+	const h = createHash("sha256");
+	const walk = (dir: string) => {
+		for (const name of fs.readdirSync(dir).sort()) {
+			const p = path.join(dir, name);
+			const st = fs.lstatSync(p);
+			h.update(`${p}|${st.mode}|`);
+			if (st.isSymbolicLink()) h.update(fs.readlinkSync(p));
+			else if (st.isDirectory()) walk(p);
+			else h.update(fs.readFileSync(p));
+		}
+	};
+	for (const d of dirs) walk(d);
+	return h.digest("hex");
+}
+
+const snapshot = (box: Box) => hashTree(box.home, box.agent);
+const countBlocks = (text: string) => text.split("\n").filter((l) => l === BEGIN).length;
+const migratedDirs = (box: Box) => fs.readdirSync(box.agent).filter((n) => n.startsWith("pi-gentle-tweaks-migrated-"));
+
+function configured(): SandboxOptions {
+	return {
+		settings: {
+			packages: [
+				{ source: "npm:gentle-pi@5.1.0", extensions: ["-extensions/startup-banner.ts"] },
+				"npm:gentle-engram",
+				DEFAULT_SOURCE,
+			],
+		},
+		gentlePiVersion: "5.1.0",
+		rc: `export FOO=1\n${BLOCK}`,
+		backup: "{}\n",
+	};
+}
+
+// ------------------------------------------------------------------ usage
+
+test("usage errors exit 2 and --help exits 0", () => {
+	const box = sandbox();
+	for (const args of [[], ["bogus"], ["doctor", "--nope"], ["apply", "--source"], ["verify", "--restore-settings"], ["doctor", "apply"]]) {
+		const r = run(box, args);
+		assert.equal(r.code, 2, `args ${JSON.stringify(args)}: ${r.err}`);
+		assert.match(r.err, /^Error: /);
+	}
+	const help = run(box, ["--help"]);
+	assert.equal(help.code, 0);
+	assert.match(help.out, /^Usage: \.\/setup\.sh <command> \[options\]/);
+	assert.match(help.out, /--source <pi-source>/);
+	assert.deepEqual(calls(box), []);
+});
+
+// ----------------------------------------------------------------- doctor
+
+test("doctor on a fresh system is read-only and plans every step", () => {
+	const box = sandbox({ rc: "export FOO=1\n" });
+	const before = snapshot(box);
+	const r = run(box, ["doctor"]);
+	assert.equal(r.code, 0, r.out);
+	assert.equal(snapshot(box), before, "doctor must not modify files");
+	assert.match(r.out, /\[ok\]   Pi: .* \(version 1\.7\.0\)/);
+	assert.match(r.out, /\[ok\]   settings\.json: valid JSON/);
+	assert.match(r.out, /\[warn\] gentle-pi: not configured \(apply installs npm:gentle-pi\)/);
+	assert.match(r.out, /\[info\] gentle-engram: not configured \(optional\)/);
+	assert.match(r.out, /\[info\] pi-gentle-tweaks: not installed/);
+	assert.match(r.out, /\[info\] shell: zsh, block missing in /);
+	assert.match(r.out, /\[ok\]   user config: .* absent \(defaults apply\)/);
+	assert.ok(r.out.includes(`  1. Back up ${box.settings} to ${box.backup}`));
+	assert.ok(r.out.includes("  2. Install gentle-pi: pi install npm:gentle-pi"));
+	assert.ok(r.out.includes(`  3. Install this package: pi install ${DEFAULT_SOURCE}`));
+	assert.ok(r.out.includes(`  4. Add 'export GENTLE_PI_SHELL=off' block to ${box.rc}`));
+	assert.ok(r.out.includes("  5. Restart pi to load the changes"));
+	assert.deepEqual(calls(box), [["--version"]]);
+});
+
+test("doctor on an already configured system plans nothing", () => {
+	const box = sandbox(configured());
+	const before = snapshot(box);
+	const r = run(box, ["doctor"]);
+	assert.equal(r.code, 0, r.out);
+	assert.equal(snapshot(box), before);
+	assert.match(r.out, /\[ok\]   gentle-pi: configured in settings\.json/);
+	assert.match(r.out, /\[ok\]   gentle-pi: installed \(version 5\.1\.0\)/);
+	assert.match(r.out, /\[info\] gentle-engram: configured/);
+	assert.match(r.out, /\[ok\]   pi-gentle-tweaks: already configured in settings\.json/);
+	assert.match(r.out, /\[ok\]   shell: zsh, block present in /);
+	assert.ok(r.out.includes("  (nothing to do - already applied)"));
+});
+
+test("doctor reports local duplicate copies and plans their migration", () => {
+	const box = sandbox({ ...configured(), duplicates: ["gentle-tweaks", "usage-footer"] });
+	const before = snapshot(box);
+	const r = run(box, ["doctor"]);
+	assert.equal(r.code, 0, r.out);
+	assert.equal(snapshot(box), before);
+	for (const name of ["gentle-tweaks", "usage-footer"]) {
+		const p = path.join(box.agent, "extensions", name);
+		assert.ok(r.out.includes(`[warn] local duplicate copy: ${p} (apply moves it to a migration backup)`));
+		assert.ok(r.out.includes(`Move local duplicate ${p} to ${box.agent}/pi-gentle-tweaks-migrated-<timestamp>/`));
+	}
+	assert.ok(r.out.includes("  3. Restart pi to load the changes"));
+});
+
+test("doctor on an unsupported shell prints manual instructions", () => {
+	const box = sandbox({ shell: "/usr/bin/fish" });
+	const before = snapshot(box);
+	const r = run(box, ["doctor"]);
+	assert.equal(r.code, 0, r.out);
+	assert.equal(snapshot(box), before);
+	assert.match(r.out, /\[warn\] shell: fish not supported automatically \(zsh and bash only\)/);
+	assert.ok(r.out.includes("  export GENTLE_PI_SHELL=off"));
+	assert.match(r.out, /Manual step: add 'export GENTLE_PI_SHELL=off' to your fish startup file/);
+	assert.doesNotMatch(r.out, /block to /);
+});
+
+test("doctor warns on untested versions without failing", () => {
+	const box = sandbox({ ...configured(), gentlePiVersion: "5.0.0" });
+	const r = run(box, ["doctor"], { STUB_PI_VERSION: "1.8.0" });
+	assert.equal(r.code, 0, r.out);
+	assert.match(r.out, /\[warn\] Pi: .* \(version 1\.8\.0; tested with 1\.7\.0\)/);
+	assert.match(r.out, /\[warn\] gentle-pi: installed \(version 5\.0\.0; tested with 5\.1\.0\)/);
+});
+
+test("doctor fails when Pi is missing or settings.json is invalid, still read-only", () => {
+	const missing = sandbox();
+	const before = snapshot(missing);
+	const r1 = run(missing, ["doctor"], { PI_BIN: path.join(missing.root, "nope", "pi") });
+	assert.equal(r1.code, 1);
+	assert.match(r1.out, /\[fail\] Pi: not found/);
+	assert.match(r1.out, /curl -fsSL https:\/\/pi\.dev\/install\.sh \| sh/);
+	assert.equal(snapshot(missing), before);
+
+	const invalid = sandbox({ settings: "{ not json" });
+	const before2 = snapshot(invalid);
+	const r2 = run(invalid, ["doctor"]);
+	assert.equal(r2.code, 1);
+	assert.match(r2.out, /\[fail\] settings\.json: invalid JSON/);
+	assert.equal(snapshot(invalid), before2);
+});
+
+test("doctor warns about an invalid user config", () => {
+	const box = sandbox({ ...configured(), config: "{ nope" });
+	const r = run(box, ["doctor"]);
+	assert.equal(r.code, 0);
+	assert.match(r.out, /\[warn\] user config: .*gentle-tweaks\.json is invalid JSON \(defaults are used\)/);
+});
+
+// ------------------------------------------------------------------ apply
+
+test("apply installs, migrates, writes the rc block, and is idempotent", () => {
+	const original = JSON.stringify({ theme: "dark", packages: [] }, null, 2) + "\n";
+	const box = sandbox({ rc: "export FOO=1", duplicates: ["gentle-tweaks", "usage-footer"] });
+	const r = run(box, ["apply", "--yes"]);
+	assert.equal(r.code, 0, r.out + r.err);
+	assert.deepEqual(calls(box), [
+		["install", "npm:gentle-pi"],
+		["install", DEFAULT_SOURCE],
+	]);
+	assert.ok(r.out.includes(`gentle-pi is missing; running: ${box.stub} install npm:gentle-pi`));
+	assert.ok(r.out.includes(`Running: ${box.stub} install ${DEFAULT_SOURCE}`));
+	assert.match(r.out, /Restart pi/);
+	assert.equal(fs.readFileSync(box.backup, "utf8"), original);
+	const migrated = migratedDirs(box);
+	assert.equal(migrated.length, 1);
+	assert.match(migrated[0], /^pi-gentle-tweaks-migrated-\d{8}-\d{6}/);
+	assert.deepEqual(fs.readdirSync(path.join(box.agent, migrated[0])).sort(), ["gentle-tweaks", "usage-footer"]);
+	assert.equal(fs.existsSync(path.join(box.agent, "extensions", "gentle-tweaks")), false);
+	assert.equal(fs.existsSync(path.join(box.agent, "extensions", "usage-footer")), false);
+	assert.equal(fs.readFileSync(box.rc, "utf8"), `export FOO=1\n${BLOCK}`);
+
+	const before = snapshot(box);
+	const again = run(box, ["apply", "--yes"]);
+	assert.equal(again.code, 0, again.out);
+	assert.match(again.out, /Already applied; nothing to do\./);
+	assert.equal(snapshot(box), before, "second apply must change nothing");
+	assert.equal(calls(box).length, 2);
+	assert.equal(countBlocks(fs.readFileSync(box.rc, "utf8")), 1);
+	assert.equal(migratedDirs(box).length, 1);
+});
+
+test("apply never overwrites an existing settings backup", () => {
+	const box = sandbox({ backup: "OLD BACKUP\n" });
+	const r = run(box, ["apply", "--yes"]);
+	assert.equal(r.code, 0, r.out);
+	assert.equal(fs.readFileSync(box.backup, "utf8"), "OLD BACKUP\n");
+});
+
+test("apply with a local --source passes its absolute path to pi install", () => {
+	const box = sandbox({ settings: { packages: ["npm:gentle-pi"] }, gentlePiVersion: "5.1.0" });
+	const src = path.join(box.root, "src", "pi-gentle-tweaks");
+	fs.mkdirSync(src, { recursive: true });
+	const r = run(box, ["apply", "--source", src, "--yes"]);
+	assert.equal(r.code, 0, r.out);
+	assert.deepEqual(calls(box), [["install", fs.realpathSync(src)]]);
+	const again = run(box, ["apply", "--source", src, "--yes"]);
+	assert.match(again.out, /Already applied; nothing to do\./);
+	assert.equal(calls(box).length, 1);
+});
+
+test("apply writes the block to ~/.bashrc for bash", () => {
+	const box = sandbox({ shell: "/bin/bash" });
+	const r = run(box, ["apply", "--yes"]);
+	assert.equal(r.code, 0, r.out);
+	assert.equal(fs.readFileSync(path.join(box.home, ".bashrc"), "utf8"), BLOCK);
+	assert.equal(fs.existsSync(path.join(box.home, ".zshrc")), false);
+});
+
+test("apply refuses without --yes when stdin is not a terminal", () => {
+	const box = sandbox({ duplicates: ["gentle-tweaks"] });
+	const before = snapshot(box);
+	const r = run(box, ["apply"]);
+	assert.equal(r.code, 1);
+	assert.match(r.out, /Refusing to continue: stdin is not a terminal\. Re-run with --yes to confirm\./);
+	assert.equal(snapshot(box), before);
+	assert.deepEqual(calls(box), []);
+});
+
+test("apply without Pi prints install guidance and changes nothing", () => {
+	const box = sandbox();
+	const before = snapshot(box);
+	const r = run(box, ["apply", "--yes"], { PI_BIN: path.join(box.root, "nope", "pi") });
+	assert.equal(r.code, 1);
+	assert.match(r.out, /Pi was not found/);
+	assert.match(r.out, /curl -fsSL https:\/\/pi\.dev\/install\.sh \| sh/);
+	assert.match(r.out, /This setup never installs Pi itself\./);
+	assert.equal(snapshot(box), before);
+});
+
+test("apply fails with exit 1 when pi install fails", () => {
+	const box = sandbox();
+	const r = run(box, ["apply", "--yes"], { STUB_PI_FAIL: "1" });
+	assert.equal(r.code, 1);
+	assert.match(r.out, /\[fail\] pi install npm:gentle-pi failed\./);
+});
+
+// ----------------------------------------------------------------- verify
+
+test("verify passes after apply", () => {
+	const box = sandbox();
+	assert.equal(run(box, ["apply", "--yes"]).code, 0);
+	const r = run(box, ["verify"]);
+	assert.equal(r.code, 0, r.out);
+	assert.doesNotMatch(r.out, /^FAIL/m);
+	for (const line of [
+		"PASS Pi found",
+		"PASS settings.json is valid JSON",
+		"PASS settings.json backup exists",
+		"PASS gentle-pi configured in settings.json",
+		"PASS pi-gentle-tweaks configured in settings.json",
+		"PASS no local duplicate copies",
+		"PASS GENTLE_PI_SHELL block present",
+		"PASS user config absent (defaults apply)",
+	]) {
+		assert.ok(r.out.includes(line), `missing: ${line}\n${r.out}`);
+	}
+});
+
+test("verify fails on a fresh system, duplicates and an invalid config", () => {
+	const fresh = sandbox();
+	const r1 = run(fresh, ["verify"]);
+	assert.equal(r1.code, 1);
+	assert.match(r1.out, /^FAIL pi-gentle-tweaks configured in settings\.json$/m);
+	assert.match(r1.out, /^FAIL gentle-pi configured in settings\.json$/m);
+	assert.match(r1.out, /^FAIL GENTLE_PI_SHELL block present/m);
+	assert.match(r1.out, /^FAIL settings\.json backup exists/m);
+
+	const dup = sandbox({ ...configured(), duplicates: ["usage-footer"] });
+	const r2 = run(dup, ["verify"]);
+	assert.equal(r2.code, 1);
+	assert.match(r2.out, /^FAIL no local duplicate copies/m);
+
+	const cfg = sandbox({ ...configured(), config: "{ nope" });
+	const r3 = run(cfg, ["verify"]);
+	assert.equal(r3.code, 1);
+	assert.match(r3.out, /^FAIL user config is valid JSON/m);
+
+	const ok = sandbox({ ...configured(), config: '{"gentleShell":"off"}' });
+	const r4 = run(ok, ["verify"]);
+	assert.equal(r4.code, 0, r4.out);
+	assert.match(r4.out, /^PASS user config is valid JSON/m);
+});
+
+// -------------------------------------------------------------- uninstall
+
+test("uninstall calls pi remove and removes only the rc block", () => {
+	const box = sandbox({ rc: "export FOO=1\n", duplicates: ["gentle-tweaks"] });
+	assert.equal(run(box, ["apply", "--yes"]).code, 0);
+	fs.appendFileSync(box.rc, "export BAR=2\n");
+	const r = run(box, ["uninstall", "--yes"]);
+	assert.equal(r.code, 0, r.out);
+	assert.deepEqual(calls(box).at(-1), ["remove", DEFAULT_SOURCE]);
+	assert.equal(fs.readFileSync(box.rc, "utf8"), "export FOO=1\nexport BAR=2\n");
+	const settings = JSON.parse(fs.readFileSync(box.settings, "utf8"));
+	assert.deepEqual(settings.packages, ["npm:gentle-pi"]);
+	assert.ok(fs.existsSync(box.backup), "backup is kept");
+	assert.equal(migratedDirs(box).length, 1, "migrated backups are never deleted");
+	assert.match(r.out, /Removed the pi-gentle-tweaks block from /);
+	assert.match(r.out, /Migrated backups are kept \(never deleted\):/);
+	assert.match(r.out, /restore with: \.\/setup\.sh uninstall --restore-settings/);
+});
+
+test("uninstall refuses without --yes when stdin is not a terminal", () => {
+	const box = sandbox(configured());
+	const before = snapshot(box);
+	const r = run(box, ["uninstall"]);
+	assert.equal(r.code, 1);
+	assert.match(r.out, /Refusing to continue/);
+	assert.equal(snapshot(box), before);
+	assert.deepEqual(calls(box), []);
+});
+
+test("uninstall --restore-settings restores settings.json from the backup", () => {
+	const box = sandbox();
+	const original = fs.readFileSync(box.settings, "utf8");
+	assert.equal(run(box, ["apply", "--yes"]).code, 0);
+	const r = run(box, ["uninstall", "--yes", "--restore-settings"]);
+	assert.equal(r.code, 0, r.out);
+	assert.equal(fs.readFileSync(box.settings, "utf8"), original);
+	assert.match(r.out, /Restored .*settings\.json from /);
+	assert.ok(fs.existsSync(box.backup));
+
+	const nobackup = sandbox(configured());
+	fs.rmSync(nobackup.backup);
+	const r2 = run(nobackup, ["uninstall", "--yes", "--restore-settings"]);
+	assert.equal(r2.code, 1);
+	assert.match(r2.out, /No backup at .*; settings\.json was not restored\./);
+});
