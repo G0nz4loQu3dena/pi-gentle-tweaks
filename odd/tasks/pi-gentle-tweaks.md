@@ -1,0 +1,85 @@
+# pi-gentle-tweaks — public Pi package
+
+Turn the local `gentle-tweaks` and `usage-footer` Pi extensions into a public, generic, installable Pi package with a safe setup flow (agent-driven or manual).
+Repo: `/Volumes/Workspace/40.- workshop/github/g0nz4loqu3dena/repositories/pi-gentle-tweaks`, branch `feat/generic-package`. Baseline import: commit `1732c80` on `main`.
+
+## Specs
+
+S1. Scope — user: "repo publico, si, incluimos tambien usage-footer". The repo is public and ships both extensions (`extensions/gentle-tweaks`, `extensions/usage-footer`).
+
+S2. Generic — user: "la idea es volver lo más generico posible, en el sentido de que cualquier persona lo pueda instalar". No personal paths, usernames, secrets or machine-specific values in code, tests or docs. Nothing personal (e.g. `~/.agents/skills/_shared/provider-defect-report.md`) in defaults.
+
+S3. Preflight — user: "si lo ejecuta un agente verifique primero el repo de gentle-ai si es que de algo depende cambiar la configuracion o que si debe validar la configuracion pi del sistema". A read-only `doctor` step validates the system before any change and prints a plan; it changes nothing.
+
+S4. Manual path — user: "o igual si no ejecuta un agente, pues el paso a paso de este mismo". The docs give the same steps for a human, using the same commands as the agent path.
+
+S5. Default preset and prerequisites — user: "Si, mi configuracion sería, la documentación en inglés total y se entiende o se supone o dar a suponer que esta configuracion ya se entiende que el usuario quiera instalar pi y gentle-pi instalados, sino, pues guiarlo o de igual forma indicar en la documentacion que se instalará." Defaults reproduce the owner's configuration (see Contract C2). The package targets users of Pi + gentle-pi; setup guides the user to install Pi if missing and installs gentle-pi if missing, and the docs say so up front.
+
+S6. Shell variable — user: "directo off". `apply` writes `export GENTLE_PI_SHELL=off` to the user's shell rc directly (no prompt), inside a marked, idempotent block that `uninstall` removes.
+
+S7. Language — user: "Inglés". All docs, messages, comments and identifiers in English.
+
+S8. Gap coverage (owner-approved design constraints from the gap analysis):
+ a. The extension never adds or installs packages; it only filters an existing gentle-pi entry.
+ b. Personal values live in a user config file, not in code.
+ c. setup detects and migrates (with backup) local copies in `<agentDir>/extensions/{gentle-tweaks,usage-footer}` to avoid double loading.
+ d. Backup of `settings.json` before the first modification; `uninstall` documents and offers restore.
+ e. Declared tested versions; doctor warns on mismatch, does not block.
+ f. Host packages (`@earendil-works/*`) only as `peerDependencies: "*"`; runtime deps (`@narumitw/pi-usage`) in `dependencies` (Pi docs/packages.md:100-114).
+ g. Shell rc: detect zsh/bash; others get printed manual instructions.
+ h. `settings.json` writes are atomic (tmp + rename).
+ i. macOS and Linux supported; Windows documented as unsupported.
+ j. Untrusted-project behavior and project-override warnings preserved (Pi resolver based, never reimplemented rules).
+
+## Contract (shared by all units)
+
+C1. Layout:
+```
+package.json                      # T1 (parent)
+extensions/gentle-tweaks/         # T2
+extensions/usage-footer/          # T3
+setup.sh                          # T4  (bash, macOS/Linux)
+test/setup/                       # T4
+README.md, LICENSE, .github/      # T5
+```
+Root `package.json`: `name: "pi-gentle-tweaks"`, `type: module`, `license: MIT`, `pi.extensions: ["./extensions/gentle-tweaks/index.ts", "./extensions/usage-footer/index.ts"]`, `peerDependencies` `@earendil-works/pi-coding-agent` and `@earendil-works/pi-tui` = `"*"`, `dependencies` `@narumitw/pi-usage` (version from usage-footer), script `test` running all `node --experimental-strip-types --test` suites. Sub-folder `package.json` files are removed.
+
+C2. User config file: `<agentDir>/gentle-tweaks.json` where `agentDir = $PI_CODING_AGENT_DIR || ~/.pi/agent`. Absent file = defaults. Unknown keys ignored; invalid JSON = defaults + one warning. Schema and defaults:
+```json
+{
+  "gentleShell": "off",
+  "statusLine": true,
+  "projectWarnings": true,
+  "settings": {
+    "values": { "tuiMode": "regular", "quietStartup": "header" },
+    "lists": { "extensions": ["-builtin:codemode"] },
+    "packageFilters": { "npm:gentle-pi": { "extensions": ["-extensions/startup-banner.ts"] } }
+  }
+}
+```
+`settings` replaces defaults per sub-key when present (`values`, `lists`, `packageFilters` each replace their default object). `packageFilters` only applies to entries already present in `settings.json` (matched by package name ignoring `@version`); never adds packages. `gentleShell: "off"` sets `process.env.GENTLE_PI_SHELL="off"` only if unset; `"keep"` does nothing.
+
+C3. Settings backup: before the first write ever, copy `settings.json` to `settings.json.pi-gentle-tweaks.bak` if that file does not exist. Writes are atomic.
+
+C4. setup.sh commands: `./setup.sh doctor|apply|verify|uninstall [--source <pi-source>] [--yes]`. Default source `git:github.com/G0nz4loQu3dena/pi-gentle-tweaks`; `--source <local path>` for development. Exit 0 ok, 1 problem found/failed, 2 usage. Shell block markers: `# >>> pi-gentle-tweaks >>>` / `# <<< pi-gentle-tweaks <<<`. Migration backup dir: `<agentDir>/pi-gentle-tweaks-migrated-<timestamp>/`.
+
+C5. Tested versions: Pi `1.7.0`, gentle-pi `5.1.0`.
+
+## Tasks
+
+T1. S1, C1 — Bootstrap repo, baseline import, root package.json, spec. Route: parent inline. Commit: pending.
+T2. S2, S5, S7, S8a/b/d/h/j, C2, C3 — Generic gentle-tweaks (config file, filter-only packages, backup, atomic write, English) + tests. Route: worker. Commit: pending.
+T3. S1, S2, S7, S8f — Generic usage-footer (English, no personal paths, package integration) + tests. Route: worker. Commit: pending.
+T4. S3, S4, S5, S6, S8c/d/e/g/i, C4 — setup.sh doctor/apply/verify/uninstall + sandbox-HOME tests. Route: worker. Commit: pending.
+T5. S4, S5, S7, S8e/i — README (agent block + manual steps + uninstall + versions), LICENSE (MIT), CI workflow. Route: after T2–T4. Commit: pending.
+T6. S8 all — Independent verification of the whole package. Route: gentle-ai-verify. Commit: n/a.
+T7. Migrate owner's machine (doctor → apply with local source → verify; owner config file keeps skills exclusion). Route: parent, needs owner confirmation (live environment). Commit: n/a.
+T8. Publish public GitHub repo / push. Route: owner decision. Commit: n/a.
+
+## Log
+
+L1. User request (verbatim): "ok, realiza las pruebas y luego ve la viabilidad de crear un fork y si es posible ahi subir el script este que hacer que las configuraciones que hacemos puedan persistir, donde en la doc de ese fork, pues esten adicionalmente en el setup los pasos para que mediante en ese proceso por ejemplo a un agente decirle que lo ejecute y la configuracion sea automatica, pero eso mismo supongo que sería unicamente para pi, correcto? bueno... OBJETIVO - ejecuta primero las pruebas, luego brindame sobre la propuesta"
+L2. Decision: separate Pi package instead of a gentle-pi fork (gentle-pi is MIT; a fork would require merging every upstream release).
+L3. User (verbatim): "repo publico, si, incluimos tambien usage-footer, lo que sí es que antes, quiero verificar si hay alguna forma de validar que esto que se hará cubra cualquier brecha la cuál pueda traer error o inconsistencia, por ejemplo, en la instalación, si lo ejecuta un agente verifique primero el repo de gentle-ai si es que de algo depende cambiar la configuracion o que si debe validar la configuracion pi del sistema, o igual si no ejecuta un agente, pues el paso a paso de este mismo. creo que el repositorio se crearía en esta ruta: '/Volumes/Workspace/40.- workshop/github/g0nz4loqu3dena/repositories' de ser así. la idea es volver lo más generico posible, en el sentido de que cualquier persona lo pueda instalar"
+L4. User answers: path confirmed as `pi-gentle-tweaks`; defaults = owner config, docs English, assume Pi + gentle-pi wanted, guide or state they will be installed; shell "directo off"; docs "Inglés".
+L5. Evidence: GitHub account from existing repo remote = `G0nz4loQu3dena`. `gentle-ai` CLI not on PATH on the owner machine; Pi 1.7.0, gentle-pi 5.1.0 installed.

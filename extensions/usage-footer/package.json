@@ -1,8 +1,0 @@
-{
-  "name": "local-usage-footer",
-  "private": true,
-  "type": "module",
-  "pi": { "extensions": ["./index.ts"] },
-  "dependencies": { "@narumitw/pi-usage": "0.70.4" },
-  "scripts": { "test": "node --experimental-strip-types --test test/*.test.ts" }
-}

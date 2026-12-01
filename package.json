@@ -1,0 +1,22 @@
+{
+  "name": "pi-gentle-tweaks",
+  "version": "0.1.0",
+  "description": "Persistent personal tweaks for Pi + gentle-pi: status line below the editor, quiet startup, regular TUI, and a compact usage footer.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package", "pi", "gentle-pi"],
+  "repository": { "type": "git", "url": "git+https://github.com/G0nz4loQu3dena/pi-gentle-tweaks.git" },
+  "pi": {
+    "extensions": ["./extensions/gentle-tweaks/index.ts", "./extensions/usage-footer/index.ts"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "dependencies": {
+    "@narumitw/pi-usage": "0.70.4"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test 'extensions/**/*.test.ts' 'test/**/*.test.ts'"
+  }
+}
