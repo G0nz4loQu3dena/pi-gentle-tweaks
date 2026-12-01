@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: Check setup.sh syntax
+        run: bash -n setup.sh
+
+      - name: Install shellcheck (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Install shellcheck (macOS)
+        if: runner.os == 'macOS'
+        # Skipped (not failed) when Homebrew is unavailable; Linux always runs shellcheck.
+        run: command -v shellcheck || brew install shellcheck || echo "shellcheck unavailable; skipping on macOS"
+
+      - name: Shellcheck setup.sh
+        run: |
+          if command -v shellcheck >/dev/null; then
+            shellcheck setup.sh
+          else
+            echo "shellcheck not installed; skipped"
+          fi
+
+      - name: Test
+        run: npm test
