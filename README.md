@@ -15,7 +15,7 @@ The extensions never install or add packages. They only adjust settings you alre
 
 This package is for people who use **Pi together with gentle-pi**. Before you start:
 
-- **Pi**. If Pi is missing, `./setup.sh doctor` and `./setup.sh apply` print install instructions and stop. Setup never installs Pi itself. Install it with:
+- **Pi**. If Pi is missing, `./setup.sh doctor` reports `[fail] Pi: not found` with install instructions, finishes its other checks and exits `1`. `./setup.sh apply` prints the install instructions and stops without changing anything. Setup never installs Pi itself. Install it with:
   ```sh
   curl -fsSL https://pi.dev/install.sh | sh
   # or: npm install -g --ignore-scripts @earendil-works/pi-coding-agent
@@ -80,7 +80,18 @@ The manual path uses the same commands as the agent path.
 2. Installs gentle-pi with `pi install npm:gentle-pi` if it is missing.
 3. Moves local duplicate copies (`<agentDir>/extensions/gentle-tweaks` and `<agentDir>/extensions/usage-footer`) to `<agentDir>/pi-gentle-tweaks-migrated-<timestamp>/`, so the extensions are not loaded twice.
 4. Installs this package with `pi install git:github.com/G0nz4loQu3dena/pi-gentle-tweaks`.
-5. Adds `export GENTLE_PI_SHELL=off` to `~/.zshrc` (zsh) or `~/.bashrc` (bash), inside a marked block. For other shells, it prints the lines to add by hand.
+5. Adds `export GENTLE_PI_SHELL=off` to `~/.zshrc` (zsh) or `~/.bashrc` (bash), inside a marked block. For other shells, it prints the lines to add by hand. See [Shell rc file](#shell-rc-file) for login shells and `ZDOTDIR`.
+
+### Shell rc file
+
+Setup picks the file from `$SHELL` and always writes to `~/.zshrc` (zsh) or `~/.bashrc` (bash):
+
+- **bash login shells on macOS** (the default in Terminal.app) read `~/.bash_profile`, not `~/.bashrc`. If your `~/.bash_profile` does not source `~/.bashrc`, the block has no effect in those shells.
+- **zsh with `ZDOTDIR` set** reads `$ZDOTDIR/.zshrc`, not `~/.zshrc`. Copy the block there yourself.
+
+In both cases the extension still sets `GENTLE_PI_SHELL=off` for the Pi process, so Pi behaves the same. Only your terminal sessions miss the variable.
+
+If the rc file has a `# >>> pi-gentle-tweaks >>>` line without a matching `# <<< pi-gentle-tweaks <<<` line after it, setup never edits the file: `doctor`, `apply` and `uninstall` print `[fail] <rc file>: '# >>> pi-gentle-tweaks >>>' at line <n> has no matching '# <<< pi-gentle-tweaks <<<'; fix the file by hand.` and exit `1` (`apply` and `uninstall` change nothing), and `verify` reports `FAIL GENTLE_PI_SHELL block well-formed`. Fix or remove the marker line by hand, then run the command again.
 
 ### Other ways to install
 
@@ -90,7 +101,9 @@ The manual path uses the same commands as the agent path.
   ./setup.sh doctor --source .
   ./setup.sh apply --source . --yes
   ./setup.sh verify --source .
+  ./setup.sh uninstall --source . --yes
   ```
+  Pi stores a local source in `settings.json` as a path relative to `<agentDir>`. Setup resolves each local entry from `<agentDir>` to its real path (symlinks resolved) and compares it with the real path of `--source`, so `verify` passes, running `apply` again does nothing, and `uninstall` runs `pi remove <absolute path>`. Pass the same `--source` to every command: without it, setup looks for the GitHub source, and a different checkout (even one named `pi-gentle-tweaks`) is a different package.
 
 ### setup.sh reference
 
@@ -103,7 +116,7 @@ The manual path uses the same commands as the agent path.
 | `doctor` | Read-only preflight: checks the system and prints the apply plan. |
 | `apply` | Installs gentle-pi (if missing) and this package, migrates local duplicate copies, and adds `GENTLE_PI_SHELL=off` to your shell rc. |
 | `verify` | Static post-install checks (PASS/FAIL for each check). |
-| `uninstall` | Removes this package and the shell rc block. |
+| `uninstall` | Removes this package and the shell rc block. Exits `1` when the source is not configured in `settings.json`. |
 | `--source <pi-source>` | Package source. Default: `git:github.com/G0nz4loQu3dena/pi-gentle-tweaks`. Use a local directory path for development. |
 | `--yes`, `-y` | Skips the confirmation prompt. Required when stdin is not a terminal. |
 | `--restore-settings` | `uninstall` only: restores `settings.json` from `settings.json.pi-gentle-tweaks.bak`. |
@@ -168,7 +181,7 @@ Example: keep every default and also exclude one personal skill:
 | --- | --- | --- |
 | `<agentDir>/settings.json` | `pi install` (run by `apply`) and the extension at load time | Package entries. The configured values, lists and package filters. The extension writes only when something changed, and writes atomically (temp file + rename). |
 | `<agentDir>/settings.json.pi-gentle-tweaks.bak` | `apply` and the extension | A copy of `settings.json`, taken before the first modification. An existing backup is never overwritten. |
-| `~/.zshrc` or `~/.bashrc` | `apply` / `uninstall` | A block between `# >>> pi-gentle-tweaks >>>` and `# <<< pi-gentle-tweaks <<<` that holds `export GENTLE_PI_SHELL=off`. `apply` adds it once and `uninstall` removes only that block. |
+| `~/.zshrc` or `~/.bashrc` | `apply` / `uninstall` | A block between `# >>> pi-gentle-tweaks >>>` and `# <<< pi-gentle-tweaks <<<` that holds `export GENTLE_PI_SHELL=off`. `apply` adds it once and `uninstall` removes only that block. A begin marker without its end marker is never edited (see [Shell rc file](#shell-rc-file)). |
 | `<agentDir>/pi-gentle-tweaks-migrated-<timestamp>/` | `apply` | Local duplicate copies that were moved out of `<agentDir>/extensions`. Never deleted. |
 | `<agentDir>/gentle-tweaks.json` | You | Optional user config. Setup only reads it. |
 
@@ -181,8 +194,8 @@ Example: keep every default and also exclude one personal skill:
 
 `uninstall` prints its plan and asks for confirmation. Then it:
 
-- runs `pi remove <source>`. If you installed with `--source <local path>`, pass the same `--source` to `uninstall`.
-- removes the marked block from your shell rc.
+- runs `pi remove <source>`. If you installed with `--source <local path>`, pass the same `--source` to `uninstall`; it runs `pi remove` with that directory's absolute path. If the source is not configured in `settings.json`, it prints `[fail] <source> is not configured in settings.json; nothing to remove with pi remove.`, skips `pi remove`, still does the steps below, and exits `1`.
+- removes the marked block from your shell rc. If a begin marker has no end marker, it stops before changing anything and exits `1` (see [Shell rc file](#shell-rc-file)).
 - with `--restore-settings`, restores `settings.json` from `settings.json.pi-gentle-tweaks.bak`. Without the flag, it keeps the backup and tells you how to restore it.
 - lists the `pi-gentle-tweaks-migrated-*` directories. They are kept, never deleted. To go back to your old local copies, move them back into `<agentDir>/extensions/` yourself.
 
@@ -195,7 +208,7 @@ Example: keep every default and also exclude one personal skill:
 - **Extensions load twice, or there are duplicate statuses/footers.** Old local copies in `<agentDir>/extensions/gentle-tweaks` or `<agentDir>/extensions/usage-footer` are loaded next to the package. Run `./setup.sh doctor`: it reports them, and `./setup.sh apply` moves them to `<agentDir>/pi-gentle-tweaks-migrated-<timestamp>/`.
 - **"could not move the status line"**. Pi's internal API changed (likely an untested Pi version). The statuses stay in gentle-pi's default layout. Everything else works.
 - **Invalid `gentle-tweaks.json` warning**. Fix the JSON. Until you do, the defaults are used. `./setup.sh doctor` and `./setup.sh verify` also check the file.
-- **`GENTLE_PI_SHELL` is not off in your terminal**. Open a new shell after `apply`. On shells other than zsh and bash, add the block printed by `doctor` yourself.
+- **`GENTLE_PI_SHELL` is not off in your terminal**. Open a new shell after `apply`. On shells other than zsh and bash, add the block printed by `doctor` yourself. For macOS bash login shells (`~/.bash_profile`) and zsh with `ZDOTDIR`, see [Shell rc file](#shell-rc-file).
 
 ## Development
 

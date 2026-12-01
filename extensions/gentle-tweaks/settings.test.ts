@@ -1,7 +1,7 @@
 // Run from the repo root: node --experimental-strip-types --test extensions/gentle-tweaks/*.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defaultConfig } from "./config.ts";
@@ -152,6 +152,21 @@ test("enforceSettingsFile: backs up the original once, writes valid JSON, leaves
 	writeFileSync(file, JSON.stringify({ tuiMode: "fullscreen" }));
 	assert.deepEqual(enforceSettingsFile(dir, defaultConfig().settings), ["tuiMode", "quietStartup", "extensions"]);
 	assert.equal(readFileSync(file + BACKUP_SUFFIX, "utf8"), original);
+});
+
+test("enforceSettingsFile: writes through a symlinked settings.json", (t) => {
+	const dir = sandbox(t);
+	const file = join(dir, "settings.json");
+	const real = join(dir, "real.json");
+	const original = JSON.stringify({ tuiMode: "fullscreen" });
+	writeFileSync(real, original);
+	symlinkSync("real.json", file);
+	assert.deepEqual(enforceSettingsFile(dir, defaultConfig().settings), ["tuiMode", "quietStartup", "extensions"]);
+	assert.ok(lstatSync(file).isSymbolicLink(), "settings.json is still a symlink");
+	assert.equal(JSON.parse(readFileSync(real, "utf8")).tuiMode, "regular");
+	assert.equal(readFileSync(file + BACKUP_SUFFIX, "utf8"), original);
+	assert.ok(!lstatSync(file + BACKUP_SUFFIX).isSymbolicLink());
+	assert.deepEqual(readdirSync(dir).sort(), ["real.json", "settings.json", "settings.json" + BACKUP_SUFFIX]);
 });
 
 test("writeSettingsFile: keeps an existing backup and writes atomically", (t) => {

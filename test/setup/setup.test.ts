@@ -27,11 +27,15 @@ const agent = process.env.PI_CODING_AGENT_DIR;
 const file = path.join(agent, "settings.json");
 const read = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {});
 const src = (p) => (typeof p === "string" ? p : p.source);
+// Like Pi, local sources are stored relative to the agent dir and matched by resolved path.
+const isLocal = (s) => s.startsWith("/") || s.startsWith(".");
+const key = (s, base) => (isLocal(s) ? "local:" + path.resolve(base, s) : s);
 if (args[0] === "install") {
   if (process.env.STUB_PI_FAIL === "1") { console.error("stub install failure"); process.exit(1); }
   const s = read();
   s.packages = s.packages || [];
-  if (!s.packages.some((p) => src(p) === args[1])) s.packages.push(args[1]);
+  const stored = isLocal(args[1]) ? path.relative(agent, path.resolve(args[1])) || "." : args[1];
+  if (!s.packages.some((p) => key(src(p), agent) === key(args[1], process.cwd()))) s.packages.push(stored);
   fs.mkdirSync(agent, { recursive: true });
   fs.writeFileSync(file, JSON.stringify(s, null, 2) + "\\n");
   if (args[1] === "npm:gentle-pi") {
@@ -42,7 +46,7 @@ if (args[0] === "install") {
   console.log("Installed " + args[1]);
 } else if (args[0] === "remove") {
   const s = read();
-  s.packages = (s.packages || []).filter((p) => src(p) !== args[1]);
+  s.packages = (s.packages || []).filter((p) => key(src(p), agent) !== key(args[1], process.cwd()));
   fs.writeFileSync(file, JSON.stringify(s, null, 2) + "\\n");
   console.log("Removed " + args[1]);
 }
@@ -323,6 +327,109 @@ test("apply with a local --source passes its absolute path to pi install", () =>
 	assert.equal(calls(box).length, 1);
 });
 
+for (const rel of ["my-checkout", path.join("dir with spaces", "my checkout")]) {
+	test(`local --source stored relative to the agent dir is recognized (${rel})`, () => {
+		const box = sandbox({ settings: { packages: ["npm:gentle-pi"] }, gentlePiVersion: "5.1.0", rc: "export FOO=1\n" });
+		const src = path.join(box.root, "src", rel);
+		fs.mkdirSync(src, { recursive: true });
+		const abs = fs.realpathSync(src);
+		const r = run(box, ["apply", "--source", src, "--yes"]);
+		assert.equal(r.code, 0, r.out);
+		assert.deepEqual(calls(box), [["install", abs]]);
+		const stored = JSON.parse(fs.readFileSync(box.settings, "utf8")).packages;
+		assert.deepEqual(stored, ["npm:gentle-pi", path.relative(box.agent, abs)]);
+		assert.ok(!path.isAbsolute(stored[1]));
+
+		const v = run(box, ["verify", "--source", src]);
+		assert.equal(v.code, 0, v.out);
+		assert.match(v.out, /^PASS pi-gentle-tweaks configured in settings\.json$/m);
+
+		const d = run(box, ["doctor", "--source", src]);
+		assert.equal(d.code, 0, d.out);
+		assert.match(d.out, /\[ok\]   pi-gentle-tweaks: already configured in settings\.json/);
+		assert.ok(d.out.includes("  (nothing to do - already applied)"), d.out);
+
+		const before = snapshot(box);
+		const again = run(box, ["apply", "--source", src, "--yes"]);
+		assert.equal(again.code, 0, again.out);
+		assert.match(again.out, /Already applied; nothing to do\./);
+		assert.equal(snapshot(box), before);
+		assert.deepEqual(calls(box).filter((c) => c[0] !== "--version"), [["install", abs]]);
+
+		const u = run(box, ["uninstall", "--source", src, "--yes"]);
+		assert.equal(u.code, 0, u.out);
+		assert.ok(u.out.includes(`Running: ${box.stub} remove ${abs}`), u.out);
+		assert.deepEqual(calls(box).at(-1), ["remove", abs]);
+		assert.deepEqual(JSON.parse(fs.readFileSync(box.settings, "utf8")).packages, ["npm:gentle-pi"]);
+		assert.equal(fs.readFileSync(box.rc, "utf8"), "export FOO=1\n");
+	});
+}
+
+test("an unrelated local .../pi-gentle-tweaks entry is not this package", () => {
+	const box = sandbox({ settings: { packages: ["npm:gentle-pi", "/elsewhere/pi-gentle-tweaks"] }, gentlePiVersion: "5.1.0" });
+	const d = run(box, ["doctor"]);
+	assert.equal(d.code, 0, d.out);
+	assert.match(d.out, /\[info\] pi-gentle-tweaks: not installed/);
+	assert.ok(d.out.includes(`Install this package: pi install ${DEFAULT_SOURCE}`), d.out);
+
+	const other = path.join(box.root, "other", "pi-gentle-tweaks");
+	fs.mkdirSync(other, { recursive: true });
+	const v = run(box, ["verify", "--source", other]);
+	assert.match(v.out, /^FAIL pi-gentle-tweaks configured in settings\.json$/m);
+});
+
+test("local entries resolve absolute, symlinked and missing paths", () => {
+	const box = sandbox({ ...configured() });
+	const src = path.join(box.root, "src", "my-checkout");
+	fs.mkdirSync(src, { recursive: true });
+	const alias = path.join(box.root, "alias");
+	fs.symlinkSync(src, alias);
+	const write = (entry: string) =>
+		fs.writeFileSync(box.settings, JSON.stringify({ packages: ["npm:gentle-pi", entry] }) + "\n");
+
+	write(alias);
+	assert.match(run(box, ["verify", "--source", src]).out, /^PASS pi-gentle-tweaks configured/m);
+	write(path.relative(box.agent, src));
+	assert.match(run(box, ["verify", "--source", alias]).out, /^PASS pi-gentle-tweaks configured/m);
+	fs.mkdirSync(path.join(box.home, "co"));
+	write("~/co");
+	assert.match(run(box, ["verify", "--source", path.join(box.home, "co")]).out, /^PASS pi-gentle-tweaks configured/m);
+	assert.match(run(box, ["verify", "--source", src]).out, /^FAIL pi-gentle-tweaks configured/m);
+
+	// A deleted checkout is still recognized and removed by its absolute path.
+	const gone = path.join(fs.realpathSync(box.root), "gone", "my-checkout");
+	write(path.relative(box.agent, gone));
+	assert.match(run(box, ["verify", "--source", gone]).out, /^PASS pi-gentle-tweaks configured/m);
+	const u = run(box, ["uninstall", "--source", gone, "--yes"]);
+	assert.equal(u.code, 0, u.out);
+	assert.deepEqual(calls(box).at(-1), ["remove", gone]);
+	assert.deepEqual(JSON.parse(fs.readFileSync(box.settings, "utf8")).packages, ["npm:gentle-pi"]);
+});
+
+test("the default git source matches its https and @ref forms", () => {
+	for (const entry of [
+		`${DEFAULT_SOURCE}@v1`,
+		"https://github.com/G0nz4loQu3dena/pi-gentle-tweaks.git",
+		"git://github.com/G0nz4loQu3dena/pi-gentle-tweaks",
+		"git:git@github.com:G0nz4loQu3dena/pi-gentle-tweaks",
+	]) {
+		const box = sandbox({ ...configured(), settings: { packages: ["npm:gentle-pi", entry] } });
+		const d = run(box, ["doctor"]);
+		assert.match(d.out, /\[ok\]   pi-gentle-tweaks: already configured in settings\.json/, entry);
+	}
+});
+
+test("uninstall of a source that is not configured exits 1 without pi remove", () => {
+	const box = sandbox({ settings: { packages: ["npm:gentle-pi"] }, rc: `export FOO=1\n${BLOCK}` });
+	const src = path.join(box.root, "src", "my-checkout");
+	fs.mkdirSync(src, { recursive: true });
+	const r = run(box, ["uninstall", "--source", src, "--yes"]);
+	assert.equal(r.code, 1, r.out);
+	assert.ok(r.out.includes(`[fail] ${fs.realpathSync(src)} is not configured in settings.json; nothing to remove with pi remove.`), r.out);
+	assert.deepEqual(calls(box), []);
+	assert.deepEqual(JSON.parse(fs.readFileSync(box.settings, "utf8")).packages, ["npm:gentle-pi"]);
+});
+
 test("apply writes the block to ~/.bashrc for bash", () => {
 	const box = sandbox({ shell: "/bin/bash" });
 	const r = run(box, ["apply", "--yes"]);
@@ -423,6 +530,42 @@ test("uninstall calls pi remove and removes only the rc block", () => {
 	assert.match(r.out, /Removed the pi-gentle-tweaks block from /);
 	assert.match(r.out, /Migrated backups are kept \(never deleted\):/);
 	assert.match(r.out, /restore with: \.\/setup\.sh uninstall --restore-settings/);
+});
+
+test("a begin marker without an end marker is never edited", () => {
+	const rc = "a\n# >>> pi-gentle-tweaks >>>\nexport GENTLE_PI_SHELL=off\nkeep\n";
+	const msg = "'# >>> pi-gentle-tweaks >>>' at line 2 has no matching '# <<< pi-gentle-tweaks <<<'; fix the file by hand.";
+
+	const box = sandbox({ ...configured(), rc });
+	const u = run(box, ["uninstall", "--yes"]);
+	assert.equal(u.code, 1, u.out);
+	assert.ok(u.out.includes(`[fail] ${box.rc}: ${msg}`), u.out);
+	assert.deepEqual(fs.readFileSync(box.rc), Buffer.from(rc));
+	assert.deepEqual(calls(box), [], "nothing else is changed");
+
+	const fresh = sandbox({ rc });
+	const before = snapshot(fresh);
+	const a = run(fresh, ["apply", "--yes"]);
+	assert.equal(a.code, 1, a.out);
+	assert.ok(a.out.includes(`[fail] ${fresh.rc}: ${msg}`), a.out);
+	assert.equal(snapshot(fresh), before);
+	assert.deepEqual(calls(fresh), []);
+
+	const d = run(fresh, ["doctor"]);
+	assert.equal(d.code, 1, d.out);
+	assert.ok(d.out.includes(`[fail] ${fresh.rc}: ${msg}`), d.out);
+	assert.equal(snapshot(fresh), before);
+
+	const v = run(box, ["verify"]);
+	assert.equal(v.code, 1, v.out);
+	assert.match(v.out, /^FAIL GENTLE_PI_SHELL block well-formed in /m);
+});
+
+test("uninstall removes well-formed blocks, including several, and keeps the rest", () => {
+	const box = sandbox({ ...configured(), rc: `a\n${BLOCK}b\n${BLOCK}c\n` });
+	const r = run(box, ["uninstall", "--yes"]);
+	assert.equal(r.code, 0, r.out);
+	assert.equal(fs.readFileSync(box.rc, "utf8"), "a\nb\nc\n");
 });
 
 test("uninstall refuses without --yes when stdin is not a terminal", () => {

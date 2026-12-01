@@ -13,7 +13,6 @@
 set -euo pipefail
 
 readonly DEFAULT_SOURCE="git:github.com/G0nz4loQu3dena/pi-gentle-tweaks"
-readonly PACKAGE_NAME="pi-gentle-tweaks"
 readonly GENTLE_PI_SOURCE="npm:gentle-pi"
 readonly GENTLE_ENGRAM_SOURCE="npm:gentle-engram"
 readonly TESTED_PI_VERSION="1.7.0"
@@ -32,7 +31,8 @@ Commands:
   apply       Install gentle-pi (if missing) and this package, migrate local
               duplicate copies, and add GENTLE_PI_SHELL=off to your shell rc.
   verify      Static post-install checks (PASS/FAIL per check).
-  uninstall   Remove this package and the shell rc block.
+  uninstall   Remove this package and the shell rc block (exits 1 when the
+              source is not configured in settings.json).
 
 Options:
   --source <pi-source>   Package source (default: git:github.com/G0nz4loQu3dena/pi-gentle-tweaks).
@@ -100,11 +100,6 @@ done
 [[ -n "$COMMAND" ]] || usage_error "missing command (doctor, apply, verify or uninstall)"
 if [[ "$RESTORE_SETTINGS" -eq 1 && "$COMMAND" != "uninstall" ]]; then
 	usage_error "--restore-settings is only valid with uninstall"
-fi
-
-# A local directory source is passed to Pi as an absolute path.
-if [[ "$SOURCE" != *:* && -d "$SOURCE" ]]; then
-	SOURCE="$(cd "$SOURCE" && pwd -P)"
 fi
 
 # -------------------------------------------------------------------- paths
@@ -203,19 +198,98 @@ has_npm_package() {
 	return 1
 }
 
-# has_this_package: an entry equal to SOURCE (ignoring ref) or named pi-gentle-tweaks
+# is_local_source SOURCE -> 0 for a local path (Pi treats anything that is not npm/git/URL as local)
+is_local_source() {
+	case "$1" in
+	/* | .* | \~ | \~/*) return 0 ;;
+	*:*) return 1 ;;
+	esac
+	return 0
+}
+
+# normalize_path ABSOLUTE-PATH -> path with ".", ".." and repeated "/" resolved lexically
+normalize_path() {
+	local in="$1/" out="" seg
+	while [[ -n "$in" ]]; do
+		seg="${in%%/*}"
+		in="${in#*/}"
+		case "$seg" in
+		"" | .) ;;
+		..) out="${out%/*}" ;;
+		*) out="$out/$seg" ;;
+		esac
+	done
+	printf '%s' "${out:-/}"
+}
+
+# canonical_path PATH BASE -> absolute physical path (`pwd -P`). A relative PATH
+# resolves from BASE, "~" from HOME. Components that do not exist are kept as written.
+canonical_path() {
+	local p="$1" tail="" dir
+	case "$p" in
+	\~) p="$HOME" ;;
+	\~/*) p="$HOME/${p#\~/}" ;;
+	/*) ;;
+	*) p="$2/$p" ;;
+	esac
+	p="$(normalize_path "$p")"
+	while [[ "$p" != "/" && ! -d "$p" ]]; do
+		tail="/${p##*/}$tail"
+		p="${p%/*}"
+		[[ -n "$p" ]] || p="/"
+	done
+	dir="$(cd -P -- "$p" 2>/dev/null && pwd -P)" || dir="$p"
+	[[ "$dir" == "/" ]] && dir=""
+	dir="$dir$tail"
+	printf '%s' "${dir:-/}"
+}
+
+# git_key SOURCE -> host/path of a git or URL source (no ref, no .git); fails for other sources
+git_key() {
+	local s="$1"
+	case "$s" in
+	https://* | http://* | ssh://* | git://*) s="${s#*://}" ;;
+	git:*) s="${s#git:}" ;;
+	*) return 1 ;;
+	esac
+	if [[ "$s" == git@* ]]; then
+		s="${s#git@}"
+		s="${s/://}"
+	fi
+	strip_ref "$s"
+}
+
+# source_key SOURCE BASE -> package identity, as Pi compares sources:
+# npm:<name>, git:<host>/<path>, or local:<physical path> (relative paths resolve from BASE)
+source_key() {
+	local k
+	if [[ "$1" == npm:* ]]; then
+		strip_ref "$1"
+	elif k="$(git_key "$1")"; then
+		printf 'git:%s' "$k"
+	elif is_local_source "$1"; then
+		printf 'local:%s' "$(canonical_path "$1" "$2")"
+	else
+		strip_ref "$1"
+	fi
+}
+
+# has_this_package: an entry with the same identity as SOURCE. Pi stores local
+# sources relative to the agent dir, so entries resolve from AGENT_DIR.
 has_this_package() {
-	local want line norm
-	want="$(strip_ref "$SOURCE")"
+	local want line
+	want="$(source_key "$SOURCE" "$PWD")"
 	while IFS= read -r line; do
 		[[ -n "$line" ]] || continue
-		norm="$(strip_ref "$line")"
-		if [[ "$norm" == "$want" || "${norm##*/}" == "$PACKAGE_NAME" ]]; then
-			return 0
-		fi
+		[[ "$(source_key "$line" "$AGENT_DIR")" == "$want" ]] && return 0
 	done <<<"$PACKAGE_SOURCES"
 	return 1
 }
+
+# A local source is passed to Pi (install and remove) as an absolute physical path.
+if is_local_source "$SOURCE"; then
+	SOURCE="$(canonical_path "$SOURCE" "$PWD")"
+fi
 
 PI=""
 resolve_pi() {
@@ -258,6 +332,24 @@ bash) RC_FILE="$HOME/.bashrc" ;;
 esac
 
 rc_has_block() { [[ -n "$RC_FILE" && -f "$RC_FILE" ]] && grep -qxF "$BLOCK_BEGIN" "$RC_FILE"; }
+
+# rc_markers_ok -> 1 (and RC_BAD_LINE set) when a begin marker has no end marker
+RC_BAD_LINE=""
+rc_markers_ok() {
+	RC_BAD_LINE=""
+	[[ -n "$RC_FILE" && -f "$RC_FILE" ]] || return 0
+	RC_BAD_LINE="$(awk -v b="$BLOCK_BEGIN" -v e="$BLOCK_END" '
+		open && $0 == b { bad = open; exit }
+		!open && $0 == b { open = NR; next }
+		open && $0 == e { open = 0 }
+		END { if (bad) print bad; else if (open) print open }
+	' "$RC_FILE")"
+	[[ -z "$RC_BAD_LINE" ]]
+}
+
+rc_markers_error() {
+	fail "$RC_FILE: '$BLOCK_BEGIN' at line $RC_BAD_LINE has no matching '$BLOCK_END'; fix the file by hand."
+}
 
 manual_shell_instructions() {
 	say "Your shell ($SHELL_NAME) is not supported automatically. Add this to its startup file:"
@@ -438,7 +530,10 @@ cmd_doctor() {
 	fi
 
 	if [[ -n "$RC_FILE" ]]; then
-		if rc_has_block; then
+		if ! rc_markers_ok; then
+			rc_markers_error
+			problems=1
+		elif rc_has_block; then
 			ok "shell: $SHELL_NAME, block present in $RC_FILE"
 		else
 			info "shell: $SHELL_NAME, block missing in $RC_FILE"
@@ -495,6 +590,10 @@ cmd_apply() {
 	fi
 	if [[ -f "$SETTINGS_FILE" ]] && ! json_valid "$SETTINGS_FILE"; then
 		fail "$SETTINGS_FILE is invalid JSON; fix it before apply."
+		return 1
+	fi
+	if ! rc_markers_ok; then
+		rc_markers_error
 		return 1
 	fi
 
@@ -593,6 +692,10 @@ cmd_verify() {
 	if [[ -n "$RC_FILE" ]]; then
 		rc_has_block && r=0 || r=1
 		check "$r" "GENTLE_PI_SHELL block present in $RC_FILE"
+		if [[ "$r" -eq 0 ]]; then
+			rc_markers_ok && r=0 || r=1
+			check "$r" "GENTLE_PI_SHELL block well-formed in $RC_FILE"
+		fi
 	else
 		say "SKIP GENTLE_PI_SHELL block ($SHELL_NAME not supported automatically; check manually)"
 	fi
@@ -625,13 +728,17 @@ remove_rc_block() {
 cmd_uninstall() {
 	local status=0
 
+	if ! rc_markers_ok; then
+		rc_markers_error
+		return 1
+	fi
 	resolve_pi
 	load_package_sources
 	say "Uninstall plan:"
 	if has_this_package; then
 		say "  - Run: pi remove $SOURCE"
 	else
-		say "  - pi-gentle-tweaks is not configured in settings.json (skip pi remove)"
+		say "  - $SOURCE is not configured in settings.json (pi remove is skipped; exits 1)"
 	fi
 	if rc_has_block; then
 		say "  - Remove the pi-gentle-tweaks block from $RC_FILE"
@@ -653,6 +760,9 @@ cmd_uninstall() {
 				status=1
 			fi
 		fi
+	else
+		fail "$SOURCE is not configured in settings.json; nothing to remove with pi remove."
+		status=1
 	fi
 
 	if rc_has_block; then

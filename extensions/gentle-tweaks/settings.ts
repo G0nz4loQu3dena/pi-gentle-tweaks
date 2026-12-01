@@ -5,7 +5,7 @@
 // - Package filters only touch entries that already exist: packages are never added.
 // - The file is backed up once, before the first write ever, and written atomically.
 // - Nothing is written when nothing changed or when the file cannot be read/parsed.
-import { chmodSync, constants, copyFileSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, constants, copyFileSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PackageFilter, SettingsConfig } from "./config.ts";
 import { packageName } from "./project-guard.ts";
@@ -84,23 +84,36 @@ export function applySettingsConfig(settings: Record<string, unknown>, config: S
 	return changed;
 }
 
+/** Resolves symlinks so the write replaces the real file and a symlinked settings.json stays a symlink. */
+function writeTarget(file: string): string {
+	try {
+		return realpathSync(file);
+	} catch (error) {
+		if ((error as { code?: string })?.code === "ENOENT") return file; // nothing to follow yet
+		throw error;
+	}
+}
+
 /** Backs up `file` once (never overwriting an existing backup) and replaces it atomically. */
 export function writeSettingsFile(file: string, settings: unknown): void {
 	try {
+		// copyFileSync follows a symlink: the backup holds the real content.
 		copyFileSync(file, file + BACKUP_SUFFIX, constants.COPYFILE_EXCL);
 	} catch (error) {
 		const code = (error as { code?: string })?.code;
 		if (code !== "EEXIST" && code !== "ENOENT") throw error; // no backup, no write
 	}
-	const tmp = `${file}.pi-gentle-tweaks.${process.pid}.tmp`;
+	const target = writeTarget(file);
+	// The temp file lives next to the real target so the rename stays on one filesystem.
+	const tmp = `${target}.pi-gentle-tweaks.${process.pid}.tmp`;
 	try {
 		writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n", { flag: "wx" });
 		try {
-			chmodSync(tmp, statSync(file).mode & 0o777);
+			chmodSync(tmp, statSync(target).mode & 0o777);
 		} catch {
 			// original missing or mode not readable: keep the default mode
 		}
-		renameSync(tmp, file);
+		renameSync(tmp, target);
 	} catch (error) {
 		try {
 			unlinkSync(tmp);
