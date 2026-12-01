@@ -12,7 +12,7 @@ export const compact = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n 
 export const severity = (used: number): Tone => used >= 90 ? "error" : used >= 70 ? "warning" : "success";
 export function countdown(resetSeconds: number, now = Date.now()): string {
   const minutes = Math.ceil((resetSeconds * 1000 - now) / 60000);
-  if (minutes <= 0) return "pendiente";
+  if (minutes <= 0) return "pending";
   if (minutes >= 1440) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
   return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
 }
@@ -22,7 +22,7 @@ export function withAnthropicPlan(report: UsageReport, payload: unknown): UsageR
   if (!payload || typeof payload !== "object") throw new Error("Invalid usage response");
   const root = payload as Record<string, unknown>;
   const buckets = [...report.buckets];
-  for (const [key, label, windowMinutes] of [["five_hour", "5h", 300], ["seven_day", "semana", 10080], ["seven_day_opus", "Opus semanal", 10080], ["seven_day_sonnet", "Sonnet semanal", 10080]] as const) {
+  for (const [key, label, windowMinutes] of [["five_hour", "5h", 300], ["seven_day", "week", 10080], ["seven_day_opus", "Opus weekly", 10080], ["seven_day_sonnet", "Sonnet weekly", 10080]] as const) {
     const raw = root[key];
     if (!raw || typeof raw !== "object") continue;
     const v = raw as Record<string, unknown>;
@@ -33,8 +33,8 @@ export function withAnthropicPlan(report: UsageReport, payload: unknown): UsageR
   }
   const extra = root.extra_usage as Record<string, unknown> | undefined;
   const notes = (report.notes ?? []).filter(n => n !== "Claude extra usage is disabled.");
-  notes.push(extra?.is_enabled === true ? "Extra Usage: ON" : extra?.is_enabled === false ? "Extra Usage: OFF" : "Extra Usage: sin datos");
-  return { ...report, semantics: { kind: "consumer-subscription", label: "Claude: cuota de cuenta y uso extra" }, buckets, notes };
+  notes.push(extra?.is_enabled === true ? "Extra Usage: ON" : extra?.is_enabled === false ? "Extra Usage: OFF" : "Extra Usage: no data");
+  return { ...report, semantics: { kind: "consumer-subscription", label: "Claude: account quota and extra usage" }, buckets, notes };
 }
 
 export type Totals = { input: number; output: number; cacheRead: number; cacheWrite: number; cost: number; estimated: boolean; hit?: number };
@@ -81,7 +81,7 @@ export function quotaSegments(snapshot: Snapshot, modelId: string, now = Date.no
       text = `${group}${label} ${Number(used.toFixed(1))}%`;
       tone = severity(used);
     } else {
-      const value = finite(b.used) ? `${compact(b.used)} usado` : finite(b.remaining) ? `${compact(b.remaining)} restante` : undefined;
+      const value = finite(b.used) ? `${compact(b.used)} used` : finite(b.remaining) ? `${compact(b.remaining)} remaining` : undefined;
       if (!value) continue;
       const unit = b.unit === "usd" ? " USD" : "";
       text = `${group}${clean(b.label)} ${value}${finite(b.limit) ? ` / ${compact(b.limit)}` : ""}${unit}`;
@@ -91,13 +91,12 @@ export function quotaSegments(snapshot: Snapshot, modelId: string, now = Date.no
   }
   for (const m of report.metrics) {
     const value = typeof m.value === "number" ? (m.unit === "usd" || m.unit === "currency" ? m.value.toFixed(2) : compact(m.value)) : clean(String(m.value));
-    const label = m.id === "credits" ? "Créd." : m.id === "reset-credits" ? "Resets" : clean(m.label);
-    const displayValue = m.id === "credits" && value === "none" ? "sin" : value;
-    segments.push({ text: `${label} ${displayValue}${m.currency ? ` ${clean(m.currency)}` : m.unit === "usd" ? " USD" : m.unit === "percent" ? "%" : ""}`, tone: "accent", kind: "meta" });
+    const label = m.id === "credits" ? "Cred." : m.id === "reset-credits" ? "Resets" : clean(m.label);
+    segments.push({ text: `${label} ${value}${m.currency ? ` ${clean(m.currency)}` : m.unit === "usd" ? " USD" : m.unit === "percent" ? "%" : ""}`, tone: "accent", kind: "meta" });
   }
   for (const n of report.notes ?? []) segments.push({ text: clean(n).replace("Extra Usage:", "Extra").replace(/^Plan: /u, "Plan "), tone: n.includes("Extra Usage: ON") ? "warning" : "muted", kind: "meta" });
-  if (!segments.length) segments.push({ text: "Cuota no disponible para este modelo", tone: "muted" });
+  if (!segments.length) segments.push({ text: "Quota unavailable for this model", tone: "muted" });
   const age = Math.max(0, Math.floor((now - report.capturedAt) / 1000));
-  segments.push({ text: `act.${age < 60 ? `${age}s` : `${Math.floor(age / 60)}m`}`, tone: age > 120 ? "warning" : "dim", kind: "meta" });
+  segments.push({ text: `upd.${age < 60 ? `${age}s` : `${Math.floor(age / 60)}m`}`, tone: age > 120 ? "warning" : "dim", kind: "meta" });
   return segments;
 }

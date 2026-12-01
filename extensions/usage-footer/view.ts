@@ -76,10 +76,11 @@ export function shortenPath(path: string, max: number): string {
 export function footerLines(ctx: ExtensionContext, theme: Theme, width: number, totals: Totals, snapshot: Snapshot,
   branch?: string, statuses: readonly string[] = [], _extraInUse = false, now = Date.now(), autoCompact = true): string[] {
   const fg = (tone: Segment["tone"], s: string) => theme.fg(tone, s);
+  // Generic display-only shortening: the user's home directory (from $HOME) is shown as "~".
   const home = process.env.HOME;
   let cwd = ctx.cwd;
   if (home && (cwd === home || cwd.startsWith(home + "/"))) cwd = "~" + cwd.slice(home.length);
-  const model = fg("accent", theme.bold(clean(ctx.model?.id ?? "sin modelo"))) + fg("muted", `  ${clean(ctx.model?.provider ?? "—")}`) +
+  const model = fg("accent", theme.bold(clean(ctx.model?.id ?? "no model"))) + fg("muted", `  ${clean(ctx.model?.provider ?? "—")}`) +
     fg("warning", ctx.model?.reasoning ? `  ◇ ${ctx.thinkingLevel ?? "off"}` : "");
   const extras = (branch ? fg("accent", `  ⎇ ${clean(branch)}`) : "") +
     (ctx.sessionManager.getSessionName() ? fg("muted", `  · ${clean(ctx.sessionManager.getSessionName()!)}`) : "");
