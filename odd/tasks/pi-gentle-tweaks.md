@@ -95,3 +95,9 @@ L9. Native review (setup.sh + tests only, branch review/setup 7b4927c, base 0026
  R3-003 setup.sh:651-658 apply moves local copies before installing; if the package install fails the user is left without them.
  R3-004 setup.sh:334 rc block considered present from its begin marker only; a balanced block without the export passes.
 T6b. Fix R1-001..R3-004 with regression tests. Route: worker. Commit: f98712d. Done (93/93, shellcheck clean).
+L10. Native review of T6b fixes (base 0d74698, lineage review-27a86dc226d8747f) APPROVED and acknowledged. Non-blocking advisories:
+ R1-001 setup.sh:856-860 restore target resolved before `pi remove`; if pi replaces a symlinked settings.json, backup goes to the stale target while reporting success.
+ R1-002/R4-001 setup.sh:632-640 repair_rc_block does not check mktemp/awk results before `cat "$tmp" > "$RC_FILE"`; an environmental failure can truncate the user's rc.
+ R3-001 setup.sh:632-635 repairing one invalid block rewrites every balanced block, dropping user commands inside valid blocks.
+ R3-002 setup.sh:813-816 reported backup time is the source mtime because apply uses `cp -p`.
+T6c. Fix L10 advisories with regression tests; no further native review round (advisories are informational; owner chose review of setup.sh and its fixes). Route: worker. Commit: pending.
