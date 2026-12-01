@@ -37,7 +37,7 @@ export async function readUsage(ctx: ExtensionContext, signal: AbortSignal): Pro
   const provider = ctx.model?.provider;
   const adapter = adapterForProvider(provider) as UsageProviderAdapter | undefined;
   const unavailable = (state: string): Snapshot => ({ state, checkedAt: Date.now() });
-  if (!adapter) return unavailable("Cuota no disponible · proveedor sin fuente compatible");
+  if (!adapter) return unavailable("Quota unavailable · no compatible source for this provider");
   const sessionId = ctx.sessionManager.getSessionId();
   const model = ctx.model;
   const checkCurrent = () => {
@@ -46,7 +46,7 @@ export async function readUsage(ctx: ExtensionContext, signal: AbortSignal): Pro
   };
   const resolve = () => resolveUsageAuth(ctx, adapter, undefined, undefined, undefined, undefined, { signal, checkCurrent });
   const auth = await resolve();
-  if (!auth) return unavailable("Cuota no disponible · autenticación no compatible");
+  if (!auth) return unavailable("Quota unavailable · unsupported authentication");
   const guard = async () => {
     checkCurrent();
     const current = await resolve();
@@ -56,7 +56,7 @@ export async function readUsage(ctx: ExtensionContext, signal: AbortSignal): Pro
   let targetId: string | undefined;
   if (adapter.targets) {
     const target = await resolveUsageTarget(adapter, auth, undefined, signal, 12000, guard);
-    if (target.kind === "selection-required") return unavailable("Cuota no disponible · requiere elegir cuenta de facturación");
+    if (target.kind === "selection-required") return unavailable("Quota unavailable · a billing account must be selected");
     targetId = target.targetId;
   }
   // Reuse the library's credential matching/origin checks, extending only Anthropic's read normalizer.

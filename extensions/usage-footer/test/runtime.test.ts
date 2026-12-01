@@ -1,22 +1,52 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
-const install = join(homedir(), ".pi/agent/install");
-const version = readFileSync(join(install, "current-version"), "utf8").trim();
-const modules = join(install, "releases", version, "node_modules");
-const require = createRequire(join(modules, "_local-test.cjs"));
-const { createJiti } = require("jiti");
-const aliases = Object.fromEntries(["pi-coding-agent", "pi-ai", "pi-tui", "pi-agent-core"].map(p => [`@earendil-works/${p}`, join(modules, "@earendil-works", p, "dist/index.js")]));
-const jiti = createJiti(import.meta.url, { alias: aliases });
-const { setupFooter } = await jiti.import("../index.ts");
-const { footerLines, wrapGroups, alignedRows } = await jiti.import("../view.ts");
-const { readAnthropicJson } = await jiti.import("../query.ts");
-const { visibleWidth } = await jiti.import(join(modules, "@earendil-works/pi-tui/dist/index.js"));
-const { sessionTotals } = await jiti.import("../data.ts");
+// Runtime tests load the extension through Pi's own modules (jiti + @earendil-works/*).
+// Pi is located, in order:
+//   1. $PI_INSTALL_DIR — a Pi install dir (`current-version` + `releases/<v>/node_modules`),
+//      a directory with a `node_modules`, or a `node_modules` dir itself;
+//   2. the default Pi install dir: `${PI_CODING_AGENT_DIR:-~/.pi/agent}/install`;
+//   3. the nearest `node_modules` above this file (peer dependencies after `npm install`).
+// When none contains @earendil-works/pi-coding-agent, these tests are skipped with a reason.
+const hasPi = (modules: string) => existsSync(join(modules, "@earendil-works/pi-coding-agent/package.json"));
+function modulesIn(dir: string): string | undefined {
+  const candidates: string[] = [];
+  const versionFile = join(dir, "current-version");
+  if (existsSync(versionFile)) candidates.push(join(dir, "releases", readFileSync(versionFile, "utf8").trim(), "node_modules"));
+  candidates.push(join(dir, "node_modules"), dir);
+  return candidates.find(hasPi);
+}
+function nearestModules(): string | undefined {
+  for (let dir = dirname(fileURLToPath(import.meta.url)); ; dir = dirname(dir)) {
+    if (hasPi(join(dir, "node_modules"))) return join(dir, "node_modules");
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+const explicit = process.env.PI_INSTALL_DIR;
+const agentDir = process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
+const modules = explicit ? modulesIn(explicit) : modulesIn(join(agentDir, "install")) ?? nearestModules();
+const skip = modules ? false : explicit
+  ? `Pi not found in PI_INSTALL_DIR=${explicit}`
+  : "Pi not found: set PI_INSTALL_DIR to a Pi install directory or run `npm install` at the repository root";
+const it = (name: string, fn: () => unknown) => skip ? test(name, { skip }, fn) : test(name, fn);
+
+let setupFooter: any, footerLines: any, wrapGroups: any, alignedRows: any, readAnthropicJson: any, visibleWidth: any, sessionTotals: any;
+if (modules) {
+  const require = createRequire(join(modules, "@earendil-works/pi-coding-agent/package.json"));
+  const { createJiti } = require("jiti");
+  const aliases = Object.fromEntries(["pi-coding-agent", "pi-ai", "pi-tui", "pi-agent-core"].map(p => [`@earendil-works/${p}`, join(modules, "@earendil-works", p, "dist/index.js")]));
+  const jiti = createJiti(import.meta.url, { alias: aliases });
+  ({ setupFooter } = await jiti.import("../index.ts"));
+  ({ footerLines, wrapGroups, alignedRows } = await jiti.import("../view.ts"));
+  ({ readAnthropicJson } = await jiti.import("../query.ts"));
+  ({ visibleWidth } = await jiti.import(join(modules, "@earendil-works/pi-tui/dist/index.js")));
+  ({ sessionTotals } = await jiti.import("../data.ts"));
+}
 const flush = () => new Promise(resolve => setTimeout(resolve, 10));
 
 function fixture(query: any) {
@@ -41,11 +71,11 @@ function fixture(query: any) {
   return { ctx, emit, commands, theme, get component() { return component; }, get restored() { return restored; } };
 }
 
-test("footer fits narrow/wide terminals; keeps session data, path, model and custom statuses", () => {
-  const f = fixture(async () => ({ state: "Sin datos", checkedAt: 0 }));
+it("footer fits narrow/wide terminals; keeps session data, path, model and custom statuses", () => {
+  const f = fixture(async () => ({ state: "No data", checkedAt: 0 }));
   const totals = sessionTotals([{ type: "message", message: { role: "assistant", usage: { input: 65000, output: 4400, cacheRead: 637000, cacheWrite: 0, cost: { total: .211 } } } }]);
   for (const width of [1, 20, 40, 80, 120, 200]) {
-    const lines = footerLines(f.ctx, f.theme, width, totals, { state: "Sin datos", checkedAt: 0 }, "main", ["custom status"]);
+    const lines = footerLines(f.ctx, f.theme, width, totals, { state: "No data", checkedAt: 0 }, "main", ["custom status"]);
     assert.ok(lines.every((l: string) => visibleWidth(l) <= width));
     if (width >= 80) {
       const all = lines.join("\n");
@@ -55,11 +85,11 @@ test("footer fits narrow/wide terminals; keeps session data, path, model and cus
   assert.equal(wrapGroups(["a", "b"], 0).length, 0);
 });
 
-test("shared responsive grid aligns separators across sections and wrapped lines", () => {
+it("shared responsive grid aligns separators across sections and wrapped lines", () => {
   const color = (s: string) => `\x1b[36m${s}\x1b[0m`;
   const rows = [
-    { label: "SESIÓN", cells: [color("↑ 156.4k ↓ 28.1k"), "Cache R 7.3M W 0 CH 99.8%", "≈$1.301 ref.", "Ctx 33.3% / 500.0k auto"] },
-    { label: "CUENTA", cells: [color("Codex · 5h ━──── 17.0% usado ↻ 4h 24m END1"), "Codex · semana ━━━━─ 80.0% usado ↻ 2d 3h END2", "Credits none", "Usage limit resets 1", "Plan: plus", "hace 14s"] },
+    { label: "SESSION", cells: [color("↑ 156.4k ↓ 28.1k"), "Cache R 7.3M W 0 CH 99.8%", "≈$1.301 ref.", "Ctx 33.3% / 500.0k auto"] },
+    { label: "ACCOUNT", cells: [color("Codex · 5h ━──── 17.0% used ↻ 4h 24m END1"), "Codex · week ━━━━─ 80.0% used ↻ 2d 3h END2", "Credits none", "Usage limit resets 1", "Plan: plus", "14s ago"] },
   ];
   for (const width of [24, 40, 80, 120, 200, 300, 80]) {
     const lines = alignedRows(rows, width, color);
@@ -67,7 +97,7 @@ test("shared responsive grid aligns separators across sections and wrapped lines
     assert.ok(lines.every((line: string) => visibleWidth(line) <= width), `width ${width}`);
     assert.ok(lines.every((line: string) => JSON.stringify(boundaries(line)) === JSON.stringify(boundaries(lines[0]))), `alignment ${width}`);
     const text = lines.join("\n");
-    for (const marker of ["SESIÓN", "CUENTA", "END1", "END2", "Credits", "14s"]) assert.ok(text.includes(marker), `${marker} at ${width}`);
+    for (const marker of ["SESSION", "ACCOUNT", "END1", "END2", "Credits", "14s"]) assert.ok(text.includes(marker), `${marker} at ${width}`);
     assert.ok(!text.includes("…"), "data wraps rather than disappearing");
     const expectedColumns = width >= 200 ? 4 : width >= 120 ? 3 : width >= 80 ? 2 : 1;
     assert.equal(boundaries(lines[0]).length, expectedColumns);
@@ -76,7 +106,7 @@ test("shared responsive grid aligns separators across sections and wrapped lines
   assert.ok(alignedRows(rows, 20).every((line: string) => visibleWidth(line) <= 20));
 });
 
-test("single metrics row keeps quotas and hides explicitly unwanted fields", () => {
+it("single metrics row keeps quotas and hides explicitly unwanted fields", () => {
   const f = fixture(async () => ({ state: "unused", checkedAt: 0 }));
   const now = 1000000;
   const report = { providerId: "openai-codex", providerName: "Codex", source: "fixture", capturedAt: now - 14000,
@@ -88,28 +118,28 @@ test("single metrics row keeps quotas and hides explicitly unwanted fields", () 
   assert.equal(body.length, 1, "tokens, quotas and context share one row");
   assert.ok(Math.max(...body.map(visibleWidth)) < 160, "columns fit content rather than stretching");
   assert.match(lines.at(-1), /gpt-example.*openai-codex.*medium/);
-  assert.ok(!lines.at(-1).includes("CUENTA"), "model row comes below metrics");
+  assert.ok(!lines.at(-1).includes("ACCOUNT"), "model row comes below metrics");
   const text = body.join("\n");
   for (const value of ["↑ 0", "↓ 0", "5h 20% ↻4h20m", "7d 81%", "Ctx 11.0% / 500.0k auto"]) assert.ok(text.includes(value), value);
-  for (const hidden of ["SESIÓN", "CUENTA", "Créd.", "Resets", "Plan", "act.", "ref.", "$", "R0", "W0", "CH"]) assert.ok(!text.includes(hidden), hidden);
+  for (const hidden of ["SESSION", "ACCOUNT", "Cred.", "Resets", "Plan", "upd.", "ref.", "$", "R0", "W0", "CH"]) assert.ok(!text.includes(hidden), hidden);
   const extraReport = { ...report, notes: ["Extra Usage: ON", "Extra Usage: OFF", "Plan: plus"] };
   const extra = footerLines(f.ctx, f.theme, 240, sessionTotals([]), { state: "ready", checkedAt: now, report: extraReport }, undefined, [], true, now).join("\n");
-  assert.doesNotMatch(extra, /Extra|Plan|Créd\.|Resets|act\./);
+  assert.doesNotMatch(extra, /Extra|Plan|Cred\.|Resets|upd\./);
 });
 
-test("metrics stay on one row across widths and above model identity", () => {
-  const f = fixture(async () => ({ state: "Sin datos", checkedAt: 0 }));
+it("metrics stay on one row across widths and above model identity", () => {
+  const f = fixture(async () => ({ state: "No data", checkedAt: 0 }));
   for (const width of [40, 80, 120, 240, 300]) {
-    const lines = footerLines(f.ctx, f.theme, width, sessionTotals([]), { state: "Sin datos", checkedAt: 0 });
+    const lines = footerLines(f.ctx, f.theme, width, sessionTotals([]), { state: "No data", checkedAt: 0 });
     assert.ok(lines.every((line: string) => visibleWidth(line) <= width));
     const model = lines.findIndex((line: string) => line.includes("gpt-example"));
     assert.equal(model, 1);
     assert.match(lines[0], /↑ 0.*↓ 0/);
-    assert.ok(!lines.some((line: string) => /SESIÓN|CUENTA/.test(line)));
+    assert.ok(!lines.some((line: string) => /SESSION|ACCOUNT/.test(line)));
   }
 });
 
-test("switching models cancels old requests and ignores their late results", async () => {
+it("switching models cancels old requests and ignores their late results", async () => {
   const requests: any[] = [];
   const f = fixture((ctx: any, signal: AbortSignal) => new Promise(resolve => requests.push({ provider: ctx.model.provider, signal, resolve })));
   await f.emit("session_start"); await flush();
@@ -123,7 +153,7 @@ test("switching models cancels old requests and ignores their late results", asy
   await f.emit("session_shutdown");
 });
 
-test("fresh event context objects do not discard a valid in-flight account report", async () => {
+it("fresh event context objects do not discard a valid in-flight account report", async () => {
   let complete: any;
   const f = fixture(() => new Promise(resolve => { complete = resolve; }));
   await f.emit("session_start"); await flush();
@@ -133,17 +163,17 @@ test("fresh event context objects do not discard a valid in-flight account repor
   await f.emit("session_shutdown");
 });
 
-test("failures stay in the UI, never reject the agent; disabling restores native footer", async () => {
+it("failures stay in the UI, never reject the agent; disabling restores native footer", async () => {
   const f = fixture(async () => { throw new Error("secret/raw upstream error"); });
   await f.emit("session_start"); await flush();
   const text = f.component.render(150).join("\n");
-  assert.match(text, /consulta/); assert.match(text, /fallida/); assert.doesNotMatch(text, /secret/);
+  assert.match(text, /query/); assert.match(text, /failed/); assert.doesNotMatch(text, /secret/);
   await f.commands.get("usage-footer").handler("off", f.ctx);
   assert.equal(f.restored, true);
   await f.emit("session_shutdown");
 });
 
-test("print/RPC modes never start background quota requests", async () => {
+it("print/RPC modes never start background quota requests", async () => {
   for (const mode of ["print", "json", "rpc"]) {
     let calls = 0;
     const f = fixture(async () => { calls++; return { state: "unused", checkedAt: 0 }; });
@@ -154,7 +184,7 @@ test("print/RPC modes never start background quota requests", async () => {
   }
 });
 
-test("Anthropic read uses fixed HTTPS endpoint, rejects redirects and bounds body size", async () => {
+it("Anthropic read uses fixed HTTPS endpoint, rejects redirects and bounds body size", async () => {
   const original = globalThis.fetch;
   try {
     globalThis.fetch = (async (url: string, init: any) => {

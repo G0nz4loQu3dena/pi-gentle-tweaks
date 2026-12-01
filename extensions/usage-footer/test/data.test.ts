@@ -49,11 +49,11 @@ test("provider-reported dollars are separate from catalog reference prices", () 
 
 test("countdowns never imply an expired window has reset", () => {
   assert.equal(countdown(3600, 0), "1h 0m");
-  assert.equal(countdown(0, 1000), "pendiente");
+  assert.equal(countdown(0, 1000), "pending");
 });
 
 test("unknown provider shows no invented percentages", () => {
-  assert.deepEqual(quotaSegments({ state: "no disponible", checkedAt: 0 }, "anything"), [{ text: "no disponible", tone: "muted" }]);
+  assert.deepEqual(quotaSegments({ state: "unavailable", checkedAt: 0 }, "anything"), [{ text: "unavailable", tone: "muted" }]);
 });
 
 test("Codex account windows apply to GPT models; other model groups do not leak", () => {
@@ -72,7 +72,7 @@ test("provider units and missing limits remain distinct", () => {
   r.buckets = [{ id: "monthly", label: "Premium", remaining: 20, unit: "count" }];
   r.metrics = [{ id: "balance", label: "Balance", value: 2, unit: "currency", currency: "CNY" }];
   const text = quotaSegments({ report: r, state: "ready", checkedAt: 0 }, "", 0).map(s => s.text).join(" ");
-  assert.match(text, /20 restante/); assert.match(text, /2.00 CNY/); assert.doesNotMatch(text, /USD|unlimited|\/ 0/);
+  assert.match(text, /20 remaining/); assert.match(text, /2.00 CNY/); assert.doesNotMatch(text, /USD|unlimited|\/ 0/);
 });
 
 test("control characters cannot inject terminal lines", () => {

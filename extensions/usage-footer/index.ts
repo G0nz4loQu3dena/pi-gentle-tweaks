@@ -15,7 +15,7 @@ export function setupFooter(pi: ExtensionAPI, query: Query = readUsage) {
   let controller: AbortController | undefined;
   let generation = 0;
   let lastAttempt = 0;
-  let snapshot: Snapshot = { state: "Consultando cuota…", checkedAt: 0 };
+  let snapshot: Snapshot = { state: "Fetching quota…", checkedAt: 0 };
   let totals = sessionTotals([]);
   let extraInUse = false;
   let repaint = () => {};
@@ -32,7 +32,7 @@ export function setupFooter(pi: ExtensionAPI, query: Query = readUsage) {
     controller = request;
     lastAttempt = Date.now();
     // Do not retain old account snapshots while current identity is being resolved.
-    snapshot = { state: "Consultando cuota…", checkedAt: lastAttempt };
+    snapshot = { state: "Fetching quota…", checkedAt: lastAttempt };
     repaint();
     const deadline = setTimeout(() => request.abort(), DEADLINE_MS);
     const current = () => enabled && ctx !== undefined && generation === version && ctx.model === model &&
@@ -46,7 +46,7 @@ export function setupFooter(pi: ExtensionAPI, query: Query = readUsage) {
     void Promise.race([Promise.resolve().then(() => query(owner, request.signal)), cancelled]).then(result => {
       if (current() && !request.signal.aborted) snapshot = result;
     }, () => {
-      if (current()) snapshot = { state: "Cuota no disponible · consulta fallida; reintento en 1m", checkedAt: Date.now() };
+      if (current()) snapshot = { state: "Quota unavailable · query failed; retrying in 1m", checkedAt: Date.now() };
     }).finally(() => {
       clearTimeout(deadline);
       request.signal.removeEventListener("abort", abortListener);
@@ -97,15 +97,15 @@ export function setupFooter(pi: ExtensionAPI, query: Query = readUsage) {
     if (value === "true" || value === "false") { extraInUse = value === "true"; repaint(); }
   });
   pi.registerCommand("usage-footer", {
-    description: "Cuotas: refresh para actualizar; off/on para restaurar o activar el pie visual",
+    description: "Quotas: refresh to update; off/on to restore the native footer or enable this one",
     handler: async (args, next) => {
-      if (next.mode !== "tui") { next.ui.notify("El pie visual requiere modo interactivo.", "info"); return; }
+      if (next.mode !== "tui") { next.ui.notify("The usage footer requires interactive (TUI) mode.", "info"); return; }
       if (args.trim() === "off") {
         enabled = false; stop(); next.ui.setFooter(undefined);
       } else if (args.trim() === "on") {
         enabled = true; install(next);
       } else if (args.trim() === "refresh" || !args.trim()) {
-        if (!enabled) { next.ui.notify("Actívalo con /usage-footer on", "info"); return; }
+        if (!enabled) { next.ui.notify("Enable it with /usage-footer on", "info"); return; }
         cancel(); update(next); refresh(true);
       } else next.ui.notify("/usage-footer [refresh|off|on]", "info");
     },

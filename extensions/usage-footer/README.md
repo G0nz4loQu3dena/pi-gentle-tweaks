@@ -1,49 +1,55 @@
-# Usage footer — extensión local de Pi
+# Usage footer
 
-Pie global, sin modificaciones al núcleo ni a `settings.json`. Se activa con `/reload` o en una sesión nueva.
+A compact footer for the Pi interactive TUI that shows session token usage, the selected provider's account quotas and context usage. It ships inside the `pi-gentle-tweaks` package (`extensions/usage-footer/`) and is loaded automatically when the package is installed. It does not modify Pi itself or `settings.json`; it takes effect after `/reload` or in a new session.
 
-## Diseño
+## What it shows
 
-- Las métricas se muestran **encima** de la fila de ruta, rama, nombre de sesión, proveedor, modelo y razonamiento.
-- Una sola línea, sin etiquetas SESIÓN/CUENTA: entrada/salida acumuladas, cuotas con cuenta regresiva al reinicio y contexto/compactación automática.
-- Ejemplo: `↑ 6 ↓ 851 │ 5h 78% ↻3h7m │ 7d 90% ↻2d2h │ Ctx 2.8% / 500.0k auto`.
-- No se muestran caché (R/W/CH), costos, Extra, créditos, resets de créditos, plan ni antigüedad de actualización. Las cuotas de cuenta siguen siendo globales, no exclusivamente de Pi.
-- La línea se recorta al ancho disponible, sin crear filas adicionales. El modelo y la ruta conservan su ajuste de líneas. Se mantienen los colores semánticos y los estados de otras extensiones.
+- One metrics row **above** the identity row (path, git branch, session name, model, provider and thinking level).
+- The metrics row has no section labels: cumulative input/output tokens, quota windows with a countdown to their reset, and context usage with the auto-compaction marker.
+- Example: `↑ 6 ↓ 851 │ 5h 78% ↻3h7m │ 7d 90% ↻2d2h │ Ctx 2.8% / 500.0k auto`.
+- Cache (R/W/CH), costs, Extra usage, credits, credit resets, plan and refresh age are not shown. Account quotas are account-wide, not exclusive to Pi.
+- The row is truncated to the terminal width and never adds extra rows. The model and path keep their own wrapping; semantic colors and other extensions' statuses are preserved.
+- Paths under your home directory (`$HOME`) are displayed as `~/…`; long paths are shortened in the middle.
 
-Los porcentajes de ventanas muestran **usado** (verde <70 %, amarillo ≥70 %, rojo ≥90 %), no saldo restante. Anthropic añade 5h, semana y ventanas específicas cuando existen.
+Window percentages show **used** quota (green < 70 %, yellow ≥ 70 %, red ≥ 90 %), not the remaining balance. For Anthropic, the 5h, weekly and model-specific weekly windows are added when present.
 
-## Actualización y comandos
+## Refresh and commands
 
-Solo se consulta el proveedor seleccionado. Consulta inicial y al cambiar de modelo; refresco cada 60 segundos, con repintado local cada 15 segundos. Cada consulta tiene un límite global de 15 segundos. Un fallo se muestra como no disponible, sin bloquear al agente ni reutilizar porcentajes de otra cuenta.
+Only the selected provider is queried: once at start and on every model change, then every 60 seconds, with a local repaint every 15 seconds. Each query has an overall 15-second limit. A failure is shown as unavailable; it never blocks the agent and never reuses percentages from another account.
 
-- `/usage-footer refresh`: forzar consulta de solo lectura.
-- `/usage-footer off`: restaurar el pie original y detener consultas.
-- `/usage-footer on`: reactivar.
+- `/usage-footer refresh` (or `/usage-footer`): force a read-only query.
+- `/usage-footer off`: restore Pi's native footer and stop querying.
+- `/usage-footer on`: enable it again.
 
-No se inicia trabajo en modos print/JSON/RPC. Reload, cierre y cambio de modelo cancelan consultas pendientes. No hay persistencia de cuotas ni secretos.
+Nothing runs in print/JSON/RPC modes. Reload, shutdown and model changes cancel pending queries. Quotas and secrets are never persisted.
 
-## Proveedores
+## Providers
 
-Se reutilizan **solo helpers** de `@narumitw/pi-usage@0.70.4` (MIT) para autenticar, verificar orígenes oficiales y consultar/normalizar información. No se activa su extensión: no se registran Fast mode, canjes de resets ni comandos que modifiquen cuentas.
+Only the **helpers** of [`@narumitw/pi-usage`](https://www.npmjs.com/package/@narumitw/pi-usage) (MIT, pinned to `0.70.4` as a dependency of `pi-gentle-tweaks`) are reused to authenticate, verify official origins and query/normalize usage data. Its own extension is not activated: no Fast mode, reset redemption or account-changing commands are registered.
 
-La biblioteca incluye adaptadores para Anthropic, OpenAI, Codex, Copilot, Kimi, Moonshot, MiniMax, OpenRouter, DeepSeek, Fireworks, Vercel AI Gateway, Baseten, OpenCode Go, Command Code, Mistral, xAI y Z.AI. El modo de autenticación y los permisos de cada cuenta determinan la disponibilidad real; algunos proveedores requieren elegir un destino de facturación y aquí se indica como no disponible, sin elegirlo por el usuario.
+The library includes adapters for Anthropic, OpenAI, Codex, Copilot, Kimi, Moonshot, MiniMax, OpenRouter, DeepSeek, Fireworks, Vercel AI Gateway, Baseten, OpenCode Go, Command Code, Mistral, xAI and Z.AI. Real availability depends on each account's authentication mode and permissions. Providers that require choosing a billing target are shown as unavailable; the footer never chooses one on your behalf.
 
-Un nuevo login y modelo seleccionado no requiere editar el pie si su adaptador ya existe. Un proveedor desconocido conserva modelo, tokens y contexto; muestra cuota no disponible. **No existe una API universal de cuotas**: nuevos adaptadores requieren actualizar la dependencia, fijada deliberadamente en el lockfile. OpenAI nativo puede devolver solo estado de autenticación; no se toman las cuotas de otro login Codex por suposición.
+A new login or model needs no footer change when its adapter already exists. An unknown provider keeps the model, tokens and context, and shows the quota as unavailable.
 
-La lectura especial de ventanas Anthropic usa el endpoint OAuth no documentado `https://api.anthropic.com/api/oauth/usage`, con el mismo emparejamiento seguro de credenciales de la biblioteca, sin redirecciones y con límite de 64 KiB. Puede cambiar por decisión de Anthropic.
+## Limits
 
-## Verificación
+- **There is no universal quota API.** New providers need a newer `@narumitw/pi-usage` adapter; the version is pinned deliberately.
+- Native OpenAI may return only the authentication state; quotas from a separate Codex login are never assumed.
+- Anthropic windows are read from the undocumented OAuth endpoint `https://api.anthropic.com/api/oauth/usage`, with the library's credential matching, no redirects and a 64 KiB response limit. Anthropic may change or remove it at any time.
+- Reading quotas does not guarantee future availability, nor that inference is billed within your plan.
 
-En Pi 1.7.0 / Node 24:
+## Development
+
+From the repository root, after `npm install` (installs `@narumitw/pi-usage` and the Pi peer packages):
 
 ```sh
-cd ~/.pi/agent/extensions/usage-footer
-npm test
-tsc -p tsconfig.json
+node --experimental-strip-types --test extensions/usage-footer/test/*.test.ts
 ```
 
-`tsconfig.json` referencia los tipos de la instalación local 1.7.0; actualizar esas rutas si se elimina dicha versión. Las pruebas resuelven automáticamente la versión activa de Pi. Cubren render estrecho/ancho, preservación de datos, unidades, valores ausentes, cancelación, resultados tardíos, restauración y límites de transporte. No hacen inferencia ni consultas autenticadas.
+`test/data.test.ts` needs no dependencies. `test/runtime.test.ts` loads the extension through Pi's own modules, located in this order: `$PI_INSTALL_DIR` (a Pi install directory, a directory containing `node_modules`, or a `node_modules` directory), the default Pi install directory `${PI_CODING_AGENT_DIR:-~/.pi/agent}/install`, then the repository's `node_modules`. If Pi is not found, those tests are skipped with a reason. The tests cover narrow/wide rendering, data preservation, units, missing values, cancellation, late results, restoring the native footer and transport limits. They never run inference or authenticated queries.
 
-También se verificaron los endpoints reales (sin prompts) con los logins locales Anthropic y Codex. Esto comprueba la lectura de cuotas, no garantiza disponibilidad futura ni que las inferencias se cobren dentro del plan.
+Type checking, after `npm install` (requires a TypeScript compiler, which is not a package dependency; `@types/node` is installed transitively by the Pi peer packages):
 
-Para eliminar: mover esta carpeta fuera de `~/.pi/agent/extensions/` y ejecutar `/reload`.
+```sh
+npx tsc -p extensions/usage-footer/tsconfig.json
+```
