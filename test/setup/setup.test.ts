@@ -47,6 +47,8 @@ if (args[0] === "install") {
 } else if (args[0] === "remove") {
   const s = read();
   s.packages = (s.packages || []).filter((p) => key(src(p), agent) !== key(args[1], process.cwd()));
+  // Simulate a Pi that replaces a symlinked settings.json with a regular file.
+  if (process.env.STUB_PI_REMOVE_REPLACE === "1") fs.unlinkSync(file);
   fs.writeFileSync(file, JSON.stringify(s, null, 2) + "\\n");
   console.log("Removed " + args[1]);
 }
@@ -720,6 +722,90 @@ test("R1-001 restore prints the backup time and warns that later changes are dis
 	assert.ok(r.out.includes(plan), r.out);
 	assert.ok(r.out.includes(warning), r.out);
 	assert.ok(r.out.indexOf(warning) < r.out.indexOf("Running:"), "warning comes before any change");
+});
+
+// ------------------------------------------------------ review findings (T6c)
+
+// Puts an executable `name` shim first on PATH and returns the env override.
+function shim(box: Box, name: string, body: string) {
+	const dir = path.join(box.root, "shim");
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+	return { PATH: `${dir}:${box.env.PATH}` };
+}
+
+const INVALID_RC = `a\n${BEGIN}\nexport GENTLE_PI_SHELL=on\n${END}\nb\n`;
+const failures: [string, (box: Box) => Record<string, string>][] = [
+	["awk exits 1", (box) => shim(box, "awk", "exit 1")],
+	["awk prints nothing", (box) => shim(box, "awk", "exit 0")],
+	["mktemp fails", (box) => ({ TMPDIR: path.join(box.root, "no-such-tmp") })],
+];
+const rewrites: [string, string, string[]][] = [
+	["uninstall block removal", `export FOO=1\n${BLOCK}export BAR=2\n`, ["uninstall", "--yes"]],
+	["apply block repair", INVALID_RC, ["apply", "--yes"]],
+];
+for (const [what, rc, args] of rewrites) {
+	for (const [label, makeEnv] of failures) {
+		test(`R1-002/R4-001 ${what} never truncates the rc when ${label}`, () => {
+			const box = sandbox({ ...configured(), rc });
+			const r = run(box, args, makeEnv(box));
+			assert.equal(r.code, 1, r.out + r.err);
+			assert.deepEqual(fs.readFileSync(box.rc), Buffer.from(rc));
+			assert.ok(r.out.includes(`[fail] ${box.rc}: could not rewrite the pi-gentle-tweaks block (`), r.out + r.err);
+			assert.ok(r.out.includes("); the file was left unchanged."), r.out);
+		});
+	}
+}
+
+test("R3-001 apply repairs only invalid blocks and keeps valid blocks byte-identical", () => {
+	const valid = `${BEGIN}\nexport GENTLE_PI_SHELL=off\nexport USER_LINE=1\n${END}\n`;
+	const rc = `a\n${valid}b\n${BEGIN}\nexport GENTLE_PI_SHELL=on\n${END}\nc\n`;
+	const box = sandbox({ ...configured(), rc: undefined });
+	// The rc is a symlink: the rewrite goes through it.
+	const real = path.join(box.home, "dotfiles-zshrc");
+	fs.writeFileSync(real, rc);
+	fs.symlinkSync(real, box.rc);
+	const a = run(box, ["apply", "--yes"]);
+	assert.equal(a.code, 0, a.out);
+	assert.ok(a.out.includes(`Repaired the pi-gentle-tweaks block in ${box.rc}`), a.out);
+	assert.equal(fs.readFileSync(real, "utf8"), `a\n${valid}b\n${BLOCK}c\n`);
+	assert.ok(fs.lstatSync(box.rc).isSymbolicLink(), "rc is still a symlink");
+	assert.equal(run(box, ["verify"]).code, 0);
+});
+
+test("R3-002 the backup time is when apply took the backup, not the settings.json mtime", () => {
+	const box = sandbox();
+	const old = Date.UTC(2020, 0, 1) / 1000;
+	fs.utimesSync(box.settings, old, old);
+	const a = run(box, ["apply", "--yes"]);
+	assert.equal(a.code, 0, a.out);
+	assert.ok(Math.abs(fs.statSync(box.backup).mtimeMs - Date.now()) < 120_000, "backup mtime is recent");
+	const r = run(box, ["uninstall", "--restore-settings"], { TZ: "UTC" });
+	assert.equal(r.code, 1, r.out);
+	assert.match(r.out, /\(backup taken \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\)/);
+	assert.doesNotMatch(r.out, /2020-/);
+});
+
+test("R1-001 restore re-resolves settings.json after pi remove replaced the symlink", () => {
+	const box = sandbox();
+	const real = path.join(box.agent, "dotfiles", "settings.json");
+	fs.mkdirSync(path.dirname(real));
+	fs.renameSync(box.settings, real);
+	fs.symlinkSync(path.join("dotfiles", "settings.json"), box.settings);
+	const original = fs.readFileSync(real, "utf8");
+	assert.equal(run(box, ["apply", "--yes"]).code, 0);
+	const r = run(box, ["uninstall", "--yes", "--restore-settings"], { STUB_PI_REMOVE_REPLACE: "1" });
+	assert.equal(r.code, 0, r.out);
+	assert.ok(!fs.lstatSync(box.settings).isSymbolicLink(), "pi replaced the symlink");
+	assert.equal(fs.readFileSync(box.settings, "utf8"), original, "the live settings.json holds the backup");
+	assert.ok(
+		r.out.includes(
+			`[warn] ${box.settings} changed during pi remove: it now resolves to ${box.settings} (was ${real}); restoring onto the current target.`,
+		),
+		r.out,
+	);
+	assert.ok(r.out.includes(`Restored ${box.settings} from ${box.backup}`), r.out);
+	assert.ok(!fs.readdirSync(box.agent).some((n) => n.endsWith(".pi-gentle-tweaks.tmp")), "no temp file left");
 });
 
 test("R1-002 restore fails on a cyclic settings.json symlink without changing anything", () => {

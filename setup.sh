@@ -626,18 +626,70 @@ append_rc_block() {
 	printf '%s\n%s\n%s\n' "$BLOCK_BEGIN" "$BLOCK_LINE" "$BLOCK_END" >>"$RC_FILE"
 }
 
-# repair_rc_block: replace the content of every balanced block with BLOCK_LINE.
-repair_rc_block() {
-	local tmp
-	tmp="$(mktemp "${TMPDIR:-/tmp}/pi-gentle-tweaks-rc.XXXXXX")"
-	awk -v b="$BLOCK_BEGIN" -v e="$BLOCK_END" -v l="$BLOCK_LINE" '
-		!skip && $0 == b { print; print l; skip = 1; next }
-		skip && $0 == e { skip = 0; print; next }
-		!skip { print }
-	' "$RC_FILE" >"$tmp"
+# rc_has_outside_content -> 0 when the rc file has a line outside every balanced block
+rc_has_outside_content() {
+	local line open=0
+	while IFS= read -r line || [[ -n "$line" ]]; do
+		if [[ "$open" -eq 1 ]]; then
+			[[ "$line" == "$BLOCK_END" ]] && open=0
+		elif [[ "$line" == "$BLOCK_BEGIN" ]]; then
+			open=1
+		else
+			return 0
+		fi
+	done <"$RC_FILE"
+	return 1
+}
+
+rc_rewrite_error() {
+	fail "$RC_FILE: could not rewrite the pi-gentle-tweaks block ($1); the file was left unchanged."
+}
+
+# rewrite_rc MODE AWK-PROGRAM: rewrite the rc file through AWK-PROGRAM (variables
+# b, e and l are the markers and BLOCK_LINE). MODE "repair" always produces output;
+# MODE "remove" may produce an empty file only when the rc holds nothing but blocks.
+# Every step is checked explicitly (errexit may be disabled by the caller): on any
+# failure the rc file is not written, an error is printed and 1 is returned.
+rewrite_rc() {
+	local mode="$1" program="$2" tmp=""
+	if ! tmp="$(mktemp "${TMPDIR:-/tmp}/pi-gentle-tweaks-rc.XXXXXX" 2>/dev/null)" || [[ -z "$tmp" || ! -f "$tmp" ]]; then
+		rc_rewrite_error "mktemp failed"
+		return 1
+	fi
+	if ! awk -v b="$BLOCK_BEGIN" -v e="$BLOCK_END" -v l="$BLOCK_LINE" "$program" "$RC_FILE" >"$tmp"; then
+		rm -f "$tmp"
+		rc_rewrite_error "awk failed"
+		return 1
+	fi
+	if [[ ! -s "$tmp" ]] && { [[ "$mode" == "repair" ]] || rc_has_outside_content; }; then
+		rm -f "$tmp"
+		rc_rewrite_error "awk produced no output"
+		return 1
+	fi
 	# Write in place so a symlinked rc file stays a symlink.
-	cat "$tmp" >"$RC_FILE"
+	if ! cat "$tmp" >"$RC_FILE"; then
+		fail "$RC_FILE: writing the rewritten file failed; it may be incomplete. The rewritten content is kept in $tmp."
+		return 1
+	fi
 	rm -f "$tmp"
+	return 0
+}
+
+# repair_rc_block: replace the content of every balanced block that lacks the exact
+# BLOCK_LINE with BLOCK_LINE; valid blocks (and any user lines in them) stay as they are.
+repair_rc_block() {
+	# shellcheck disable=SC2016 # awk program, expanded by awk
+	rewrite_rc repair '
+		!open && $0 == b { open = 1; has = 0; n = 0; buf[++n] = $0; next }
+		open && $0 == e {
+			open = 0
+			if (has) { for (i = 1; i <= n; i++) print buf[i]; print }
+			else { print b; print l; print }
+			next
+		}
+		open { if ($0 == l) has = 1; buf[++n] = $0; next }
+		{ print }
+	'
 }
 
 cmd_apply() {
@@ -674,7 +726,9 @@ cmd_apply() {
 	confirm "Apply this plan?" || return 1
 
 	if [[ "$PLAN_BACKUP" -eq 1 ]]; then
+		# Keep the mode but stamp the backup with the time it was taken.
 		cp -p "$SETTINGS_FILE" "$BACKUP_FILE"
+		touch "$BACKUP_FILE"
 		say "Backed up settings.json to $BACKUP_FILE"
 	elif [[ "$PLAN_BACKUP" -eq 2 ]]; then
 		mkdir -p "$AGENT_DIR"
@@ -716,7 +770,7 @@ cmd_apply() {
 		append_rc_block
 		say "Added '$BLOCK_LINE' block to $RC_FILE"
 	elif [[ "$PLAN_RC" -eq 2 ]]; then
-		repair_rc_block
+		repair_rc_block || return 1
 		say "Repaired the pi-gentle-tweaks block in $RC_FILE"
 	fi
 	if [[ -z "$RC_FILE" ]]; then
@@ -797,16 +851,12 @@ cmd_verify() {
 # -------------------------------------------------------------- uninstall
 
 remove_rc_block() {
-	local tmp
-	tmp="$(mktemp "${TMPDIR:-/tmp}/pi-gentle-tweaks-rc.XXXXXX")"
-	awk -v b="$BLOCK_BEGIN" -v e="$BLOCK_END" '
+	# shellcheck disable=SC2016 # awk program, expanded by awk
+	rewrite_rc remove '
 		$0 == b { skip = 1; next }
 		skip && $0 == e { skip = 0; next }
 		!skip { print }
-	' "$RC_FILE" >"$tmp"
-	# Write in place so a symlinked rc file stays a symlink.
-	cat "$tmp" >"$RC_FILE"
-	rm -f "$tmp"
+	'
 }
 
 # file_mtime FILE -> modification time as YYYY-MM-DD HH:MM:SS (GNU or BSD stat)
@@ -841,7 +891,7 @@ resolve_settings_target() {
 }
 
 cmd_uninstall() {
-	local status=0 restore="" remove="" mtime=""
+	local status=0 restore="" remove="" mtime="" planned_target=""
 
 	if ! rc_markers_ok; then
 		rc_markers_error
@@ -857,6 +907,7 @@ cmd_uninstall() {
 				fail "$SETTINGS_FILE: symlink chain is cyclic or longer than $MAX_SYMLINK_HOPS links; nothing was changed."
 				return 1
 			fi
+			planned_target="$RESTORE_TARGET"
 			mtime="$(file_mtime "$BACKUP_FILE")"
 		else
 			restore="missing"
@@ -902,8 +953,11 @@ cmd_uninstall() {
 	fi
 
 	if rc_has_block; then
-		remove_rc_block
-		say "Removed the pi-gentle-tweaks block from $RC_FILE"
+		if remove_rc_block; then
+			say "Removed the pi-gentle-tweaks block from $RC_FILE"
+		else
+			status=1
+		fi
 	elif [[ -n "$RC_FILE" ]]; then
 		say "No pi-gentle-tweaks block in $RC_FILE"
 	else
@@ -913,10 +967,19 @@ cmd_uninstall() {
 	if [[ "$restore" == "none" ]]; then
 		say "No settings.json existed before apply ($NO_BACKUP_MARKER); nothing to restore, settings.json is left as it is."
 	elif [[ "$restore" == "backup" ]]; then
-		# Write through a symlinked settings.json (e.g. dotfile managers): replace the real target.
-		cp -p "$BACKUP_FILE" "$RESTORE_TARGET.pi-gentle-tweaks.tmp"
-		mv "$RESTORE_TARGET.pi-gentle-tweaks.tmp" "$RESTORE_TARGET"
-		say "Restored $SETTINGS_FILE from $BACKUP_FILE (backup taken $mtime)"
+		# pi remove may have rewritten settings.json: resolve its chain again.
+		if ! resolve_settings_target; then
+			fail "$SETTINGS_FILE: symlink chain is cyclic or longer than $MAX_SYMLINK_HOPS links after pi remove; settings.json was not restored."
+			status=1
+		else
+			if [[ "$RESTORE_TARGET" != "$planned_target" ]]; then
+				warn "$SETTINGS_FILE changed during pi remove: it now resolves to $RESTORE_TARGET (was $planned_target); restoring onto the current target."
+			fi
+			# Write through a symlinked settings.json (e.g. dotfile managers): replace the real target.
+			cp -p "$BACKUP_FILE" "$RESTORE_TARGET.pi-gentle-tweaks.tmp"
+			mv "$RESTORE_TARGET.pi-gentle-tweaks.tmp" "$RESTORE_TARGET"
+			say "Restored $SETTINGS_FILE from $BACKUP_FILE (backup taken $mtime)"
+		fi
 	elif [[ "$restore" == "missing" ]]; then
 		fail "No backup at $BACKUP_FILE; settings.json was not restored."
 		status=1
