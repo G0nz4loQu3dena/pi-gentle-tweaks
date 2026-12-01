@@ -67,11 +67,11 @@ C5. Tested versions: Pi `1.7.0`, gentle-pi `5.1.0`.
 
 ## Tasks
 
-T1. S1, C1 — Bootstrap repo, baseline import, root package.json, spec. Route: parent inline. Commit: pending.
-T2. S2, S5, S7, S8a/b/d/h/j, C2, C3 — Generic gentle-tweaks (config file, filter-only packages, backup, atomic write, English) + tests. Route: worker. Commit: pending.
-T3. S1, S2, S7, S8f — Generic usage-footer (English, no personal paths, package integration) + tests. Route: worker. Commit: pending.
-T4. S3, S4, S5, S6, S8c/d/e/g/i, C4 — setup.sh doctor/apply/verify/uninstall + sandbox-HOME tests. Route: worker. Commit: pending.
-T5. S4, S5, S7, S8e/i — README (agent block + manual steps + uninstall + versions), LICENSE (MIT), CI workflow. Route: after T2–T4. Commit: pending.
+T1. S1, C1 — Bootstrap repo, baseline import, root package.json, spec. Route: parent inline. Commit: 1732c80, c8f43ab. Done.
+T2. S2, S5, S7, S8a/b/d/h/j, C2, C3 — Generic gentle-tweaks (config file, filter-only packages, backup, atomic write, English) + tests. Route: worker. Commit: 37ec4d9. Done (37 tests).
+T3. S1, S2, S7, S8f — Generic usage-footer (English, no personal paths, package integration) + tests. Route: worker. Commit: 00268f2. Done (19 tests).
+T4. S3, S4, S5, S6, S8c/d/e/g/i, C4 — setup.sh doctor/apply/verify/uninstall + sandbox-HOME tests. Route: worker. Commit: 9039e0f. Done (20 tests).
+T5. S4, S5, S7, S8e/i — README (agent block + manual steps + uninstall + versions), LICENSE (MIT), CI workflow. Route: worker. Commit: b9c740c. Done.
 T6. S8 all — Independent verification of the whole package. Route: gentle-ai-verify. Commit: n/a.
 T7. Migrate owner's machine (doctor → apply with local source → verify; owner config file keeps skills exclusion). Route: parent, needs owner confirmation (live environment). Commit: n/a.
 T8. Publish public GitHub repo / push. Route: owner decision. Commit: n/a.
@@ -83,3 +83,4 @@ L2. Decision: separate Pi package instead of a gentle-pi fork (gentle-pi is MIT;
 L3. User (verbatim): "repo publico, si, incluimos tambien usage-footer, lo que sí es que antes, quiero verificar si hay alguna forma de validar que esto que se hará cubra cualquier brecha la cuál pueda traer error o inconsistencia, por ejemplo, en la instalación, si lo ejecuta un agente verifique primero el repo de gentle-ai si es que de algo depende cambiar la configuracion o que si debe validar la configuracion pi del sistema, o igual si no ejecuta un agente, pues el paso a paso de este mismo. creo que el repositorio se crearía en esta ruta: '/Volumes/Workspace/40.- workshop/github/g0nz4loqu3dena/repositories' de ser así. la idea es volver lo más generico posible, en el sentido de que cualquier persona lo pueda instalar"
 L4. User answers: path confirmed as `pi-gentle-tweaks`; defaults = owner config, docs English, assume Pi + gentle-pi wanted, guide or state they will be installed; shell "directo off"; docs "Inglés".
 L5. Evidence: GitHub account from existing repo remote = `G0nz4loQu3dena`. `gentle-ai` CLI not on PATH on the owner machine; Pi 1.7.0, gentle-pi 5.1.0 installed.
+L6. Evidence: root `npm install` + `npm test` → 76/76 pass, exit 0. Slice note: branch totals ~2.7k authored lines in 5 commits (setup.sh + its tests alone 1151); exceeds the ~400-line slice — delivery shape (single PR vs chained) is decided at publish time (T8).
