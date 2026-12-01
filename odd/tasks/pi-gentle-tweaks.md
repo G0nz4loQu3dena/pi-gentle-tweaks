@@ -101,3 +101,4 @@ L10. Native review of T6b fixes (base 0d74698, lineage review-27a86dc226d8747f) 
  R3-001 setup.sh:632-635 repairing one invalid block rewrites every balanced block, dropping user commands inside valid blocks.
  R3-002 setup.sh:813-816 reported backup time is the source mtime because apply uses `cp -p`.
 T6c. Fix L10 advisories with regression tests; no further native review round (advisories are informational; owner chose review of setup.sh and its fixes). Route: worker. Commit: 39f0e66. Done (102/102, shellcheck clean).
+L11. T8 published: public repo https://github.com/G0nz4loQu3dena/pi-gentle-tweaks, `main` pushed (baseline), PR #1 from feat/generic-package (https://github.com/G0nz4loQu3dena/pi-gentle-tweaks/pull/1). CI green on ubuntu-latest and macos-latest (push and PR runs). Local helper branch `review/setup` (native review candidate) is not pushed. T7 waits for the owner to merge PR #1: the default install source tracks `main`.
