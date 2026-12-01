@@ -594,3 +594,19 @@ test("uninstall --restore-settings restores settings.json from the backup", () =
 	assert.equal(r2.code, 1);
 	assert.match(r2.out, /No backup at .*; settings\.json was not restored\./);
 });
+
+test("uninstall --restore-settings writes through a symlinked settings.json", () => {
+	const box = sandbox();
+	const dir = path.dirname(box.settings);
+	const real = path.join(dir, "dotfiles", "settings.json");
+	fs.mkdirSync(path.dirname(real));
+	fs.renameSync(box.settings, real);
+	fs.symlinkSync(path.join("dotfiles", "settings.json"), box.settings);
+	const original = fs.readFileSync(real, "utf8");
+	assert.equal(run(box, ["apply", "--yes"]).code, 0);
+	const r = run(box, ["uninstall", "--yes", "--restore-settings"]);
+	assert.equal(r.code, 0, r.out);
+	assert.ok(fs.lstatSync(box.settings).isSymbolicLink(), "settings.json is still a symlink");
+	assert.equal(fs.readFileSync(real, "utf8"), original);
+	assert.deepEqual(fs.readdirSync(path.dirname(real)), ["settings.json"], "no temp file left next to the target");
+});

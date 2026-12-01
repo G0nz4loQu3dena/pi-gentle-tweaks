@@ -776,8 +776,17 @@ cmd_uninstall() {
 
 	if [[ "$RESTORE_SETTINGS" -eq 1 ]]; then
 		if [[ -f "$BACKUP_FILE" ]]; then
-			cp -p "$BACKUP_FILE" "$SETTINGS_FILE.pi-gentle-tweaks.tmp"
-			mv "$SETTINGS_FILE.pi-gentle-tweaks.tmp" "$SETTINGS_FILE"
+			# Write through a symlinked settings.json (e.g. dotfile managers): replace the real target.
+			local target="$SETTINGS_FILE" link
+			while [[ -L "$target" ]]; do
+				link="$(readlink "$target")"
+				case "$link" in
+				/*) target="$link" ;;
+				*) target="$(dirname "$target")/$link" ;;
+				esac
+			done
+			cp -p "$BACKUP_FILE" "$target.pi-gentle-tweaks.tmp"
+			mv "$target.pi-gentle-tweaks.tmp" "$target"
 			say "Restored $SETTINGS_FILE from $BACKUP_FILE"
 		else
 			fail "No backup at $BACKUP_FILE; settings.json was not restored."
