@@ -100,4 +100,4 @@ L10. Native review of T6b fixes (base 0d74698, lineage review-27a86dc226d8747f) 
  R1-002/R4-001 setup.sh:632-640 repair_rc_block does not check mktemp/awk results before `cat "$tmp" > "$RC_FILE"`; an environmental failure can truncate the user's rc.
  R3-001 setup.sh:632-635 repairing one invalid block rewrites every balanced block, dropping user commands inside valid blocks.
  R3-002 setup.sh:813-816 reported backup time is the source mtime because apply uses `cp -p`.
-T6c. Fix L10 advisories with regression tests; no further native review round (advisories are informational; owner chose review of setup.sh and its fixes). Route: worker. Commit: pending.
+T6c. Fix L10 advisories with regression tests; no further native review round (advisories are informational; owner chose review of setup.sh and its fixes). Route: worker. Commit: 39f0e66. Done (102/102, shellcheck clean).
