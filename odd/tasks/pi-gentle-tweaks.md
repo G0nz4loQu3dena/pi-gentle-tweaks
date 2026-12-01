@@ -94,4 +94,4 @@ L9. Native review (setup.sh + tests only, branch review/setup 7b4927c, base 0026
  R3-002 setup.sh:284-288 uninstall passes the requested source to `pi remove` instead of the configured entry (equivalent git URL/ref forms may not be removed).
  R3-003 setup.sh:651-658 apply moves local copies before installing; if the package install fails the user is left without them.
  R3-004 setup.sh:334 rc block considered present from its begin marker only; a balanced block without the export passes.
-T6b. Fix R1-001..R3-004 with regression tests. Route: worker. Commit: pending.
+T6b. Fix R1-001..R3-004 with regression tests. Route: worker. Commit: f98712d. Done (93/93, shellcheck clean).
