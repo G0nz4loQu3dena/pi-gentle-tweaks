@@ -31,7 +31,7 @@ const src = (p) => (typeof p === "string" ? p : p.source);
 const isLocal = (s) => s.startsWith("/") || s.startsWith(".");
 const key = (s, base) => (isLocal(s) ? "local:" + path.resolve(base, s) : s);
 if (args[0] === "install") {
-  if (process.env.STUB_PI_FAIL === "1") { console.error("stub install failure"); process.exit(1); }
+  if (process.env.STUB_PI_FAIL === "1" || process.env.STUB_PI_FAIL_SOURCE === args[1]) { console.error("stub install failure"); process.exit(1); }
   const s = read();
   s.packages = s.packages || [];
   const stored = isLocal(args[1]) ? path.relative(agent, path.resolve(args[1])) || "." : args[1];
@@ -116,6 +116,7 @@ function run(box: Box, args: string[], extraEnv: Record<string, string> = {}) {
 		env: { ...box.env, ...extraEnv },
 		input: "",
 		encoding: "utf8",
+		timeout: 20000,
 	});
 	return { code: r.status, out: r.stdout, err: r.stderr };
 }
@@ -609,4 +610,130 @@ test("uninstall --restore-settings writes through a symlinked settings.json", ()
 	assert.ok(fs.lstatSync(box.settings).isSymbolicLink(), "settings.json is still a symlink");
 	assert.equal(fs.readFileSync(real, "utf8"), original);
 	assert.deepEqual(fs.readdirSync(path.dirname(real)), ["settings.json"], "no temp file left next to the target");
+});
+
+// ------------------------------------------------------ review findings (T6b)
+
+test("R3-001 fresh install without settings.json records a no-backup marker and verify passes", () => {
+	const box = sandbox({ settings: null, rc: "export FOO=1\n" });
+	const marker = box.backup + ".none";
+	const before = snapshot(box);
+	const d = run(box, ["doctor"]);
+	assert.equal(d.code, 0, d.out);
+	assert.equal(snapshot(box), before);
+	assert.ok(d.out.includes(`  1. Record that no settings.json existed before apply: create ${marker}`), d.out);
+
+	const a = run(box, ["apply", "--yes"]);
+	assert.equal(a.code, 0, a.out);
+	assert.equal(fs.readFileSync(marker, "utf8"), "");
+	assert.equal(fs.existsSync(box.backup), false);
+	assert.ok(a.out.includes(`No settings.json existed; recorded that in ${marker}`), a.out);
+
+	const v = run(box, ["verify"]);
+	assert.equal(v.code, 0, v.out);
+	assert.ok(v.out.includes(`PASS settings.json backup not needed: no settings.json existed before apply (${marker})`), v.out);
+
+	// A .bak taken later (e.g. by the extension) is not the original state: the marker wins.
+	fs.writeFileSync(box.backup, '{"packages":["npm:gentle-pi"]}\n');
+	const u = run(box, ["uninstall", "--yes", "--restore-settings"]);
+	assert.equal(u.code, 0, u.out);
+	assert.ok(u.out.includes(`No settings.json existed before apply (${marker}); nothing to restore, settings.json is left as it is.`), u.out);
+	assert.deepEqual(JSON.parse(fs.readFileSync(box.settings, "utf8")).packages, ["npm:gentle-pi"]);
+	assert.ok(fs.existsSync(marker));
+});
+
+test("R3-003 apply keeps local copies when installing this package fails", () => {
+	const box = sandbox({ duplicates: ["gentle-tweaks", "usage-footer"] });
+	const d = run(box, ["doctor"]);
+	const install = d.out.indexOf(`Install this package: pi install ${DEFAULT_SOURCE}`);
+	const move = d.out.indexOf("Move local duplicate");
+	assert.ok(install > 0 && move > install, `install is planned before the move\n${d.out}`);
+
+	const r = run(box, ["apply", "--yes"], { STUB_PI_FAIL_SOURCE: DEFAULT_SOURCE });
+	assert.equal(r.code, 1, r.out);
+	assert.deepEqual(calls(box).filter((c) => c[0] !== "--version"), [
+		["install", "npm:gentle-pi"],
+		["install", DEFAULT_SOURCE],
+	]);
+	assert.ok(
+		r.out.includes(`[fail] pi install ${DEFAULT_SOURCE} failed. Local copies in ${box.agent}/extensions were not moved.`),
+		r.out,
+	);
+	for (const name of ["gentle-tweaks", "usage-footer"]) {
+		assert.ok(fs.existsSync(path.join(box.agent, "extensions", name, "index.ts")), name);
+	}
+	assert.equal(migratedDirs(box).length, 0);
+});
+
+for (const [label, inner] of [
+	["other content", "export GENTLE_PI_SHELL=on\n"],
+	["empty", ""],
+] as const) {
+	test(`R3-004 a balanced block without the export line (${label}) is reported, repaired and fails verify`, () => {
+		const rc = `a\n${BEGIN}\n${inner}${END}\nb\n`;
+		const box = sandbox({ ...configured(), rc });
+		const v = run(box, ["verify"]);
+		assert.equal(v.code, 1, v.out);
+		assert.ok(v.out.includes(`FAIL GENTLE_PI_SHELL block contains 'export GENTLE_PI_SHELL=off' in ${box.rc}`), v.out);
+
+		const before = snapshot(box);
+		const d = run(box, ["doctor"]);
+		assert.equal(d.code, 0, d.out);
+		assert.equal(snapshot(box), before);
+		assert.ok(d.out.includes(`[warn] shell: zsh, block in ${box.rc} does not contain 'export GENTLE_PI_SHELL=off' (apply repairs it)`), d.out);
+		assert.ok(d.out.includes(`  1. Repair the pi-gentle-tweaks block in ${box.rc} (content: 'export GENTLE_PI_SHELL=off')`), d.out);
+
+		const a = run(box, ["apply", "--yes"]);
+		assert.equal(a.code, 0, a.out);
+		assert.equal(fs.readFileSync(box.rc, "utf8"), `a\n${BLOCK}b\n`);
+		assert.deepEqual(calls(box).filter((c) => c[0] !== "--version"), []);
+
+		const after = snapshot(box);
+		const again = run(box, ["apply", "--yes"]);
+		assert.match(again.out, /Already applied; nothing to do\./);
+		assert.equal(snapshot(box), after);
+		assert.equal(run(box, ["verify"]).code, 0);
+	});
+}
+
+test("R3-002 uninstall removes the configured entry, not the requested spelling", () => {
+	const configuredEntry = `${DEFAULT_SOURCE}@v1`;
+	const box = sandbox({ ...configured(), settings: { packages: ["npm:gentle-pi", configuredEntry] } });
+	const r = run(box, ["uninstall", "--source", "https://github.com/G0nz4loQu3dena/pi-gentle-tweaks", "--yes"]);
+	assert.equal(r.code, 0, r.out);
+	assert.ok(r.out.includes(`  - Run: pi remove ${configuredEntry}`), r.out);
+	assert.ok(r.out.includes(`Running: ${box.stub} remove ${configuredEntry}`), r.out);
+	assert.deepEqual(calls(box).at(-1), ["remove", configuredEntry]);
+	assert.deepEqual(JSON.parse(fs.readFileSync(box.settings, "utf8")).packages, ["npm:gentle-pi"]);
+});
+
+test("R1-001 restore prints the backup time and warns that later changes are discarded", () => {
+	const box = sandbox();
+	assert.equal(run(box, ["apply", "--yes"]).code, 0);
+	const t = Date.UTC(2001, 1, 3, 4, 5, 6) / 1000;
+	fs.utimesSync(box.backup, t, t);
+	const r = run(box, ["uninstall", "--yes", "--restore-settings"], { TZ: "UTC" });
+	assert.equal(r.code, 0, r.out);
+	const plan = `  - Restore ${box.settings} from ${box.backup} (backup taken 2001-02-03 04:05:06)`;
+	const warning =
+		"[warn] Restoring discards every change made to settings.json since 2001-02-03 04:05:06 (by you, Pi or other packages).";
+	assert.ok(r.out.includes(plan), r.out);
+	assert.ok(r.out.includes(warning), r.out);
+	assert.ok(r.out.indexOf(warning) < r.out.indexOf("Running:"), "warning comes before any change");
+});
+
+test("R1-002 restore fails on a cyclic settings.json symlink without changing anything", () => {
+	const box = sandbox({ ...configured() });
+	fs.rmSync(box.settings);
+	fs.symlinkSync("loop.json", box.settings);
+	fs.symlinkSync("settings.json", path.join(box.agent, "loop.json"));
+	const before = snapshot(box);
+	const r = run(box, ["uninstall", "--yes", "--restore-settings"]);
+	assert.equal(r.code, 1, r.out);
+	assert.ok(
+		r.out.includes(`[fail] ${box.settings}: symlink chain is cyclic or longer than 40 links; nothing was changed.`),
+		r.out,
+	);
+	assert.equal(snapshot(box), before);
+	assert.deepEqual(calls(box), []);
 });

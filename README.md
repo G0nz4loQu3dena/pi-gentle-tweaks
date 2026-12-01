@@ -76,11 +76,11 @@ The manual path uses the same commands as the agent path.
 
 `apply` runs only the steps the plan lists, and running it again does nothing:
 
-1. Backs up `settings.json` to `settings.json.pi-gentle-tweaks.bak` (only when it will install something and no backup exists yet).
+1. Backs up `settings.json` to `settings.json.pi-gentle-tweaks.bak` (only when it will install something and no backup exists yet). On a fresh install with no `settings.json`, there is nothing to back up: it creates the empty marker file `settings.json.pi-gentle-tweaks.bak.none` instead, so `verify` passes and `uninstall --restore-settings` knows there is nothing to restore.
 2. Installs gentle-pi with `pi install npm:gentle-pi` if it is missing.
-3. Moves local duplicate copies (`<agentDir>/extensions/gentle-tweaks` and `<agentDir>/extensions/usage-footer`) to `<agentDir>/pi-gentle-tweaks-migrated-<timestamp>/`, so the extensions are not loaded twice.
-4. Installs this package with `pi install git:github.com/G0nz4loQu3dena/pi-gentle-tweaks`.
-5. Adds `export GENTLE_PI_SHELL=off` to `~/.zshrc` (zsh) or `~/.bashrc` (bash), inside a marked block. For other shells, it prints the lines to add by hand. See [Shell rc file](#shell-rc-file) for login shells and `ZDOTDIR`.
+3. Installs this package with `pi install git:github.com/G0nz4loQu3dena/pi-gentle-tweaks`.
+4. Moves local duplicate copies (`<agentDir>/extensions/gentle-tweaks` and `<agentDir>/extensions/usage-footer`) to `<agentDir>/pi-gentle-tweaks-migrated-<timestamp>/`, so the extensions are not loaded twice. This runs only after both installs succeed: if a `pi install` fails, `apply` exits `1`, prints `[fail] pi install <source> failed. Local copies in <agentDir>/extensions were not moved.`, and your local copies stay where they were.
+5. Adds `export GENTLE_PI_SHELL=off` to `~/.zshrc` (zsh) or `~/.bashrc` (bash), inside a marked block. If a marked block exists but does not contain the exact line `export GENTLE_PI_SHELL=off`, it replaces the block's content with that line. For other shells, it prints the lines to add by hand. See [Shell rc file](#shell-rc-file) for login shells and `ZDOTDIR`.
 
 ### Shell rc file
 
@@ -92,6 +92,8 @@ Setup picks the file from `$SHELL` and always writes to `~/.zshrc` (zsh) or `~/.
 In both cases the extension still sets `GENTLE_PI_SHELL=off` for the Pi process, so Pi behaves the same. Only your terminal sessions miss the variable.
 
 If the rc file has a `# >>> pi-gentle-tweaks >>>` line without a matching `# <<< pi-gentle-tweaks <<<` line after it, setup never edits the file: `doctor`, `apply` and `uninstall` print `[fail] <rc file>: '# >>> pi-gentle-tweaks >>>' at line <n> has no matching '# <<< pi-gentle-tweaks <<<'; fix the file by hand.` and exit `1` (`apply` and `uninstall` change nothing), and `verify` reports `FAIL GENTLE_PI_SHELL block well-formed`. Fix or remove the marker line by hand, then run the command again.
+
+The block counts as present only when every marked block contains the exact line `export GENTLE_PI_SHELL=off`. A complete block without that line (empty, or with another value) is reported by `doctor` as `[warn] shell: <shell>, block in <rc file> does not contain 'export GENTLE_PI_SHELL=off' (apply repairs it)`, fails `verify` with `FAIL GENTLE_PI_SHELL block contains 'export GENTLE_PI_SHELL=off'`, and `apply` replaces the content of the block with that single line (running `apply` again changes nothing).
 
 ### Other ways to install
 
@@ -119,7 +121,7 @@ If the rc file has a `# >>> pi-gentle-tweaks >>>` line without a matching `# <<<
 | `uninstall` | Removes this package and the shell rc block. Exits `1` when the source is not configured in `settings.json`. |
 | `--source <pi-source>` | Package source. Default: `git:github.com/G0nz4loQu3dena/pi-gentle-tweaks`. Use a local directory path for development. |
 | `--yes`, `-y` | Skips the confirmation prompt. Required when stdin is not a terminal. |
-| `--restore-settings` | `uninstall` only: restores `settings.json` from `settings.json.pi-gentle-tweaks.bak`. |
+| `--restore-settings` | `uninstall` only: restores `settings.json` from `settings.json.pi-gentle-tweaks.bak`, after printing when the backup was taken and a warning that every later change is discarded. |
 | `--help`, `-h` | Shows the help. |
 
 Exit codes: `0` ok, `1` a problem was found or the command failed, `2` usage error.
@@ -181,6 +183,7 @@ Example: keep every default and also exclude one personal skill:
 | --- | --- | --- |
 | `<agentDir>/settings.json` | `pi install` (run by `apply`) and the extension at load time | Package entries. The configured values, lists and package filters. The extension writes only when something changed, and writes atomically (temp file + rename). |
 | `<agentDir>/settings.json.pi-gentle-tweaks.bak` | `apply` and the extension | A copy of `settings.json`, taken before the first modification. An existing backup is never overwritten. |
+| `<agentDir>/settings.json.pi-gentle-tweaks.bak.none` | `apply` | Empty marker: no `settings.json` existed when `apply` first ran, so there was nothing to back up. While it exists, `--restore-settings` restores nothing (it ignores any `.bak` taken later). |
 | `~/.zshrc` or `~/.bashrc` | `apply` / `uninstall` | A block between `# >>> pi-gentle-tweaks >>>` and `# <<< pi-gentle-tweaks <<<` that holds `export GENTLE_PI_SHELL=off`. `apply` adds it once and `uninstall` removes only that block. A begin marker without its end marker is never edited (see [Shell rc file](#shell-rc-file)). |
 | `<agentDir>/pi-gentle-tweaks-migrated-<timestamp>/` | `apply` | Local duplicate copies that were moved out of `<agentDir>/extensions`. Never deleted. |
 | `<agentDir>/gentle-tweaks.json` | You | Optional user config. Setup only reads it. |
@@ -194,9 +197,9 @@ Example: keep every default and also exclude one personal skill:
 
 `uninstall` prints its plan and asks for confirmation. Then it:
 
-- runs `pi remove <source>`. If you installed with `--source <local path>`, pass the same `--source` to `uninstall`; it runs `pi remove` with that directory's absolute path. If the source is not configured in `settings.json`, it prints `[fail] <source> is not configured in settings.json; nothing to remove with pi remove.`, skips `pi remove`, still does the steps below, and exits `1`.
+- runs `pi remove` with the matching entry exactly as it is configured in `settings.json` (for example `git:github.com/G0nz4loQu3dena/pi-gentle-tweaks@v1`, even if you pass the `https://` form to `--source`). If you installed with `--source <local path>`, pass the same `--source` to `uninstall`; the configured entry is resolved from `<agentDir>` and `pi remove` gets that directory's absolute path. If the source is not configured in `settings.json`, it prints `[fail] <source> is not configured in settings.json; nothing to remove with pi remove.`, skips `pi remove`, still does the steps below, and exits `1`.
 - removes the marked block from your shell rc. If a begin marker has no end marker, it stops before changing anything and exits `1` (see [Shell rc file](#shell-rc-file)).
-- with `--restore-settings`, restores `settings.json` from `settings.json.pi-gentle-tweaks.bak`. Without the flag, it keeps the backup and tells you how to restore it.
+- with `--restore-settings`, restores `settings.json` from `settings.json.pi-gentle-tweaks.bak`. Before you confirm, the plan shows when the backup was taken and warns: `[warn] Restoring discards every change made to settings.json since <time> (by you, Pi or other packages).` A symlinked `settings.json` is written through to its target; a symlink chain that is cyclic or longer than 40 links makes `uninstall` exit `1` before changing anything. If no `settings.json` existed before `apply` (marker `settings.json.pi-gentle-tweaks.bak.none`), nothing is restored and `settings.json` is left as it is. Without the flag, it keeps the backup and tells you how to restore it.
 - lists the `pi-gentle-tweaks-migrated-*` directories. They are kept, never deleted. To go back to your old local copies, move them back into `<agentDir>/extensions/` yourself.
 
 **`settings.json` edits persist.** The values, lists and package filters the extension wrote while it ran stay in `settings.json` after uninstall. Use `--restore-settings` to roll them back, or edit `settings.json` by hand. Restoring brings back the whole file as it was before the first modification, which also reverts any later changes you made yourself. Restart pi after uninstalling.

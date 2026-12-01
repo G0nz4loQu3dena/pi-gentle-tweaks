@@ -39,7 +39,8 @@ Options:
                          Use a local directory path for development.
   --yes, -y              Do not ask for confirmation (required when stdin is not a terminal).
   --restore-settings     uninstall only: restore settings.json from
-                         settings.json.pi-gentle-tweaks.bak.
+                         settings.json.pi-gentle-tweaks.bak (discards every
+                         settings.json change made since the backup).
   --help, -h             Show this help.
 
 Exit codes: 0 ok, 1 problem found or command failed, 2 usage error.
@@ -107,6 +108,9 @@ fi
 AGENT_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 SETTINGS_FILE="$AGENT_DIR/settings.json"
 BACKUP_FILE="$SETTINGS_FILE.pi-gentle-tweaks.bak"
+# Empty marker written by apply when there was no settings.json to back up.
+NO_BACKUP_MARKER="$BACKUP_FILE.none"
+readonly MAX_SYMLINK_HOPS=40
 CONFIG_FILE="$AGENT_DIR/gentle-tweaks.json"
 GENTLE_PI_DIR="$AGENT_DIR/npm/node_modules/gentle-pi"
 
@@ -276,14 +280,30 @@ source_key() {
 
 # has_this_package: an entry with the same identity as SOURCE. Pi stores local
 # sources relative to the agent dir, so entries resolve from AGENT_DIR.
+# Sets CONFIGURED_SOURCE to the matching entry as written in settings.json.
+CONFIGURED_SOURCE=""
 has_this_package() {
 	local want line
+	CONFIGURED_SOURCE=""
 	want="$(source_key "$SOURCE" "$PWD")"
 	while IFS= read -r line; do
 		[[ -n "$line" ]] || continue
-		[[ "$(source_key "$line" "$AGENT_DIR")" == "$want" ]] && return 0
+		if [[ "$(source_key "$line" "$AGENT_DIR")" == "$want" ]]; then
+			CONFIGURED_SOURCE="$line"
+			return 0
+		fi
 	done <<<"$PACKAGE_SOURCES"
 	return 1
+}
+
+# remove_source -> the configured entry as `pi remove` expects it; a local entry
+# is resolved from the agent dir to an absolute physical path.
+remove_source() {
+	if is_local_source "$CONFIGURED_SOURCE"; then
+		canonical_path "$CONFIGURED_SOURCE" "$AGENT_DIR"
+	else
+		printf '%s' "$CONFIGURED_SOURCE"
+	fi
 }
 
 # A local source is passed to Pi (install and remove) as an absolute physical path.
@@ -332,6 +352,18 @@ bash) RC_FILE="$HOME/.bashrc" ;;
 esac
 
 rc_has_block() { [[ -n "$RC_FILE" && -f "$RC_FILE" ]] && grep -qxF "$BLOCK_BEGIN" "$RC_FILE"; }
+
+# rc_block_valid -> 0 when the rc file has a balanced block and every balanced
+# block contains the exact line BLOCK_LINE (call after rc_markers_ok).
+rc_block_valid() {
+	rc_has_block || return 1
+	[[ "$(awk -v b="$BLOCK_BEGIN" -v e="$BLOCK_END" -v l="$BLOCK_LINE" '
+		!open && $0 == b { open = 1; has = 0; n++; next }
+		open && $0 == e { open = 0; if (!has) bad = 1; next }
+		open && $0 == l { has = 1 }
+		END { print (n > 0 && !bad) ? "valid" : "invalid" }
+	' "$RC_FILE")" == "valid" ]]
+}
 
 # rc_markers_ok -> 1 (and RC_BAD_LINE set) when a begin marker has no end marker
 RC_BAD_LINE=""
@@ -403,21 +435,37 @@ build_plan() {
 	has_npm_package "$GENTLE_PI_SOURCE" || PLAN_GENTLE_PI=1
 	has_this_package || PLAN_INSTALL=1
 	[[ ${#DUPLICATES[@]} -gt 0 ]] && PLAN_MIGRATE=1
-	if [[ -n "$RC_FILE" ]] && ! rc_has_block; then PLAN_RC=1; fi
-	if [[ $((PLAN_GENTLE_PI + PLAN_INSTALL)) -gt 0 && -f "$SETTINGS_FILE" && ! -e "$BACKUP_FILE" ]]; then
-		PLAN_BACKUP=1
+	# PLAN_RC: 1 = add the block, 2 = repair a block without BLOCK_LINE
+	if [[ -n "$RC_FILE" ]]; then
+		if ! rc_has_block; then
+			PLAN_RC=1
+		elif ! rc_block_valid; then
+			PLAN_RC=2
+		fi
+	fi
+	# PLAN_BACKUP: 1 = copy settings.json, 2 = record that there was none
+	if [[ $((PLAN_GENTLE_PI + PLAN_INSTALL)) -gt 0 && ! -e "$BACKUP_FILE" && ! -e "$NO_BACKUP_MARKER" ]]; then
+		if [[ -f "$SETTINGS_FILE" ]]; then
+			PLAN_BACKUP=1
+		elif [[ ! -e "$SETTINGS_FILE" && ! -L "$SETTINGS_FILE" ]]; then
+			PLAN_BACKUP=2
+		fi
 	fi
 
 	[[ "$PLAN_BACKUP" -eq 1 ]] && PLAN+=("Back up $SETTINGS_FILE to $BACKUP_FILE")
+	[[ "$PLAN_BACKUP" -eq 2 ]] && PLAN+=("Record that no settings.json existed before apply: create $NO_BACKUP_MARKER")
 	[[ "$PLAN_GENTLE_PI" -eq 1 ]] && PLAN+=("Install gentle-pi: pi install $GENTLE_PI_SOURCE")
+	# This package is installed before local copies are moved, so a failed
+	# install never leaves the user without them.
+	[[ "$PLAN_INSTALL" -eq 1 ]] && PLAN+=("Install this package: pi install $SOURCE")
 	if [[ "$PLAN_MIGRATE" -eq 1 ]]; then
 		local d
 		for d in "${DUPLICATES[@]}"; do
 			PLAN+=("Move local duplicate $d to $AGENT_DIR/pi-gentle-tweaks-migrated-<timestamp>/")
 		done
 	fi
-	[[ "$PLAN_INSTALL" -eq 1 ]] && PLAN+=("Install this package: pi install $SOURCE")
 	[[ "$PLAN_RC" -eq 1 ]] && PLAN+=("Add '$BLOCK_LINE' block to $RC_FILE")
+	[[ "$PLAN_RC" -eq 2 ]] && PLAN+=("Repair the pi-gentle-tweaks block in $RC_FILE (content: '$BLOCK_LINE')")
 	if [[ ${#PLAN[@]} -gt 0 ]]; then PLAN+=("Restart pi to load the changes"); fi
 	return 0
 }
@@ -485,7 +533,9 @@ cmd_doctor() {
 		problems=1
 	fi
 
-	if [[ -e "$BACKUP_FILE" ]]; then
+	if [[ -e "$NO_BACKUP_MARKER" ]]; then
+		info "settings backup: not needed, no settings.json existed before apply ($NO_BACKUP_MARKER)"
+	elif [[ -e "$BACKUP_FILE" ]]; then
 		info "settings backup: $BACKUP_FILE exists"
 	else
 		info "settings backup: none yet"
@@ -533,8 +583,10 @@ cmd_doctor() {
 		if ! rc_markers_ok; then
 			rc_markers_error
 			problems=1
-		elif rc_has_block; then
+		elif rc_block_valid; then
 			ok "shell: $SHELL_NAME, block present in $RC_FILE"
+		elif rc_has_block; then
+			warn "shell: $SHELL_NAME, block in $RC_FILE does not contain '$BLOCK_LINE' (apply repairs it)"
 		else
 			info "shell: $SHELL_NAME, block missing in $RC_FILE"
 		fi
@@ -574,6 +626,20 @@ append_rc_block() {
 	printf '%s\n%s\n%s\n' "$BLOCK_BEGIN" "$BLOCK_LINE" "$BLOCK_END" >>"$RC_FILE"
 }
 
+# repair_rc_block: replace the content of every balanced block with BLOCK_LINE.
+repair_rc_block() {
+	local tmp
+	tmp="$(mktemp "${TMPDIR:-/tmp}/pi-gentle-tweaks-rc.XXXXXX")"
+	awk -v b="$BLOCK_BEGIN" -v e="$BLOCK_END" -v l="$BLOCK_LINE" '
+		!skip && $0 == b { print; print l; skip = 1; next }
+		skip && $0 == e { skip = 0; print; next }
+		!skip { print }
+	' "$RC_FILE" >"$tmp"
+	# Write in place so a symlinked rc file stays a symlink.
+	cat "$tmp" >"$RC_FILE"
+	rm -f "$tmp"
+}
+
 cmd_apply() {
 	if ! os_supported; then
 		fail "OS $OS_NAME is not supported (macOS and Linux only)."
@@ -610,12 +676,27 @@ cmd_apply() {
 	if [[ "$PLAN_BACKUP" -eq 1 ]]; then
 		cp -p "$SETTINGS_FILE" "$BACKUP_FILE"
 		say "Backed up settings.json to $BACKUP_FILE"
+	elif [[ "$PLAN_BACKUP" -eq 2 ]]; then
+		mkdir -p "$AGENT_DIR"
+		: >"$NO_BACKUP_MARKER"
+		say "No settings.json existed; recorded that in $NO_BACKUP_MARKER"
 	fi
+
+	local kept=""
+	[[ "$PLAN_MIGRATE" -eq 1 ]] && kept=" Local copies in $AGENT_DIR/extensions were not moved."
 
 	if [[ "$PLAN_GENTLE_PI" -eq 1 ]]; then
 		say "gentle-pi is missing; running: $PI install $GENTLE_PI_SOURCE"
 		if ! "$PI" install "$GENTLE_PI_SOURCE"; then
-			fail "pi install $GENTLE_PI_SOURCE failed."
+			fail "pi install $GENTLE_PI_SOURCE failed.$kept"
+			return 1
+		fi
+	fi
+
+	if [[ "$PLAN_INSTALL" -eq 1 ]]; then
+		say "Running: $PI install $SOURCE"
+		if ! "$PI" install "$SOURCE"; then
+			fail "pi install $SOURCE failed.$kept"
 			return 1
 		fi
 	fi
@@ -631,17 +712,12 @@ cmd_apply() {
 		done
 	fi
 
-	if [[ "$PLAN_INSTALL" -eq 1 ]]; then
-		say "Running: $PI install $SOURCE"
-		if ! "$PI" install "$SOURCE"; then
-			fail "pi install $SOURCE failed."
-			return 1
-		fi
-	fi
-
 	if [[ "$PLAN_RC" -eq 1 ]]; then
 		append_rc_block
 		say "Added '$BLOCK_LINE' block to $RC_FILE"
+	elif [[ "$PLAN_RC" -eq 2 ]]; then
+		repair_rc_block
+		say "Repaired the pi-gentle-tweaks block in $RC_FILE"
 	fi
 	if [[ -z "$RC_FILE" ]]; then
 		manual_shell_instructions
@@ -675,8 +751,12 @@ cmd_verify() {
 	[[ -f "$SETTINGS_FILE" ]] && json_valid "$SETTINGS_FILE" && r=0 || r=1
 	check "$r" "settings.json is valid JSON"
 
-	[[ -f "$BACKUP_FILE" ]] && r=0 || r=1
-	check "$r" "settings.json backup exists ($BACKUP_FILE)"
+	if [[ -e "$NO_BACKUP_MARKER" ]]; then
+		check 0 "settings.json backup not needed: no settings.json existed before apply ($NO_BACKUP_MARKER)"
+	else
+		[[ -f "$BACKUP_FILE" ]] && r=0 || r=1
+		check "$r" "settings.json backup exists ($BACKUP_FILE)"
+	fi
 
 	load_package_sources
 	has_npm_package "$GENTLE_PI_SOURCE" && r=0 || r=1
@@ -695,6 +775,10 @@ cmd_verify() {
 		if [[ "$r" -eq 0 ]]; then
 			rc_markers_ok && r=0 || r=1
 			check "$r" "GENTLE_PI_SHELL block well-formed in $RC_FILE"
+		fi
+		if [[ "$r" -eq 0 ]]; then
+			rc_block_valid && r=0 || r=1
+			check "$r" "GENTLE_PI_SHELL block contains '$BLOCK_LINE' in $RC_FILE"
 		fi
 	else
 		say "SKIP GENTLE_PI_SHELL block ($SHELL_NAME not supported automatically; check manually)"
@@ -725,38 +809,90 @@ remove_rc_block() {
 	rm -f "$tmp"
 }
 
+# file_mtime FILE -> modification time as YYYY-MM-DD HH:MM:SS (GNU or BSD stat)
+file_mtime() {
+	local t
+	if t="$(stat -c '%y' "$1" 2>/dev/null)"; then
+		printf '%s' "${t%%.*}"
+	elif t="$(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "$1" 2>/dev/null)"; then
+		printf '%s' "$t"
+	else
+		printf 'unknown time'
+	fi
+}
+
+# resolve_settings_target -> RESTORE_TARGET: the file settings.json finally points
+# to, following at most MAX_SYMLINK_HOPS links; fails on a cycle or longer chain.
+RESTORE_TARGET=""
+resolve_settings_target() {
+	local target="$SETTINGS_FILE" link hops=0
+	while [[ -L "$target" ]]; do
+		if [[ "$hops" -ge "$MAX_SYMLINK_HOPS" ]]; then
+			return 1
+		fi
+		hops=$((hops + 1))
+		link="$(readlink "$target")"
+		case "$link" in
+		/*) target="$link" ;;
+		*) target="$(dirname "$target")/$link" ;;
+		esac
+	done
+	RESTORE_TARGET="$target"
+}
+
 cmd_uninstall() {
-	local status=0
+	local status=0 restore="" remove="" mtime=""
 
 	if ! rc_markers_ok; then
 		rc_markers_error
 		return 1
 	fi
+	# restore: "none" (no settings.json existed before apply), "backup" or "missing"
+	if [[ "$RESTORE_SETTINGS" -eq 1 ]]; then
+		if [[ -e "$NO_BACKUP_MARKER" ]]; then
+			restore="none"
+		elif [[ -f "$BACKUP_FILE" ]]; then
+			restore="backup"
+			if ! resolve_settings_target; then
+				fail "$SETTINGS_FILE: symlink chain is cyclic or longer than $MAX_SYMLINK_HOPS links; nothing was changed."
+				return 1
+			fi
+			mtime="$(file_mtime "$BACKUP_FILE")"
+		else
+			restore="missing"
+		fi
+	fi
 	resolve_pi
 	load_package_sources
 	say "Uninstall plan:"
 	if has_this_package; then
-		say "  - Run: pi remove $SOURCE"
+		remove="$(remove_source)"
+		say "  - Run: pi remove $remove"
 	else
 		say "  - $SOURCE is not configured in settings.json (pi remove is skipped; exits 1)"
 	fi
 	if rc_has_block; then
 		say "  - Remove the pi-gentle-tweaks block from $RC_FILE"
 	fi
-	if [[ "$RESTORE_SETTINGS" -eq 1 ]]; then
-		say "  - Restore $SETTINGS_FILE from $BACKUP_FILE"
-	fi
+	case "$restore" in
+	none) say "  - settings.json: nothing to restore (no settings.json existed before apply)" ;;
+	backup)
+		say "  - Restore $SETTINGS_FILE from $BACKUP_FILE (backup taken $mtime)"
+		warn "Restoring discards every change made to settings.json since $mtime (by you, Pi or other packages)."
+		;;
+	missing) say "  - Restore $SETTINGS_FILE from $BACKUP_FILE (no backup found)" ;;
+	esac
 	say ""
 	confirm "Uninstall?" || return 1
 
-	if has_this_package; then
+	if [[ -n "$remove" ]]; then
 		if [[ -z "$PI" ]]; then
-			fail "Pi not found; cannot run pi remove $SOURCE."
+			fail "Pi not found; cannot run pi remove $remove."
 			status=1
 		else
-			say "Running: $PI remove $SOURCE"
-			if ! "$PI" remove "$SOURCE"; then
-				fail "pi remove $SOURCE failed."
+			say "Running: $PI remove $remove"
+			if ! "$PI" remove "$remove"; then
+				fail "pi remove $remove failed."
 				status=1
 			fi
 		fi
@@ -774,25 +910,17 @@ cmd_uninstall() {
 		say "Remove the '$BLOCK_LINE' block from your $SHELL_NAME startup file manually."
 	fi
 
-	if [[ "$RESTORE_SETTINGS" -eq 1 ]]; then
-		if [[ -f "$BACKUP_FILE" ]]; then
-			# Write through a symlinked settings.json (e.g. dotfile managers): replace the real target.
-			local target="$SETTINGS_FILE" link
-			while [[ -L "$target" ]]; do
-				link="$(readlink "$target")"
-				case "$link" in
-				/*) target="$link" ;;
-				*) target="$(dirname "$target")/$link" ;;
-				esac
-			done
-			cp -p "$BACKUP_FILE" "$target.pi-gentle-tweaks.tmp"
-			mv "$target.pi-gentle-tweaks.tmp" "$target"
-			say "Restored $SETTINGS_FILE from $BACKUP_FILE"
-		else
-			fail "No backup at $BACKUP_FILE; settings.json was not restored."
-			status=1
-		fi
-	elif [[ -f "$BACKUP_FILE" ]]; then
+	if [[ "$restore" == "none" ]]; then
+		say "No settings.json existed before apply ($NO_BACKUP_MARKER); nothing to restore, settings.json is left as it is."
+	elif [[ "$restore" == "backup" ]]; then
+		# Write through a symlinked settings.json (e.g. dotfile managers): replace the real target.
+		cp -p "$BACKUP_FILE" "$RESTORE_TARGET.pi-gentle-tweaks.tmp"
+		mv "$RESTORE_TARGET.pi-gentle-tweaks.tmp" "$RESTORE_TARGET"
+		say "Restored $SETTINGS_FILE from $BACKUP_FILE (backup taken $mtime)"
+	elif [[ "$restore" == "missing" ]]; then
+		fail "No backup at $BACKUP_FILE; settings.json was not restored."
+		status=1
+	elif [[ -f "$BACKUP_FILE" && ! -e "$NO_BACKUP_MARKER" ]]; then
 		say "settings.json backup kept at $BACKUP_FILE (restore with: ./setup.sh uninstall --restore-settings)"
 	fi
 
