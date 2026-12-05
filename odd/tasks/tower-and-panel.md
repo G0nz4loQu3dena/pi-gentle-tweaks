@@ -10,12 +10,13 @@ Branch: `feat/customize-shell`, inside `pi-customize-shell/`.
 
 ## Tasks
 
-- T1 · S1 · parent · build web/tower/dist, verify /qs:tower startup no longer warns, FORK.md rebuild note · commit: docs only
-- T2 · S2 · worker · decouple /qs:panel registration and view from shellEnabled; tests · commit: pending
-- T3 · S1, S2 · parent · whole files + full suite vs base, live check, push · commit: pending
+- T1 · S1 · parent · build web/tower/dist, verify /qs:tower startup no longer warns, FORK.md rebuild note · commit: a993cc2 (docs; dist is gitignored) (done)
+- T2 · S2 · worker · decouple /qs:panel registration and view from shellEnabled; tests · commit: a993cc2 (done)
+- T3 · S1, S2 · parent · whole files + full suite vs base, live check, push · commit: this docs commit (done)
 
 ## Log
 
 - L1 (user, verbatim): "'/var/folders/hd/lm9d_m5n56s2_z1lfm360ljr0000gn/T/herdr-drops/1796484026844-Screenshot 2026-12-05 at 10.20.24 AM.png' '/var/folders/hd/lm9d_m5n56s2_z1lfm360ljr0000gn/T/herdr-drops/1796484042494-Screenshot 2026-12-05 at 10.20.40 AM.png' ,algunas observaciones es que tower no funciona y panel ni aparece, a que se debe"
 - L2 decisions: Tower "Sí, compilar y documentar (Recomendado)"; Panel "Separarlo de Gentle Shell (Recomendado)".
 - L3 evidence (explore): lib/tower-open.ts:9,17-19,28 (TowerNotBuiltError); .gitignore dist/; extensions/gentle-shell.ts:2064 early return before /qs:panel registration (:2451); lib/shell-bar.ts:129-133 shellEnabled; rail only in fullscreen (lib/shell-sidebar-layout.ts:153,433); owner now runs tuiMode fullscreen.
+- L4 evidence: Tower built with npx pnpm@11.1.1 (install 9.8 s, vite build 4.3 s; dist/index.html + assets). Live pty start: no "not built" warning; with GENTLE_PI_SHELL=off, typing /qs:panel opens the overlay with TODOS/JOBS/AGENTS sections, no unknown-command error. Worker whole files pass (gentle-shell 356/357 known failure, shell-panel 26, shell-sidebar* 81, panel-spacing 10, command-palette 49, shell-bar 70, desktop-feed 32), harness exit 0. Full suite 12,314 / 35 fail vs base 40; HEAD-only = the 4 path-with-space environmental tests.
