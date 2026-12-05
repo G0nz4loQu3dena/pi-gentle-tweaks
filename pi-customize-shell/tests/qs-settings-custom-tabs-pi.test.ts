@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, statSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SETTINGS_REGISTRY, readSetting, writeSetting } from "../lib/qs-settings/custom-tabs/registry.ts";
@@ -91,4 +91,17 @@ test("malformed storage fails before either file changes", t => {
 		assert.equal(writeSetting("pi.theme", "dark", location).ok, false);
 		assert.deepEqual(["gentle-tweaks.json", "settings.json"].map(file => readFileSync(join(location.agentDir, file), "utf8")), before);
 	}
+});
+
+test("Pi settings writes keep each file's existing permissions", t => {
+	const location = sandbox(t);
+	const settingsPath = join(location.agentDir, "settings.json");
+	const tweaksPath = join(location.agentDir, "gentle-tweaks.json");
+	writeFileSync(settingsPath, `${JSON.stringify({ theme: "light" }, null, 2)}\n`);
+	writeFileSync(tweaksPath, `${JSON.stringify({ settings: { values: { theme: "light" } } }, null, 2)}\n`);
+	chmodSync(settingsPath, 0o644); chmodSync(tweaksPath, 0o640);
+	ok(writeSetting("pi.theme", "dark", location));
+	assert.equal(statSync(settingsPath).mode & 0o777, 0o644);
+	assert.equal(statSync(tweaksPath).mode & 0o777, 0o640);
+	assert.equal(json(location.agentDir, "settings.json").theme, "dark");
 });

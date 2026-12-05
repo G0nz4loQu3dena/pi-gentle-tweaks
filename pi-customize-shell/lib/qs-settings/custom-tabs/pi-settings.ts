@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, readdirSync } from "node:fs";
+import { chmodSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { writeJsonFileAtomicallySync } from "../../agent-profiles.ts";
 import { isRecord, type Value } from "./schema.ts";
@@ -6,6 +6,15 @@ import { isRecord, type Value } from "./schema.ts";
 export type PiSettingKey = "theme" | "tuiMode" | "quietStartup";
 // Pi's theme loader supplies system (generated), dark and light. Package
 // themes use their declared names, not a second hand-maintained option list.
+// Atomic replacement creates a fresh 0600 file; keep the mode the owner already had (0644 for new files).
+function writeJsonKeepingMode(path: string, text: string): void {
+	let mode = 0o644;
+	try { mode = statSync(path).mode & 0o777; } catch { // new file: default mode
+	}
+	writeJsonFileAtomicallySync(path, text);
+	chmodSync(path, mode);
+}
+
 const themesDir = new URL("../../../themes/", import.meta.url);
 export const PI_THEME_OPTIONS: readonly string[] = Object.freeze([...new Set([
 	"system", "dark", "light",
@@ -78,10 +87,10 @@ export function writePiSetting(agentDir: string, key: PiSettingKey, value: Value
 	if (config && values) {
 		const next = { ...config, settings: { ...(config.settings as Record<string, unknown> | undefined), values: { ...values, [key]: stored } } };
 		const path = join(agentDir, "gentle-tweaks.json");
-		writeJsonFileAtomicallySync(path, `${JSON.stringify(next, null, 2)}\n`);
+		writeJsonKeepingMode(path, `${JSON.stringify(next, null, 2)}\n`);
 		onWritten(path);
 	}
 	const path = join(agentDir, "settings.json");
-	writeJsonFileAtomicallySync(path, `${JSON.stringify({ ...settings, [key]: stored }, null, 2)}\n`);
+	writeJsonKeepingMode(path, `${JSON.stringify({ ...settings, [key]: stored }, null, 2)}\n`);
 	onWritten(path);
 }
