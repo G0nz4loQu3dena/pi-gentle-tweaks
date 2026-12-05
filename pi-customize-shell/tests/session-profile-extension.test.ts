@@ -741,7 +741,8 @@ for (const layer of ["local", "repo", "global"] as const)
   assert.equal(f.family().length, 1, "the own start appends exactly one record");
   assert.deepEqual(data(f.family()[0]), { kind: "bind", origin: layer, name: "live", modelProfiles: f.profiles.live });
   assert.equal(f.binding()?.origin, layer, "the record publishes the startup origin, not an explicit choice");
-  assert.ok(f.notices.some((n) => n.text.includes('profile "live"') && n.text.includes("This session now runs on openai/gpt-5.2 · high.")));
+  assert.ok(f.notices.some((n) => n.text.startsWith('Profile "live" is active.') && n.text.includes("This session now runs on openai/gpt-5.2 · high.")));
+   assert.ok(f.notices.every(n => !n.text.includes("Gentleman")));
   f.settingsUnchanged();
   const before = f.protectedBytes();
   await f.runtime.session.reload();
@@ -761,7 +762,10 @@ for (const active of [undefined, "team"] as const)
   assert.deepEqual(data(f.family()[0]), active === undefined
    ? { kind: "clear", startup: "none" }
    : { kind: "bind", origin: "global", name: active, modelProfiles: f.profiles[active] });
-  if (active) assert.ok(f.notices.some((n) => n.text.includes('profile "team" has no orchestrator model; this session keeps its current model: openai/gpt-4o · off.')));
+  if (active) {
+   assert.ok(f.notices.some((n) => n.text === 'Profile "team" is active. It does not set an orchestrator model, so this session uses the model selected in Pi: openai/gpt-4o (off). To set one: /qs:profiles → Orchestrator → enter.'), JSON.stringify(f.notices));
+   assert.ok(f.notices.every(n => !n.text.includes("Gentleman")));
+  }
   else assert.equal(f.notices.some((n) => /orchestrator|current model|now runs/.test(n.text)), false);
   f.settingsUnchanged();
  });
@@ -797,7 +801,7 @@ test(`A3 headless own start reports the switch outcome on stderr`, async (t) => 
  assert.deepEqual(data(f.family()[0]), { kind: "bind", origin: "global", name: "live", modelProfiles: f.profiles.live });
  assert.ok(
   f.headlessNotes.some((line) =>
-   line.includes('profile "live"') &&
+   line.startsWith('Profile "live" is active.') &&
    line.includes("openai/not-in-catalog is not in the model catalog; this session keeps its current model")),
   JSON.stringify(f.headlessNotes),
  );
@@ -831,7 +835,7 @@ test("#3417 a fresh named session applies and announces its worktree profile", a
  assert.deepEqual({
   model: f.runtime.session.model?.id,
   thinking: f.runtime.session.thinkingLevel,
-  announced: f.notices.some((n) => n.text.includes('profile "live"') && n.text.includes("This session now runs on openai/gpt-5.2 · high.")),
+  announced: f.notices.some((n) => n.text.startsWith('Profile "live" is active.') && n.text.includes("This session now runs on openai/gpt-5.2 · high.")),
  }, { model: "gpt-5.2", thinking: "high", announced: true });
 });
 

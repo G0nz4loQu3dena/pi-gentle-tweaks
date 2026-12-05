@@ -83,7 +83,8 @@ test("first startup without saved routing installs assets silently", async t => 
 test("consecutive startups with saved profiles perform no second agent writes or notice", async t => {
  const f = startupFixture(t);
  await f.start();
- assert.ok(f.notices.some(message => message.includes("applied saved model config")));
+ assert.ok(f.notices.some(message => message.startsWith("Applied saved model config")));
+ assert.ok(f.notices.every(message => !message.includes("Gentleman")));
  const manifestPath = join(f.home, "gentle-ai/managed-assets.json");
  const manifest = fs.readFileSync(manifestPath, "utf8");
  const agents = fs.readdirSync(join(f.home, "agents")).map(name => join(f.home, "agents", name));

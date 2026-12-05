@@ -822,7 +822,8 @@ test("session startup reports invalid project routing without mutating the profi
 	const warning = notifications.find((entry) => entry.message.includes(join(projectConfigDir, "models.json")));
 	assert.ok(warning, JSON.stringify(notifications));
 	assert.equal(warning!.severity, "warning");
-	assert.match(warning!.message, /skipped model config/);
+	assert.match(warning!.message, /^Saved model config was skipped because /);
+	assert.doesNotMatch(warning!.message, /Gentleman/);
 	assert.equal(readFileSync(profilePath, "utf8"), before);
 
 	writeFileSync(join(projectConfigDir, "models.json"), '{"worker":"openai/gpt-5"}');
@@ -837,7 +838,8 @@ test("session startup reports invalid project routing without mutating the profi
 	const globalWarning = notifications.find((entry) => entry.message.includes(globalPath));
 	assert.ok(globalWarning, JSON.stringify(notifications));
 	assert.equal(globalWarning.severity, "warning");
-	assert.match(globalWarning.message, /skipped model config/);
+	assert.match(globalWarning.message, /^Saved model config was skipped because /);
+	assert.doesNotMatch(globalWarning.message, /Gentleman/);
 	assert.equal(readFileSync(profilePath, "utf8"), before);
 });
 

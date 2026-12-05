@@ -384,8 +384,8 @@ function sectionCount(shown: readonly TaskRecord[]): string {
 
 export function renderAgentsSection(tasks: readonly TaskRecord[], theme: CardTheme, width: number, now: number, options: Pick<AgentsWidgetOptions, "collapsed" | "hovered" | "hoveredRow" | "onAgentRow">): string[] {
 	const shown = widgetTasks(tasks, now);
-	const header = renderPanelHeader(theme, width, { title: "Agents", count: sectionCount(shown), open: !options.collapsed, hovered: options.hovered });
-	if (shown.length === 0) return [header, renderPanelRow(width, theme.fg(META_ROLE, `none running · ${AGENTS_VIEW}`))];
+	const header = renderPanelHeader(theme, width, { title: "Agents", count: shown.length ? sectionCount(shown) : undefined, open: !options.collapsed, hovered: options.hovered });
+	if (shown.length === 0) return [header, renderPanelRow(width, theme.fg(META_ROLE, `No agents running · ${AGENTS_VIEW}`))];
 	const ordered = SECTION_ORDER.flatMap((status) => shown.filter((task) => task.status === status).sort(startOrder));
 	const summaries = ([[TASK_STATUS.COMPLETED, "done"], [TASK_STATUS.CANCELLED, "cancelled"]] as const)
 		.map(([status, label]) => [shown.filter((task) => task.status === status).length, status, label] as const)

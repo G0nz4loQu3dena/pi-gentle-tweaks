@@ -13177,12 +13177,12 @@ function createGentleAiExtensionForTesting(
 				const note = orchestrator?.model
 					? await switchLiveOrchestrator(ctx, pi, orchestrator, current)
 						|| "\nThe profile's orchestrator model is invalid; this session keeps its current model."
-					: `\nprofile "${startupProfile.name}" has no orchestrator model; this session keeps its current model${ctx.model ? `: ${ctx.model.provider}/${ctx.model.id}${pi.getThinkingLevel?.() ? ` · ${pi.getThinkingLevel()}` : ""}` : ""}.`;
+					: ` It does not set an orchestrator model, so this session uses the model selected in Pi${ctx.model ? `: ${ctx.model.provider}/${ctx.model.id}${pi.getThinkingLevel?.() ? ` (${pi.getThinkingLevel()})` : ""}` : ""}. To set one: /qs:profiles → Orchestrator → enter.`;
 				if (!current()) return;
 				// A headless session (pi -p) has no notify surface: the startup note
 				// falls back to stderr, the same channel Pi's own startup notifications
 				// use headlessly, so a failed switch is observable instead of silent.
-				const startedWith = `el Gentleman started with profile "${startupProfile.name}".${note}`;
+				const startedWith = `Profile "${startupProfile.name}" is active.${note}`;
 				if (ctx.hasUI) ctx.ui.notify(startedWith, "info");
 				else console.error(startedWith);
 			} catch {
@@ -13276,7 +13276,7 @@ function createGentleAiExtensionForTesting(
 			const modelResult = await applySavedModelConfig(ctx);
 			if (ctx.hasUI && modelResult.invalidPath) {
 				ctx.ui.notify(
-					`el Gentleman skipped model config because ${modelResult.invalidPath} is invalid JSON or not an object. Fix or remove the file, then run /qs:profiles again.`,
+					`Saved model config was skipped because ${modelResult.invalidPath} is invalid JSON or not an object. Fix or remove the file, then run /qs:profiles again.`,
 					"warning",
 				);
 				return;
@@ -13285,7 +13285,7 @@ function createGentleAiExtensionForTesting(
 			// to an existing installation, not the first materialization of assets.
 			if (ctx.hasUI && (modelResult.updated > 0 || (hadAssets && installResult.agents + installResult.chains + installResult.support > 0))) {
 				ctx.ui.notify(
-					`el Gentleman applied saved model config (${modelResult.updated} routing update(s)). Global delegation/review assets ready: ${installResult.agents} new agent(s), ${installResult.chains} new chain(s), ${installResult.support} new support file(s).`,
+					`Applied saved model config (${modelResult.updated} routing update(s)). Global delegation/review assets ready: ${installResult.agents} new agent(s), ${installResult.chains} new chain(s), ${installResult.support} new support file(s).`,
 					"info",
 				);
 			}
@@ -13294,7 +13294,7 @@ function createGentleAiExtensionForTesting(
 				const message =
 					error instanceof Error ? error.message : String(error);
 				ctx.ui.notify(
-					`el Gentleman model config sweep failed: ${message}`,
+					`Saved model config could not be applied: ${message}`,
 					"warning",
 				);
 			}

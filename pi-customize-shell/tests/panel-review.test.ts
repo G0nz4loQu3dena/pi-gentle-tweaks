@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readPanelReviews, renderPanelReviews, renderReviewDetail, sessionReviewHistory } from "../lib/panel-review.ts";
 import { renderPanelSheet } from "../lib/shell-panel.ts";
+import { renderAgentsSection } from "../lib/agents-widget.ts";
 import { stripAnsi } from "../lib/terminal-theme.ts";
 import { createPanelSheet } from "../lib/shell-panel-view.ts";
 import { loadPanelReviews, PANEL_REVIEW_READ } from "../lib/panel-review.ts";
@@ -58,12 +59,13 @@ test("review reads only supplied read sources; missing sources stay neutral", as
 test("both panel modes share separated groups and a 120-column sample snapshot", t => {
  for (const mode of ["off", "on"]) {
   const parts = new Map(["todo", "jobs", "agents"].map((key, i) => [key, { render: () => [`▾ ${["TODOS", "JOBS", "AGENTS"][i]}`, `  Sample ${key}`] }]));
+  parts.set("agents", { render: () => renderAgentsSection([], theme, 118, 0, { collapsed: false }) });
   parts.set("footer", { render: () => ["▾ CHANGES", "  2 files", "", ...renderPanelReviews({ mode: "on", reviews: sessionReviewHistory(history) }, theme, 118, 0), "", "▾ INTEGRATIONS", "  Not available in this view."] });
   const lines = renderPanelSheet(parts, theme, 120, { rows: 32, scrollTop: 0 }).lines.map(stripAnsi);
   const snapshot = lines.map(x => x.trimEnd()).join("\n");
   assert.match(snapshot, /ACTIVITY\n\n[\s\S]*TODOS[\s\S]*JOBS[\s\S]*AGENTS[\s\S]*STATUS\n\n[\s\S]*CHANGES[\s\S]*REVIEW[\s\S]*INTEGRATIONS/);
   assert.doesNotMatch(snapshot, /Gentle Shell|\bidle\b/);
-  assert.deepEqual(lines.slice(1, 23).map(x => x.trimEnd()), [" ACTIVITY", "", " ▾ TODOS", "   Sample todo", "", " ▾ JOBS", "   Sample jobs", "", " ▾ AGENTS", "   Sample agents", " STATUS", "", " ▾ CHANGES", "   2 files", "", " ▾ REVIEW", "   Automatic review: on", "   › commit-123 · correction · 1970-01-01T00:00:01.000Z", "   Enter open review · Tab next review · Esc back", "", " ▾ INTEGRATIONS", "   Not available in this view."]);
+  assert.deepEqual(lines.slice(1, 26).map(x => x.trimEnd()), ["", " ACTIVITY", "", " ▾ TODOS", "   Sample todo", "", " ▾ JOBS", "   Sample jobs", "", " ▾ AGENTS", "   No agents running · /qs:agents", "", "", " STATUS", "", " ▾ CHANGES", "   2 files", "", " ▾ REVIEW", "   Automatic review: on", "   › commit-123 · correction · 1970-01-01T00:00:01.000Z", "   Enter open review · Tab next review · Esc back", "", " ▾ INTEGRATIONS", "   Not available in this view."]);
   assert.ok(lines.every(x => x.length === 120));
   t.diagnostic(`${mode}, 120 cols:\n${snapshot}`);
  }

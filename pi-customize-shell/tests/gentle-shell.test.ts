@@ -27,6 +27,7 @@ import { decodeReviewStatusV3 } from "../lib/review-integration-v2.ts";
 import { REVIEW_SIDEBAR_EVENT } from "../lib/review-sidebar-state.ts";
 import { JOBS_SIDEBAR_EVENT, isJobsSidebarSnapshot } from "../lib/jobs-sidebar-state.ts";
 import type { NativeReviewCli } from "../lib/native-review-cli.ts";
+import { renderAgentsSection } from "../lib/agents-widget.ts";
 import { chromeSurface, setChromeSurface } from "../lib/shell-panel.ts";
 import { DEFAULT_VISUAL_SETTINGS, DENSITY, VISUAL_PRESET, VISUAL_SCHEMA, resolveVisualSettings, visualPresetOf, writeVisualSettings } from "../lib/visual-customization-policy.ts";
 import { resolveAnimationPolicy } from "../lib/animation-policy.ts";
@@ -8543,6 +8544,10 @@ for (const mode of ["regular", "fullscreen"]) {
 		const snapshot = view!.render(120).map(line => stripAnsi(line).trimEnd()).join("\n");
 		for (const title of ["TODOS", "AGENTS", "JOBS", "CHANGES", "REVIEW", "INTEGRATIONS"]) assert.match(snapshot, new RegExp(`▾ ${title}`));
 		assert.match(snapshot, /Not available in this view/);
+		assert.match(snapshot, /Panel[^\n]*\n\n ACTIVITY/);
+		assert.match(snapshot, /No agents running · \/qs:agents\n\n\n STATUS/);
+		assert.equal(snapshot.split("No agents running").length - 1, 1);
+		assert.doesNotMatch(snapshot, /Nothing running\./);
 		assert.match(snapshot, /ACTIVITY\n\n[\s\S]*TODOS[\s\S]*JOBS[\s\S]*AGENTS[\s\S]*STATUS\n\n[\s\S]*CHANGES[\s\S]*REVIEW[\s\S]*INTEGRATIONS/);
 		assert.doesNotMatch(snapshot, /Gentle Shell|\bidle\b/);
 		if (mode === "regular") t.diagnostic(`Shell off, 120 columns:\n${snapshot}`);
@@ -8589,9 +8594,10 @@ for (const shell of ["off", "on"]) test(`Shell ${shell} preserves live agent cap
   t.after(() => footer.dispose());
  }
  const opened: string[] = [];
+ let empty = false;
  const rail = {
-  render: () => ["▾ AGENTS", "  legacy rail"], invalidate() {},
-  panelAgents: () => [{ id: "one", agent: "Writer", model: "model-one", status: "running", lastStep: "Reading" }, { id: "two", agent: "Verifier", model: "model-two", status: "completed", lastStep: "Done" }],
+  render: (width: number) => renderAgentsSection([], plainTheme, width, 0, { collapsed: false }), invalidate() {},
+  panelAgents: () => empty ? [] : [{ id: "one", agent: "Writer", model: "model-one", status: "running", lastStep: "Reading" }, { id: "two", agent: "Verifier", model: "model-two", status: "completed", lastStep: "Done" }],
   openAgent: async (id: string) => { opened.push(id); },
  };
  sidebarState(tui).parts.set("agents", rail);
@@ -8603,6 +8609,15 @@ for (const shell of ["off", "on"]) test(`Shell ${shell} preserves live agent cap
  await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
  assert.deepEqual(opened, ["two"]);
  assert.match(view.render(120).map(stripAnsi).join("\n"), /› Verifier/);
+ empty = true;
+ const rows = view.render(120).map((line: string) => stripAnsi(line).trimEnd());
+ const activity = rows.indexOf(" ACTIVITY"), status = rows.indexOf(" STATUS");
+ assert.equal(rows[activity - 1], "");
+ assert.deepEqual(rows.slice(status - 2, status), ["", ""]);
+ assert.equal(rows.filter((line: string) => line.includes("No agents running")).length, 1);
+ assert.ok(rows.includes(" ▾ AGENTS"));
+ assert.doesNotMatch(rows.join("\n"), /Nothing running\./);
+ t.diagnostic(`Shell ${shell}, 120 columns:\n${rows.join("\n")}`);
  view.handleInput("\x1b"); await pending;
  await fire(handlers, "session_shutdown", ctx);
 });

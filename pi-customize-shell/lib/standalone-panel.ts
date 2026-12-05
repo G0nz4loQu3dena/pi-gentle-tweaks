@@ -5,6 +5,7 @@ import { renderPanelHeader, renderPanelRow, type PanelTheme } from "./shell-pane
 import { sidebarState } from "./shell-sidebar.ts";
 import { JOBS_SIDEBAR_EVENT, isJobsSidebarSnapshot, type RunningJobDisplay } from "./jobs-sidebar-state.ts";
 import { renderJobsSection } from "./jobs-widget.ts";
+import { renderAgentsSection } from "./agents-widget.ts";
 import { REVIEW_SIDEBAR_EVENT, REVIEW_SIDEBAR_LABELS, REVIEW_SCOPE_UNAVAILABLE, isReviewSidebarSnapshot, type ReviewSidebarSnapshot } from "./review-sidebar-state.ts";
 import { sanitizeTerminalText } from "./terminal-theme.ts";
 import { loadPanelReviews } from "./panel-review.ts";
@@ -50,7 +51,9 @@ export function registerStandalonePanel(pi: ExtensionAPI, now: () => number): vo
 			const live = parts.get(key);
 			parts.set(key, { ...live, render: (width) => {
 				const rows = live?.render(width) ?? [];
-				return rows.length ? rows : section(title, "No active items or source unavailable.", width, theme);
+				return rows.length ? rows : key === "agents"
+					? renderAgentsSection([], theme, width, now(), { collapsed: false })
+					: section(title, "No active items or source unavailable.", width, theme);
 			}, invalidate() {} });
 		}
 		parts.set("jobs", { render: (width) => {

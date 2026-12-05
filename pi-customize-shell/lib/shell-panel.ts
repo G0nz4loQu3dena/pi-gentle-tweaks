@@ -143,21 +143,30 @@ export function renderPanelSheet(parts: ReadonlyMap<string, { render(width: numb
 	const target = Math.max(0, Math.floor(width));
 	const inner = Math.max(0, target - 2);
 	const title = ` ${fitPanelLine(`${theme.fg("accent", "✿")} ${theme.fg("text", theme.bold ? theme.bold("Panel") : "Panel")}`, paintHoverable(theme, SHEET_BACK, view.backHovered ?? false, "muted"), inner)} `;
-	const content: string[] = [];
-	const rows: PanelSheet["rows"] = [];
+	const entries: Array<{ text: string; gap?: boolean; part?: string; row?: number }> = [];
+	const blank = " ".repeat(target);
 	let activity = false;
 	for (const key of SHEET_ORDER) {
 		const lines = [...(parts.get(key)?.render(inner) ?? [])];
 		while (lines.length && lines[lines.length - 1]!.trim() === "") lines.pop();
 		if (lines.length === 0) continue;
 		if (key === "footer" || (!activity && key !== "review-detail")) {
-			content.push(` ${fitPanelLine(theme.fg("muted", key === "footer" ? "STATUS" : "ACTIVITY"), "", inner)} `);
+			// Group breathing room is optional: spend spare height before adding scroll.
+			const gap = entries.length ? 2 : 1;
+			for (let i = 0; i < gap; i++) entries.push({ text: blank, gap: true });
+			entries.push({ text: ` ${fitPanelLine(theme.fg("muted", key === "footer" ? "STATUS" : "ACTIVITY"), "", inner)} ` });
 		}
 		if (key !== "footer" && key !== "review-detail") activity = true;
-		lines.forEach((_, row) => rows.push({ part: key, row, y: content.length + 1 + row }));
-		content.push(" ".repeat(target), ...lines.map((line) => ` ${line}${" ".repeat(Math.max(0, inner - visibleWidth(line)))} `));
+		entries.push({ text: blank });
+		lines.forEach((line, row) => entries.push({ text: ` ${line}${" ".repeat(Math.max(0, inner - visibleWidth(line)))} `, part: key, row }));
 	}
 	const viewport = Math.max(1, Math.floor(view.rows) - 1);
+	const gapBudget = Math.max(0, viewport - entries.filter(entry => !entry.gap).length);
+	// Remove later group gaps first, preserving all original section rows.
+	let gaps = 0;
+	const compact = entries.filter(entry => !entry.gap || gaps++ < gapBudget);
+	const content = compact.map(entry => entry.text);
+	const rows: PanelSheet["rows"] = compact.flatMap((entry, y) => entry.part === undefined ? [] : [{ part: entry.part, row: entry.row!, y }]);
 	const maxScroll = Math.max(0, content.length - viewport);
 	const top = Math.min(Math.max(0, Math.floor(view.scrollTop)), maxScroll);
 	let shown: string[];

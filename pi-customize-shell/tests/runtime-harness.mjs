@@ -1347,7 +1347,8 @@ async function run() {
 		assert.match(invalidGlobalSkippedAgent, /model: global\/provider-model/);
 		assert.doesNotMatch(invalidGlobalSkippedAgent, /model: legacy\/provider-model/);
 		assert.equal(legacyCtx.ui.notifications.at(-1).level, "warning");
-		assert.match(legacyCtx.ui.notifications.at(-1).message, /skipped model config/);
+		assert.match(legacyCtx.ui.notifications.at(-1).message, /^Saved model config was skipped because /);
+		assert.doesNotMatch(legacyCtx.ui.notifications.at(-1).message, /Gentleman/);
 		// An unreadable models.json does not block the models screen (Make default
 		// discloses it), and closing the screen leaves the file untouched.
 		let modelPanelOpened = false;

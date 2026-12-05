@@ -34,7 +34,7 @@ for (const mode of ["off", "on"]) test(`panel agents ${mode}: rows, keyboard, cl
  await Promise.resolve();
  const render = () => view.render(120).map((s: string) => stripAnsi(s).trimEnd());
  let lines = render();
- assert.deepEqual(lines.slice(1, 10), [" ACTIVITY", "", " ▾ AGENTS", "   › Writer · model-a · running · Reading source", "     Verifier · model-b · running · Running tests", "     Scout · model-c · completed · Finished research", "   Tab section · ↑↓ select · Enter open · Esc back", " STATUS", ""]);
+ assert.deepEqual(lines.slice(1, 13), ["", " ACTIVITY", "", " ▾ AGENTS", "   › Writer · model-a · running · Reading source", "     Verifier · model-b · running · Running tests", "     Scout · model-c · completed · Finished research", "   Tab section · ↑↓ select · Enter open · Esc back", "", "", " STATUS", ""]);
  t.diagnostic(`${mode} panel, 120 cols:\n${lines.join("\n")}`);
  view.handleInput("\x1b[B"); render(); view.handleInput("\r"); await Promise.resolve();
  assert.deepEqual(opened, ["b"]);

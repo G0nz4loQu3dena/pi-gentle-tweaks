@@ -10,6 +10,8 @@ import { UsageStore } from "../lib/shell-usage.ts";
 import { VisualCustomizeView } from "../lib/visual-customize-view.ts";
 import { stripAnsi } from "../lib/terminal-theme.ts";
 
+import { renderPanelSheet } from "../lib/shell-panel.ts";
+
 const theme = { fg: (_role: string, text: string) => text };
 const plain = (lines: string[]) => lines.map(stripAnsi);
 const blank = (line: string) => /^[│\s]*$/u.test(line);
@@ -136,4 +138,24 @@ test("profiles spacing leaves a clean save as a no-op and close as one action", 
 	const lines = plain(__testing.routingTablePanel({}, [], [], 120, undefined, 40, ["s", "\x1b"], [], results as never[]));
 	assert.deepEqual(results.map(result => result.type), ["close"]);
 	assert.match(lines.join("\n"), /Nothing to save\./);
+});
+
+test("panel group gaps yield before content and preserve content coordinates", () => {
+ const parts = new Map([
+  ["agents", { render: () => ["▾ AGENTS", "  No agents running · /qs:agents"] }],
+  ["footer", { render: () => ["▾ CHANGES", "  clean"] }],
+ ]);
+ const tall = renderPanelSheet(parts, theme, 120, { rows: 20, scrollTop: 0 });
+ const lines = plain(tall.lines).map(line => line.trimEnd());
+ assert.deepEqual(lines.slice(1, 12), ["", " ACTIVITY", "", " ▾ AGENTS", "   No agents running · /qs:agents", "", "", " STATUS", "", " ▾ CHANGES", "   clean"]);
+ const content = lines.slice(1).filter(line => line.trim());
+ for (let rows = 9; rows < 13; rows++) {
+  const sheet = renderPanelSheet(parts, theme, 120, { rows, scrollTop: 0 });
+  assert.equal(sheet.maxScroll, 0);
+  assert.deepEqual(plain(sheet.lines).slice(1).map(line => line.trimEnd()).filter(line => line.trim()), content);
+  for (const hit of sheet.rows) assert.equal(stripAnsi(sheet.lines[hit.y + 1]).trim(), parts.get(hit.part)!.render()[hit.row].trim());
+ }
+ const short = renderPanelSheet(parts, theme, 120, { rows: 5, scrollTop: 0 });
+ assert.ok(short.maxScroll > 0);
+ assert.match(short.lines.at(-1)!, /more · scroll/);
 });

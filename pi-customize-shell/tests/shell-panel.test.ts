@@ -248,7 +248,7 @@ test("the panel sheet stacks the rail sections under a title row and scrolls wit
 	]);
 	const sheet = renderPanelSheet(parts as never, plain, 30, { rows: 20, scrollTop: 0 });
 	const rows = sheet.lines.map((line) => stripAnsi(line).trimEnd());
-	assert.deepEqual(rows, [edge(" ✿ Panel", "esc back ", 30).trimEnd(), " ACTIVITY", "", " ▾ TODOS", "   ○ one", "", " ▾ AGENTS", " STATUS", "", " ▾ CHANGES", "   clean", ...Array(9).fill("")]);
+	assert.deepEqual(rows, [edge(" ✿ Panel", "esc back ", 30).trimEnd(), "", " ACTIVITY", "", " ▾ TODOS", "   ○ one", "", " ▾ AGENTS", "", "", " STATUS", "", " ▾ CHANGES", "   clean", ...Array(6).fill("")]);
 	for (const line of sheet.lines) assert.equal(visibleWidth(stripAnsi(line)), 30);
 	const clipped = renderPanelSheet(parts as never, plain, 30, { rows: 5, scrollTop: 3 });
 	assert.equal(clipped.lines.length, 5, "title row plus four content rows");
