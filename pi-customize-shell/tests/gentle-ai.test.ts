@@ -1396,10 +1396,10 @@ test("models screen shows profiles as tabs with their scope, the orchestrator fi
 	assert.match(plain[1] ?? "", /current ◉★ ▾\s+nan\s+\+ New/, "tabs carry ◉ session and ★ default; ▾ opens the profile menu");
 	assert.match(plain[3] ?? "", /current\s+Used in this session\. Default for new sessions\./);
 	assert.match(plain[5] ?? "", /▸ Orchestrator\s+openai-codex\/gpt-6\.1-sol\s+max/);
-	assert.match(plain.join("\n"), /Agent\s+Model ▾\s+Effort ▾\s+set every agent/);
+	assert.match(plain.join("\n"), /Agent\s+Model ▾\s+Effort ▾\s+Fallback/);
 	assert.match(plain.join("\n"), /\[ u · Use in this session \]  \[ d · Make default \]  \[ s · Save \]\s+Saved/);
 	// The profile tabs and buttons remain available when lower-priority hints yield.
-	assert.match(plain.join("\n"), /←→ profile {2}↑↓ agent {2}enter model {2}e effort {2}f fallbacks {2}t tier {2}s save {2}u use(?: {2}d default)? {2}esc close/);
+	assert.match(plain.join("\n"), /←→ profile {2}↑↓ agent {2}enter model {2}e effort {2}f fallback model {2}t tier {2}s save {2}u use(?: {2}d default)? {2}esc close/);
 	assert.doesNotMatch(plain.join("\n"), /⋯/, "no ellipsis-like glyph: it reads as cut text");
 });
 
@@ -3563,7 +3563,7 @@ test("at 60 columns the unmatched-key notice wraps instead of being cut", async 
 	const narrow = stripAnsi(panel.render(60).join("\n"));
 	const flat = (rendered: string) => rendered.replace(/\s*│\s*/g, " ").replace(/\s+/g, " ");
 	assert.match(flat(narrow), /⚠ Profile key "sdd-design" matches no agent configured in gentle-shell, so it is ignored at launch\./);
-	assert.ok(!narrow.split("\n").some((line) => line.includes("…")), "nothing is cut");
+	assert.doesNotMatch(flat(narrow).match(/⚠ .*?ignored at launch\./)?.[0] ?? "", /…/, "the notice is not cut; table cells may truncate");
 });
 
 // Issue #2400: a subagents.json model_profiles key that matches no discovered
@@ -3594,7 +3594,7 @@ test("the models screen names subagents.json keys that match no agent and sugges
 		const text = stripAnsi(panel.render(width).join("\n"));
 		assert.match(flat(text), /⚠ subagents\.json routes "explor", "sdd-orchestratr-x", which no agent matches, so they are ignored\./);
 		assert.doesNotMatch(text, /gentle-ai-worker/, "a key with a suggestion is not listed");
-		assert.ok(!text.split("\n").some((line) => line.includes("…")), `nothing is cut at ${width}`);
+		assert.doesNotMatch(flat(text).match(/⚠ .*?ignored\./)?.[0] ?? "", /…/, `the notice is not cut at ${width}; table cells may truncate`);
 	}
 });
 
@@ -5603,7 +5603,7 @@ test("models screen edits each agent's fallback chain: f opens it, f adds, e set
 	], "the agent's own model and models already in the chain are not offered");
 	const plain = lines.map(stripAnsi).join("\n");
 	assert.match(plain, /gentle-ai-explore\s+nan\/deepseek-v4-flash\s+high\s+↪ nan\/glm5\.3/, "the row shows its chain");
-	assert.match(plain, /f fallbacks/, "the key is advertised");
+	assert.match(plain, /f fallback model/, "the key is advertised");
 });
 
 test("models screen fallback card explains itself and the * chain belongs to the every-agent row", () => {
@@ -5612,16 +5612,18 @@ test("models screen fallback card explains itself and the * chain belongs to the
 	const card = __testing.routingTablePanel(screenConfig(), SCREEN_MODELS, SCREEN_AGENTS, 100, undefined, 30, ["\x1b[B", "f"], [], [], { file: screenFile(), sessionBoundName: "current", fallbacks } as never).map(stripAnsi).join("\n");
 	assert.match(card, /Fallbacks for every agent/);
 	assert.match(card, /1\. openai\/gpt-5\.5/);
-	assert.match(card, /used in order when the model runs out or keeps failing/i);
+	assert.match(card, /Used only after you approve the switch/);
+	assert.match(card, /model runs out of quota\./);
 	assert.match(card, /f add · e effort · shift\+↑↓ move · x remove · esc back/);
 	const failing = { chain: () => [], save: () => "profile-fallbacks.json is malformed; fix or remove it first." };
 	const refused = __testing.routingTablePanel(screenConfig(), SCREEN_MODELS, SCREEN_AGENTS, 100, undefined, 30, ["\x1b[B", "\x1b[B", "f", "f", "\r"], [], [], { file: screenFile(), sessionBoundName: "current", fallbacks: failing } as never).map(stripAnsi).join("\n");
-	assert.match(refused, /malformed; fix or remove it first/, "a refused write is reported, not hidden");
+	assert.match(refused.replace(/\s*│\s*/g, " ").replace(/\s+/g, " "), /malformed; fix or remove it first/, "a refused write is reported inside the card, not hidden");
 });
 
-test("models screen keeps ↑↓ agent at 72 columns; the fallbacks key yields first", () => {
+test("models screen keeps ↑↓ agent and the fallback action at 72 columns", () => {
 	const plain = renderScreen([], [], [], { width: 72 }).map(stripAnsi).join("\n");
 	assert.match(plain, /↑↓ agent/);
+	assert.match(plain, /f fallback model/);
 });
 
 test("fallback chains are saved only for profiles that exist on disk", () => {

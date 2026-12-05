@@ -4412,7 +4412,7 @@ const ROUTING_TABLE_SHORT_BUTTONS: Partial<Record<RoutingTableButton, string>> =
  */
 const ROUTING_TABLE_HINTS: Array<{ text: string; keep: number }> = [
 	{ text: "←→ profile", keep: 5 },
-	{ text: "↑↓ agent", keep: 6 },
+	{ text: "↑↓ agent", keep: 1.5 },
 	{ text: "enter model", keep: 1 },
 	{ text: "e effort", keep: 2 },
 	{ text: "f fallback model", keep: 0 },
@@ -4974,6 +4974,9 @@ class RoutingTablePanel implements OverlayComponent {
 			}
 			if (line) lines.push(this.renderText(truncateToWidth(line, content, "…"), "dim"));
 		};
+		// This card can cover the table's feedback rows. Keep write failures (and
+		// successful edits) visible inside the modal instead of behind it.
+		if (this.feedback) explain(sanitizeTerminalText(this.feedback));
 		explain("Used only after you approve the switch when the main model runs out of quota.");
 		explain("Fallback changes also save this profile's pending edits.");
 		lines.push(this.renderText("─".repeat(content), "border"));
@@ -5524,9 +5527,13 @@ class RoutingTablePanel implements OverlayComponent {
 		};
 		const tierRoom = Object.values(this.draft).some((entry) => entry.model && this.fastModels.has(entry.model)) ? 12 : 0;
 		// Reserve a real fallback column before spending space on tier/mode chips.
-		const effortCol = Math.min(10, Math.max(4, Math.floor(inner * 0.15)));
-		const fallbackCol = Math.min(28, Math.max(8, Math.floor(inner * 0.25)));
-		const modelCol = Math.max(2, Math.min(24, inner - 2 - agentCol - effortCol - fallbackCol));
+		const rowKeys = [PROFILE_ORCHESTRATOR_KEY, ...this.agents];
+		// Keep the effort dropdown and clamped-level explanations intact whenever
+		// the terminal can hold them; do not impose a 24-column model ceiling.
+		const effortCol = Math.max(9, Math.min(10, Math.floor(inner * 0.15)), ...rowKeys.map((key) => visibleWidth(this.effortValue(key)) + 1));
+		const wantedModelCol = Math.min(40, Math.max(24, ...rowKeys.map((key) => visibleWidth(this.modelValue(key)) + 1)));
+		const fallbackCol = Math.min(28, Math.max(11, Math.min(Math.floor(inner * 0.25), inner - 2 - agentCol - effortCol - wantedModelCol)));
+		const modelCol = Math.max(2, Math.min(wantedModelCol, inner - 2 - agentCol - effortCol - fallbackCol));
 		const effortStart = 2 + agentCol + modelCol;
 		const fallbackStart = effortStart + effortCol;
 		const cell = (text: string, width: number) => {

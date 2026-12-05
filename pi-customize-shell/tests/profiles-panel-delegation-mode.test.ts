@@ -167,11 +167,11 @@ test("the mode chip degrades before it disappears beside the visible fallback co
 });
 
 test("only the last-resort form fitting renders it, and never for the wrong mode", () => {
-	// At 64 columns the two wide forms do not fit; the shapes remain, one rung
-	// apart because the organic word is shorter (symmetric ladder, equal rungs).
-	const delegated = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } }), [], 64));
+	// At 70 columns only the mode glyph fits beside the primary and fallback.
+	// The adaptive columns preserve model/effort information before chips.
+	const delegated = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } }), [], 70));
 	assert.match(delegated, /max\s+— f to add\s+⇄\s*│/, "the last-resort full-delegation shape is still on the row");
-	const organic = orchestratorRow(renderPanel([], panelFile(), [], 64));
+	const organic = orchestratorRow(renderPanel([], panelFile(), [], 70));
 	assert.match(organic, /max\s+— f to add\s+◎\s*│/, "the organic glyph also fits after the fallback");
 	// At 53 columns the fallback placeholder wins over decorative mode chips.
 	for (const mode of ["organic", "full-delegation"]) {
@@ -180,7 +180,7 @@ test("only the last-resort form fitting renders it, and never for the wrong mode
 		assert.doesNotMatch(tight, /◎|⇄/);
 	}
 	// The shape states its mode: the mapping is per form, not per width.
-	assert.doesNotMatch(orchestratorRow(renderPanel([], panelFile(), [], 64, TONE_THEME)), /⇄/, "an organic profile never renders the bolt");
+	assert.doesNotMatch(orchestratorRow(renderPanel([], panelFile(), [], 70, TONE_THEME)), /⇄/, "an organic profile never renders the bolt");
 });
 
 test("fallback models keep their column before tier and mode chips on narrow screens", () => {
@@ -194,7 +194,7 @@ test("fallback models keep their column before tier and mode chips on narrow scr
 	assert.match(row(140), /Standard ▾\s+◎ organic/, "wide terminals keep the full mode label");
 	for (const width of [70, 60]) {
 		const narrow = row(width);
-		assert.match(narrow, /↪ provider\//, "the fallback column takes priority over chips");
+		assert.match(narrow, /↪ provid/, "the fallback column retains the model prefix before chips");
 		assert.doesNotMatch(narrow, /◎|⇄/, "mode yields before fallback");
 	}
 });
