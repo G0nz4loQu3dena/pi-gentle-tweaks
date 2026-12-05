@@ -2551,12 +2551,35 @@ function isDesktopCommandWord(word: string, env: NodeJS.ProcessEnv, cwd?: string
 	return false;
 }
 
-// Reuse the consent fence's native tool spelling and nearest-existing-parent
-// resolution. An alias we cannot resolve safely must never bypass the deny.
+class ToolPathResolutionError extends Error {
+	constructor(path: string, cause: unknown) {
+		const code = (cause as NodeJS.ErrnoException)?.code;
+		const detail = code === "EACCES" || code === "EPERM" ? "permission denied"
+			: code === "ENAMETOOLONG" ? "name too long"
+				: code === "ELOOP" || (cause instanceof Error && cause.message === "Too many symbolic links") ? "symbolic link loop"
+					: "unresolved path";
+		super(`Blocked: could not resolve ${sanitizeTerminalText(path)} safely (${detail}).`);
+	}
+}
+
+// Reuse native tool spelling and nearest-existing-parent resolution. Workspace
+// ancestors must not taint relative targets; the original lexical deny still wins.
 function isSensitiveToolTarget(path: string, toolName: string, env: NodeJS.ProcessEnv, cwd = process.cwd()): boolean {
 	if (isSensitivePath(path, env, cwd)) return true;
-	try { return isSensitivePath(canonicalizeTarget(path, cwd, toolName), env, cwd); }
-	catch { return true; }
+	try {
+		const target = canonicalizeTarget(path, cwd, toolName);
+		const root = realpathSync.native(cwd);
+		const policyPath = isWithinPath(root, target) ? relative(root, target) : target;
+		return matchesSensitivePathPattern(normalizePolicyPath(policyPath)) || isDesktopActionPath(target, env, cwd);
+	} catch (error) { throw new ToolPathResolutionError(path, error); }
+}
+
+function looksLikeShellPath(path: string, cwd = process.cwd()): boolean {
+	if (/[./\\\\]/.test(path)) return true;
+	// Bare aliases still need protection, but words such as `log` and long data
+	// arguments are not paths. lstat does not follow the alias or read its bytes.
+	try { return lstatSync(resolve(cwd, path)).isSymbolicLink(); }
+	catch { return false; }
 }
 
 function isSensitiveRequestContextPath(path: string): boolean {
@@ -2780,7 +2803,7 @@ function findSensitiveCommandPath(command: string, env: NodeJS.ProcessEnv = proc
 				// Only literal shell path words are canonicalized: options, prose,
 				// substitutions and globs retain the lexical guard's existing limits.
 				if (exposed && !path.startsWith("-") && !/[\s$`*?{}=;|&()<>]/.test(path) &&
-					isSensitiveToolTarget(path, "bash", env, cwd)) return path;
+					looksLikeShellPath(path, cwd) && isSensitiveToolTarget(path, "bash", env, cwd)) return path;
 				continue;
 			}
 			const inCommandPosition = index === 0;
@@ -2809,15 +2832,20 @@ function evaluateSensitivePathTool(
 	env: NodeJS.ProcessEnv = process.env,
 	cwd?: string,
 ): ToolCallEventResult | undefined {
-	const sensitivePath = PATH_GUARDED_TOOL_NAMES.has(toolName)
-		? collectPathInputs(input).find((path) => isSensitiveToolTarget(path, toolName, env, cwd))
-		: undefined;
-	if (sensitivePath !== undefined) return sensitivePathBlock(sensitivePath);
-	if (!SHELL_COMMAND_TOOLS.has(toolName)) return undefined;
-	const command = readStringPath(input, ["command"]);
-	if (command === undefined) return undefined;
-	const commandPath = findSensitiveCommandPath(command, env, cwd);
-	return commandPath === undefined ? undefined : sensitivePathBlock(commandPath);
+	try {
+		const sensitivePath = PATH_GUARDED_TOOL_NAMES.has(toolName)
+			? collectPathInputs(input).find((path) => isSensitiveToolTarget(path, toolName, env, cwd))
+			: undefined;
+		if (sensitivePath !== undefined) return sensitivePathBlock(sensitivePath);
+		if (!SHELL_COMMAND_TOOLS.has(toolName)) return undefined;
+		const command = readStringPath(input, ["command"]);
+		if (command === undefined) return undefined;
+		const commandPath = findSensitiveCommandPath(command, env, cwd);
+		return commandPath === undefined ? undefined : sensitivePathBlock(commandPath);
+	} catch (error) {
+		if (error instanceof ToolPathResolutionError) return { block: true, reason: error.message };
+		throw error;
+	}
 }
 
 const ASK_USER_CHOICE_BLOCKED_EVENT = "gentle-pi:ask-user-choice:blocked";

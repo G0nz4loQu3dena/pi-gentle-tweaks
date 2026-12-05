@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,11 +58,14 @@ function toolCall(options: HarnessOptions = {}) {
 
 const reason = (path: string) => `Gentle AI safety policy blocked access to sensitive path: ${path}. Ask the user for an explicit safer plan.`;
 
+const resolutionReason = (path: string, cause: string) => `Blocked: could not resolve ${path} safely (${cause}).`;
+
 const pathTools = ["read", "grep", "find", "ls", "write", "edit"] as const;
 const newPrivatePaths = [
 	".npmrc", "config/.npmrc", ".git-credentials", ".docker/config.json", ".kube/config", ".pypirc",
 	".gnupg", ".gnupg/private-keys-v1.d/key", ".config/gcloud", ".config/gcloud/credentials.db",
 	"mcp-auth.json", "config/mcp-auth.json", "id_rsa", "keys/id_ed25519", "id_ecdsa",
+	"id_dsa", "id_ed25519_sk", "keys/id_dsa.backup", "id_ed25519_sk.pem", "id_rsa.md",
 	"id_rsa.backup", "id_ed25519.private", "id_ecdsa.der", "vault.keystore", "vault.jks", "signing.p8",
 ];
 for (const path of newPrivatePaths) {
@@ -75,7 +78,7 @@ for (const path of newPrivatePaths) {
 
 test("S2 public key names and ordinary paths remain allowed", async () => {
 	const call = toolCall();
-	for (const path of ["id_rsa.pub", "keys/id_ed25519.pub", "id_ecdsa.pub", "id_rsa.backup.pub", ".npmrc.example", "docs/config.json"]) {
+	for (const path of ["id_dsa.pub", "id_ed25519_sk.pub", "id_rsa.pub", "keys/id_ed25519.pub", "id_ecdsa.pub", "id_rsa.backup.pub", ".npmrc.example", "docs/config.json"]) {
 		for (const tool of pathTools) assert.equal(await call(tool, { path, pattern: "*", content: "fixture", edits: [] }), undefined, `${tool} ${path}`);
 		assert.equal(await call("bash", { command: `cat ${path}` }), undefined, path);
 	}
@@ -95,8 +98,8 @@ for (const mode of ["normal", "auto", "yolo", "super-yolo"] as const) {
 		let prompts = 0;
 		const call = toolCall({ mode, cwd, onApprovalPrompt: () => { prompts++; } });
 		for (const path of ["alias", "folder/new/note.txt", "dangling", "loop"]) {
-			for (const tool of pathTools) assert.deepEqual(await call(tool, { path, pattern: "*", content: "fixture", edits: [] }), { block: true, reason: reason(path) }, `${tool} ${path}`);
-			assert.deepEqual(await call("bash", { command: `cat ${path}` }), { block: true, reason: reason(path) }, `cat ${path}`);
+			for (const tool of pathTools) assert.deepEqual(await call(tool, { path, pattern: "*", content: "fixture", edits: [] }), { block: true, reason: path === "loop" ? resolutionReason(path, "symbolic link loop") : reason(path) }, `${tool} ${path}`);
+			assert.deepEqual(await call("bash", { command: `cat ${path}` }), { block: true, reason: path === "loop" ? resolutionReason(path, "symbolic link loop") : reason(path) }, `cat ${path}`);
 		}
 		assert.equal(prompts, 0);
 		assert.equal(readdirSync(secret).join(","), "fixture", "admission never changes stored files");
@@ -648,4 +651,64 @@ test("auth.json matching is exact for the shared list and the guard's read tool 
 		assert.equal(isSensitiveRepositoryPath(path), false, path);
 		assert.equal(await call("read", { path }), undefined, path);
 	}
+});
+
+test("S2 case, traversal and home spellings of new private paths deny", async () => {
+	const call = toolCall({ mode: "super-yolo" });
+	for (const path of ["a/.NPMRC", "x/.Docker/Config.JSON", "a/MCP-Auth.json", "x/ID_RSA", "sub/../.npmrc", "/abs/x/../.kube/config", "~/.gnupg/", "~/.npmrc"]) {
+		for (const tool of pathTools) assert.deepEqual(await call(tool, { path, pattern: "*", content: "x", edits: [] }), { block: true, reason: reason(path) }, `${tool} ${path}`);
+		for (const cmd of ["cat", "less", "rm", "base64"]) assert.equal((await call("bash", { command: `${cmd} ${path}` }))?.block, true, `${cmd} ${path}`);
+	}
+});
+test("S2 look-alike safe names stay allowed", async () => {
+	const call = toolCall({ mode: "super-yolo" });
+	for (const path of ["keyboard.ts", "monkey.json", "docs/environment.md", ".envoy/x.yaml", "id_rsa_example.md", "my_id_rsa", "docker/config.json", "kube/config", "src/keystore.ts", "notes.p8.md", "mcp-auth.json.example", ".config/gcloud-tools/x"]) {
+		for (const tool of pathTools) assert.equal(await call(tool, { path, pattern: "*", content: "x", edits: [] }), undefined, `${tool} ${path}`);
+		assert.equal(await call("bash", { command: `cat ${path}` }), undefined, path);
+	}
+});
+for (const mode of ["normal", "yolo", "super-yolo"] as const) {
+	test(`S2 outside, home and quoted symlink aliases deny; unreadable parents fail closed in ${mode}`, async t => {
+		const root = mkdtempSync(join(tmpdir(), "alias-out-"));
+		t.after(() => { chmodSync(join(root, "ws", "locked"), 0o755); rmSync(root, { recursive: true, force: true }); });
+		const ws = join(root, "ws"), out = join(root, "out");
+		mkdirSync(join(ws, "locked"), { recursive: true }); mkdirSync(join(out, ".gnupg"), { recursive: true });
+		writeFileSync(join(out, ".npmrc"), "dummy"); writeFileSync(join(ws, "locked", "x"), "x");
+		symlinkSync(join(out, ".npmrc"), join(out, "out-link"));
+		symlinkSync(join(out, ".gnupg"), join(ws, "dir"));
+		chmodSync(join(ws, "locked"), 0o000);
+		const call = toolCall({ mode, cwd: ws });
+		for (const path of [join(out, "out-link"), "../out/out-link", "dir/pubring.kbx", "locked/x"])
+			for (const tool of pathTools) assert.deepEqual(await call(tool, { path, pattern: "*", content: "x", edits: [] }), { block: true, reason: path === "locked/x" ? resolutionReason(path, "permission denied") : reason(path) }, `${tool} ${path}`);
+		assert.equal((await call("bash", { command: 'cat "../out/out-link"' }))?.block, true);
+		assert.equal((await call("bash", { command: "cat 'dir'/pubring.kbx" }))?.block, true);
+		assert.deepEqual(await call("bash", { command: "cat locked/x" }), { block: true, reason: resolutionReason("locked/x", "permission denied") });
+	});
+}
+
+test("S2 workspace ancestors do not taint relative targets; absolute lexical denials remain", async t => {
+	const root = mkdtempSync(join(tmpdir(), "private-parent-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const cwd = join(root, "secrets", "app"), secret = join(root, "outside", ".ssh");
+	mkdirSync(join(cwd, "src"), { recursive: true }); mkdirSync(secret, { recursive: true });
+	writeFileSync(join(cwd, "src", "a.ts"), "fixture"); writeFileSync(join(cwd, "README.md"), "fixture");
+	writeFileSync(join(secret, "fixture"), "dummy"); symlinkSync(join(secret, "fixture"), join(cwd, "alias"));
+	const call = toolCall({ mode: "super-yolo", cwd });
+	for (const tool of pathTools) {
+		assert.equal(await call(tool, { path: "src/a.ts" }), undefined, tool);
+		const absolute = join(cwd, "src", "a.ts");
+		assert.deepEqual(await call(tool, { path: absolute }), { block: true, reason: reason(absolute) }, tool);
+		assert.deepEqual(await call(tool, { path: "alias" }), { block: true, reason: reason("alias") }, tool);
+	}
+	for (const command of ["cat README.md", "git status", "git log", "cat src/a.ts"]) assert.equal(await call("bash", { command }), undefined, command);
+	assert.deepEqual(await call("bash", { command: "cat alias" }), { block: true, reason: reason("alias") });
+	const absolute = join(cwd, "README.md");
+	assert.deepEqual(await call("bash", { command: `cat ${absolute}` }), { block: true, reason: reason(absolute) });
+});
+
+test("S2 resolution failures are distinct; non-path shell arguments are not resolved", async () => {
+	const call = toolCall({ mode: "super-yolo" }), long = "a".repeat(1024), path = `docs/${long}.txt`;
+	for (const tool of pathTools) assert.deepEqual(await call(tool, { path }), { block: true, reason: resolutionReason(path, "name too long") }, tool);
+	assert.deepEqual(await call("bash", { command: `cat ${path}` }), { block: true, reason: resolutionReason(path, "name too long") });
+	for (const command of [`git log --format=${long}`, `printf %s ${long} | cat`, "git log", "git status"]) assert.equal(await call("bash", { command }), undefined, command);
 });

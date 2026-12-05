@@ -26,7 +26,7 @@ export const SENSITIVE_PATH_PATTERNS: RegExp[] = [
 	/(^|\/)\.kube\/config$/,
 	/(^|\/)\.gnupg(?:\/|$)/,
 	/(^|\/)\.config\/gcloud(?:\/|$)/,
-	/(^|\/)id_(?:rsa|ed25519|ecdsa)(?![^/]*\.pub$)(?:\.[^/]*)?$/,
+	/(^|\/)id_(?:rsa|dsa|ed25519(?:_sk)?|ecdsa)(?![^/]*\.pub$)(?:\.[^/]*)?$/,
 	/\.(?:pem|key|p12|pfx|keystore|jks|p8)$/,
 ];
 

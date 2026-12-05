@@ -73,6 +73,7 @@ test("active-only structured directive qualifies defaults and is removed from re
 });
 
 test("S1 SUPER YOLO explicitly grants outside non-sensitive exploration", () => {
+	for (const kind of [".npmrc", ".git-credentials", ".docker/config.json", ".kube/config", ".pypirc", ".gnupg", ".config/gcloud", "mcp-auth.json", "id_dsa", "id_ed25519_sk", "*.keystore", "*.jks", "*.p8"]) assert.ok(SUPER_YOLO_DIRECTIVE.includes(kind), kind);
 	assert.ok(SUPER_YOLO_DIRECTIVE.includes("Reading, listing and searching non-sensitive files outside the workspace is covered by this standing permission; do not ask for it. Private paths stay blocked."));
 });
 
