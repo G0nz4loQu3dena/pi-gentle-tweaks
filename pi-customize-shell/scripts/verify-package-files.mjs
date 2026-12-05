@@ -39,8 +39,6 @@ export const requiredPaths = [
   ...installerPaths,
   "extensions/gentle-notifications.ts",
   "extensions/gentle-star-prompt.ts",
-  "extensions/gentle-tower.ts",
-  "lib/tower-server.ts",
   "lib/notification-audio.ts",
   "lib/notification-audio-native.ts",
   "lib/notification-audio-windows.ts",
@@ -162,16 +160,9 @@ export const requiredPaths = [
 	"runtime/review-risk-assessment.mjs",
 	"runtime/review-relay-contract.mjs",
 	"runtime/telemetry-trigger.mjs",
-	"runtime/tower-open.mjs",
 	"runtime/sensitive-paths.mjs",
 	"runtime/nan-provider.mjs",
 	"runtime/provider-configs.mjs",
-	"runtime/tower-server.mjs",
-	"runtime/tower-hub.mjs",
-	"runtime/tower-presence.mjs",
-	"runtime/tower-actions.mjs",
-	"runtime/tower-snapshot.mjs",
-	"runtime/tower-launch.mjs",
   "scripts/check-provider-contract.mjs",
   "scripts/download-progress.mjs",
   "scripts/gentle-ai-installer.mjs",
@@ -427,34 +418,13 @@ export function reconcileGeneratedRuntimeSources(packageRoot, sources, paths) {
   return { drifted };
 }
 
-// Gentle Tower: /qs:tower serves this built web app. It is a build output
-// (gitignored), so it is required only when the caller built it first:
-// prepack and prepublishOnly pass --with-built-web right after `pnpm build:tower`.
-export const builtWebPaths = Object.freeze(["web/tower/dist/index.html"]);
-export function packageRequiredPaths(argv = process.argv) {
-  return argv.includes("--with-built-web") ? [...requiredPaths, ...builtWebPaths] : requiredPaths;
-}
-
-// The files npm itself would pack from packageRoot. A file on disk is not proof
-// it ships: npm applies nested .gitignore/.npmignore files even inside a path
-// package.json `files` lists, which is how 4.9.0 shipped without web/tower/dist.
-export function packedFileList(packageRoot) {
-  const result = spawnSync("npm", ["pack", "--dry-run", "--ignore-scripts", "--json"], {
-    cwd: packageRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, shell: process.platform === "win32",
-  });
-  if (result.status !== 0) throw new Error(`npm pack --dry-run failed: ${(result.error?.message || result.stderr || "").trim().slice(-2000)}`);
-  const parsed = JSON.parse(result.stdout);
-  const entry = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
-  return new Set(entry.files.map((file) => file.path));
-}
-
 async function main() {
   if (existsSync(join(root, "extensions/sdd-init.ts"))) {
     console.error("gentle-pi package must not restore the retired SDD init extension");
     process.exit(1);
   }
 
-  const missing = missingRequiredPaths(root, packageRequiredPaths());
+  const missing = missingRequiredPaths(root, requiredPaths);
 
   if (missing.length > 0) {
     console.error("gentle-pi package is missing required Pi resources:");
@@ -463,24 +433,6 @@ async function main() {
     }
     console.error("\nRefusing to pack/publish an incomplete npm package.");
     process.exit(1);
-  }
-
-  if (process.argv.includes("--with-built-web")) {
-    let packed;
-    try {
-      packed = packedFileList(root);
-    } catch (error) {
-      console.error(`gentle-pi could not list the files npm would pack: ${error.message}`);
-      console.error("\nRefusing to pack/publish without checking the built web app is included.");
-      process.exit(1);
-    }
-    const excluded = builtWebPaths.filter((relativePath) => !packed.has(relativePath));
-    if (excluded.length > 0) {
-      console.error("gentle-pi built web files exist on disk but npm pack excludes them:");
-      for (const relativePath of excluded) console.error(`- ${relativePath}`);
-      console.error("\nCheck the nested .gitignore/.npmignore beside them (web/tower/.npmignore must not ignore dist/).");
-      process.exit(1);
-    }
   }
 
   const { unlistedOnDisk, listedButMissing } = reconcileContractsOnDisk(root, contractHashes);

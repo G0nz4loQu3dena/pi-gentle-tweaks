@@ -158,7 +158,14 @@ test("helpText keeps its previous setup and version lines", () => {
 	const text = helpText();
 	assert.ok(text.includes("       gentle-shell [home selectors] setup [--dry-run]"));
 	assert.ok(text.includes("  --version        Show gentle-shell, pi, and home version information."));
-	assert.ok(text.includes("       gentle-shell tower [--no-open] [--port <n>] [--json]"));
+	assert.doesNotMatch(text, /tower/i);
+});
+
+test("removed browser command is ordinary Pi input, while desktop stays a launcher command", () => {
+	assert.equal(parseLauncherArgs(["tower"]).command, undefined);
+	assert.deepEqual(parseLauncherArgs(["tower"]).passthrough, ["tower"]);
+	assert.equal(parseLauncherArgs(["desktop", "--status"]).command, "desktop");
+	assert.deepEqual(parseLauncherArgs(["desktop", "--status"]).commandArgs, ["--status"]);
 });
 
 test("describeVersion text stays the same three lines", () => {

@@ -49,7 +49,6 @@ import {
 	otherPackageInjections,
 	parseLauncherArgs,
 	parseLauncherConfig,
-	parseTowerArgs,
 	parseRawLauncherConfig,
 	parseSetupCheckArgs,
 	planSpawn,
@@ -2226,18 +2225,6 @@ async function main() {
 	}
 	if (args.command === "desktop") {
 		process.exitCode = await handleDesktopCommand(args.commandArgs);
-		return;
-	}
-	// `gentle-shell tower`: the same local web view as /gentle:tower, without a
-	// session or a Pi runtime; serves until SIGINT/SIGTERM.
-	if (args.command === "tower") {
-		const tower = parseTowerArgs(args.commandArgs);
-		if (tower.error !== undefined) fail(`gentle-shell tower: ${tower.error}\nRun 'gentle-shell --help' for usage.`, 2);
-		// The tower server is long-lived: keep its version folder from being pruned.
-		await holdBundledVersion(resolveBundledInstall({ packageRoot, platform: process.platform, fs: bundledFs }));
-		const { runTower } = await import("../runtime/tower-open.mjs");
-		process.exitCode = await runTower({ env: process.env, open: tower.open, port: tower.port, json: tower.json === true,
-			stdout: (text) => process.stdout.write(text), stderr: (text) => process.stderr.write(text) });
 		return;
 	}
 	// `setup --check [--json]`: read-only, so it runs before the bundled-install

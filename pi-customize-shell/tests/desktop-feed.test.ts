@@ -25,6 +25,13 @@ import { DESKTOP_JOBS_SERVICE_CHANNEL, DESKTOP_JOBS_SERVICE_SCHEMA, type Desktop
 import { DESKTOP_RPC_SCHEMA } from "../lib/desktop-rpc.ts";
 import { REVIEW_SIDEBAR_EVENT } from "../lib/review-sidebar-state.ts";
 import { INTERACTIVE_HOST_ENV } from "../lib/rpc-host.ts";
+import { extensionCommandWorksOverRpc } from "../lib/desktop-command-rpc.ts";
+
+test("retired browser command has no RPC capability; supported commands keep theirs", () => {
+	assert.equal(extensionCommandWorksOverRpc("qs:tower"), false);
+	assert.equal(extensionCommandWorksOverRpc("qs:status"), true);
+	assert.equal(extensionCommandWorksOverRpc("qs:design"), true);
+});
 
 // Owner discovery waits up to 100 ms for a responder; let it settle.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));

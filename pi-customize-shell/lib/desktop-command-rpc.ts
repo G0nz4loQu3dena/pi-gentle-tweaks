@@ -51,8 +51,6 @@ const RPC_CAPABLE_EXTENSION_COMMANDS: ReadonlySet<string> = new Set([
 	"qs:animations",
 	// extensions/gentle-shell.ts DOUBLE_ESC_CANCEL_COMMAND_NAME ("qs:double-esc-cancel"): notify only.
 	"qs:double-esc-cancel",
-	// extensions/gentle-tower.ts "qs:tower": starts the tower, opens the browser, notify.
-	"qs:tower",
 	// extensions/session-scratch.ts "qs:scratch": list | clean; clean asks ui.confirm when hasUI, then notify.
 	"qs:scratch",
 	// extensions/skill-registry.ts "skill-registry:refresh": regenerates the registry, notify only.

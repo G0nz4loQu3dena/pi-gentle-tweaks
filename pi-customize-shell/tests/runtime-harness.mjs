@@ -453,6 +453,10 @@ async function run() {
 	}
 
 	const discovered = await discoverAndLoadExtensions(["./extensions"], ROOT);
+	assert.equal(discovered.extensions.some(extension => extension.commands.has("qs:tower")), false,
+		"retired browser command must not register through package discovery");
+	assert.equal(existsSync(join(ROOT, "extensions/gentle-tower.ts")), false,
+		"retired snapshot publisher and its startup warning must stay absent");
 	assert.deepEqual(
 		discovered.errors,
 		[],
@@ -1066,9 +1070,12 @@ async function run() {
 	process.env.GENTLE_PI_AGENT_HOME = startupAgentHome;
 	try {
 		const globalAgentHome = startupAgentHome;
+		const startupCtx = createCtx(noUiCwd, false);
 		for (const handler of hooks.get("session_start")) {
-			await handler({ reason: "startup" }, createCtx(noUiCwd, false));
+			await handler({ reason: "startup" }, startupCtx);
 		}
+		assert.doesNotMatch(startupCtx.ui.notifications.map(entry => entry.message).join("\n"), /Gentle Tower|web app is not built/i,
+			"startup must not warn about the retired browser app");
 		for (const diagnostic of ["qs:status", "qs:doctor"]) {
 			const ctx = createCtx(noUiCwd, true);
 			await commands.get(diagnostic).handler("", ctx);
