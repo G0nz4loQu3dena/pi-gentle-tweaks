@@ -1124,31 +1124,31 @@ A project can still override the global default with:
 /gentle:profiles
 ```
 
-`/gentle:profiles` opens the models screen on the profile this repository resolves: one table, with your profiles as tabs across the top. It replaces the retired `/gentle:models`, which opened the same screen.
+`/gentle:profiles` opens the models screen on the profile this repository resolves: a grouped agent list with the selected agent's details, and profiles as tabs across the top. It replaces the retired `/gentle:models`, which opened the same screen.
 
 ```text
-╭──────────────────────────────────────────────────────────────────────────────╮
-│   current ◉★ ▾    before-nan-202609…    nan    GPT-Max   + New               │
-│ ─━━━━━━━━━━━━━━───────────────────────────────────────────────────────────── │
-│  current   Used in this session. Default for new sessions.                   │
-│                                                                              │
-│ ▸ Orchestrator        openai-codex/gpt-6.1-sol                max            │
-│  ──────────────────────────────────────────────────────────────              │
-│   Agent               Model ▾                                 Effort ▾       │
-│   gentle-ai-explore   nan/deepseek-v4-flash                   high           │
-│   gentle-ai-worker    nan/glm5.3-flash                        high           │
-│                                                                              │
-│  [ Use in this session ]  [ Make default ]  [ Save ]                 Saved   │
-╰──────────────────────────────────────────────────────────────────────────────╯
+  current ◉★ ▾    + New
+
+  ORCHESTRATOR              │  gentle-ai-worker
+    Orchestrator            │
+    Every agent             │  Model     nan/glm5.3-flash
+                            │  Effort    high
+  CORE                      │  Tier      —
+    gentle-ai-explore       │
+  ▸ gentle-ai-worker        │  Fallbacks
+                            │  none · f to add
+
+  a All Fast
+  [ u · Use in this session ]  [ d · Make default ]  [ s · Save ]
 ```
 
 - **Tabs are profiles.** Click a tab or press `←` `→` to show another one; the screen redraws in place. Symbols show where a profile is in effect: `◉` this session, `★` the default for new sessions, `⌂` this repository. `◉` marks the profile this session's launches use: the one chosen with **Use in this session**, or the one it took at startup (see **Session profile frozen at startup**), so it can differ from `★` and `⌂` after they change. The screen opens on that profile. Leaving a profile with unsaved changes asks first: **Save and switch**, **Discard**, or **Stay**.
-- **The table is that profile's routing.** The orchestrator is the first row; agents follow. Click a model or press `enter` to choose from a searchable list (the current one is marked `✓`; **Custom model id…** takes any `provider/model`). Click an effort or press `e` to pick from a single row of levels: only the levels that row's model supports, as its provider's catalog declares them (every level when the row inherits its model or the model is not in the catalog). Pi lands an unsupported level on the nearest supported one at launch, and the table says where: `max → high`. Click `Model ▾` or `Effort ▾`, or move the cursor to that header, to change every agent at once; the orchestrator is never part of that.
+- **The list is that profile's routing.** Agents are grouped in order: ORCHESTRATOR, CORE (`gentle-ai-*`), REVIEW (`review-*`), JUDGMENT DAY (`jd-*`), then OTHER. `↑↓` skips group headers. The selected agent's Model, Effort, Tier and numbered Fallbacks appear to the right, or below the list under 90 columns. The orchestrator detail also shows its workflow mode (`w`) and Controlled Engineering (`c`). Click a model or press `enter` to choose from a searchable list (the current one is marked `✓`; **Custom model id…** takes any `provider/model`). Click an effort or press `e` to pick from a single row of levels: only the levels that row's model supports, as its provider's catalog declares them (every level when the row inherits its model or the model is not in the catalog). Pi lands an unsupported level on the nearest supported one at launch, and the detail says where: `max → high`. Select **Every agent** to change all agents' model or effort at once; the orchestrator is never part of that. `t` toggles Standard/Fast on a compatible route; **All Fast** (`a`, also clickable below the list) sets every compatible route, including the orchestrator.
 - **Three buttons decide where it applies.** **Use in this session** (`u`) binds what you see to this Pi session only and switches its orchestrator; nothing shared is written. **Make default** (`d`) makes it the default for new sessions through the guarded global apply (diff confirmation, pin honesty, rollback). **Save** (`s` or `ctrl+s`) writes what you see into the profile. Use and Make default save pending edits first and say so.
 - **The profile menu**, `▾` on the active tab (`m`), holds **Rename**, **Duplicate**, **Use in this repo** (the clone pin; it reads **Stop using in this repo** when it already applies), and **Delete**. **+ New** (`n`) starts a profile as a copy of the current one, from what is running now, or empty.
 - Problems the screen will not hide appear under the profile name with `⚠`: a pin file that is not a valid pin or names a profile that does not exist (either way it is ignored), routing keys no agent matches (ignored at launch), with the agent name it probably meant when there is one, and a session profile that was deleted from `profiles.json` after this session took it (its launches keep that routing), or edited there since (the table shows the saved routing, the launches keep the one they took, and Use in this session adopts the table). When the session profile record cannot be read, the screen says its launches are blocked, marks no tab with `◉`, and refuses From what's running now until Use in this session selects a profile.
 - Edited values are highlighted until saved, and the footer counts them (`● 2 unsaved`). `esc` closes; with unsaved edits the first press warns and the second closes without saving. Every action reports on the line under the footer.
-- Everything clickable highlights under the pointer, and a click runs one action. Keys: `←→` profile, `↑↓` agent, `enter` model, `e` effort, `s` save, `u` use, `d` default, `n` new, `m` the profile menu, `esc` close.
+- Everything clickable highlights under the pointer, and a click runs one action. Keys: `←→` profile, `↑↓` agent, `enter` model, `e` effort, `t` tier, `f` fallback view, `w` mode, `c` Controlled Engineering, `a` All Fast, `s` save, `u` use, `d` default, `n` new, `m` the profile menu, `esc` close.
 
 The editor discovers:
 
@@ -1344,7 +1344,7 @@ Each profile can give every agent an ordered list of fallback models, kept in `p
 }
 ```
 
-Edit them in `/gentle:profiles`: on an agent row (or the `set every agent` row, for `*`), `f` opens its chain; there `f` adds a model from the catalog (the row's own model and models already in the chain are not offered), `e` sets the step's effort, shift+↑/↓ move a step, `x` removes it and `esc` goes back. Each change is saved at once, apart from the profile's `s save`, and only for a profile already saved (save a new one with `s` first); a row with a chain shows `↪ first-model +N`. Renaming or deleting a profile takes its chains along. An agent without its own chain uses the profile's `*` chain. A chain holds at most eight unique `provider/model` ids, each with an optional effort. A launch uses the chain of the profile it resolved (a session binding, a frozen or pinned profile), else the active profile's.
+Edit them in `/gentle:profiles`: on an agent (or **Every agent**, for `*`), `f` replaces the panel body with **Fallbacks for <agent>**. It shows one approval explanation and a numbered chain with effort, or an empty state. There `f` or `enter` adds a model from the catalog (the row's own model and models already in the chain are not offered), `e` sets the step's effort, shift+↑/↓ move a step, `x` removes it and `esc` goes back. Each change is saved at once, including any pending profile edits through the normal profile writer; the selected agent's detail shows its numbered chain. `esc` returns to the same master-detail selection. Renaming or deleting a profile takes its chains along. An agent without its own chain uses the profile's `*` chain. A chain holds at most eight unique `provider/model` ids, each with an optional effort. A launch uses the chain of the profile it resolved (a session binding, a frozen or pinned profile), else the active profile's.
 
 When a run's final response fails, its error category decides:
 

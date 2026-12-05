@@ -659,7 +659,7 @@ test("provider review roles skip migration and both projection paths even when d
 			// Rows: orchestrator, set-every-agent header, then the roles and worker.
 			const table = renderComponent(panel);
 			for (const role of roles) assert.equal(table.split(role).length - 1, 1);
-			assert.match(table, /worker\s+inherit/, "a discoverable agent with no profile entry reads as inherit");
+			assert.match(readDetail(panel, "worker"), /Model\s+inherit/, "a discoverable agent with no profile entry reads as inherit");
 			panel.handleInput("\x1b");
 			return;
 		}
@@ -1317,7 +1317,7 @@ test("per-JD-agent model assignment keeps judge-a and judge-b profiles divergent
 });
 
 // ---------------------------------------------------------------------------
-// Models screen (/gentle:profiles): one table, profiles as tabs.
+// Models screen (/gentle:profiles): master-detail, profiles as tabs.
 // ---------------------------------------------------------------------------
 
 const SCREEN_AGENTS = ["gentle-ai-explore", "gentle-ai-verify", "gentle-ai-worker"];
@@ -1371,15 +1371,20 @@ test("models screen render does not auto-apply the Gentle theme and sanitizes ag
 	assert.doesNotMatch(cardBody(rendered), /\x1b\[38;2;71;85;105m/);
 	assert.doesNotMatch(cardBody(rendered), /\x1b\[38;2;125;211;252m/);
 	assert.match(plain, /current/);
-	assert.match(plain, /safe-agent\s+inherit\s+inherit/);
+	assert.match(plain, /safe-agent/);
+	const detail = __testing.routingTablePanel({}, [], ["safe-agent"], 72, undefined, 40, ["j", "j"]).join("\n");
+	assert.match(detail, /Model\s+inherit/);
+	assert.match(detail, /Effort\s+inherit/);
 	assert.doesNotMatch(plain, /\[31m/);
 });
 
 test("unconfigured review lenses show a missing model rather than inherited routing", () => {
-	const plain = __testing.routingTablePanel({}, ["openai/gpt-5.5"], ["review-risk", "review-refuter", "worker"], 100, undefined, 40).map(stripAnsi).join("\n");
-	assert.match(plain, /review-risk\s+not configured\s+off/);
-	assert.match(plain, /worker\s+inherit\s+inherit/);
-	assert.match(plain, /review-refuter\s+Pi default/);
+	const detail = (count: number) => __testing.routingTablePanel({}, ["openai/gpt-5.5"], ["review-risk", "review-refuter", "worker"], 100, undefined, 40, Array(count).fill("j")).map(stripAnsi).join("\n");
+	assert.match(detail(2), /Model\s+not configured/);
+	assert.match(detail(2), /Effort\s+off/);
+	assert.match(detail(3), /Model\s+Pi default/);
+	assert.match(detail(4), /Model\s+inherit/);
+	assert.match(detail(4), /Effort\s+inherit/);
 });
 
 test("models screen fills the terminal height and keeps every line inside the frame", () => {
@@ -1394,9 +1399,11 @@ test("models screen fills the terminal height and keeps every line inside the fr
 test("models screen shows profiles as tabs with their scope, the orchestrator first, and three buttons", () => {
 	const plain = renderScreen().map(stripAnsi);
 	assert.match(plain[1] ?? "", /current ◉★ ▾\s+nan\s+\+ New/, "tabs carry ◉ session and ★ default; ▾ opens the profile menu");
-	assert.match(plain[4] ?? "", /current\s+Used in this session\. Default for new sessions\./);
-	assert.match(plain[6] ?? "", /▸ Orchestrator\s+openai-codex\/gpt-6\.1-sol\s+max/);
-	assert.match(plain.join("\n"), /Agent\s+Model ▾\s+Effort ▾\s+Tier\s+Fallback/);
+	assert.match(plain.join("\n"), /Used in this session\. Default for new sessions\./);
+	assert.match(plain.join("\n"), /▸ Orchestrator/);
+	assert.match(plain.join("\n"), /Model\s+openai-codex\/gpt-6\.1-sol/);
+	assert.match(plain.join("\n"), /Effort\s+max/);
+	assert.match(plain.join("\n"), /Every agent/);
 	assert.match(plain.join("\n"), /\[ u · Use in this session \]  \[ d · Make default \]  \[ s · Save \]\s+Saved/);
 	// The profile tabs and buttons remain available when lower-priority hints yield.
 	assert.match(plain.join("\n"), /←→ profile {2}↑↓ agent {2}enter model {2}e effort {2}f fallback model {2}t tier {2}s save {2}u use(?: {2}d default)? {2}esc close/);
@@ -1408,9 +1415,9 @@ test("models screen agent rows grow with the terminal height", () => {
 	const models = Array.from({ length: 60 }, (_, i) => `provider/model-${String(i).padStart(2, "0")}`);
 	const table = __testing.routingTablePanel({}, models, agents, 100, undefined, 40).map(stripAnsi);
 	assert.equal(table.length, 40);
-	// 40 rows minus the frame, 12 fixed body rows, and two scroll indicators.
+	// The master list spends the body budget left by tabs, scope and footer.
 	assert.equal(table.filter((line) => /agent-\d\d\s/.test(line)).length, 24);
-	assert.ok(table.some((line) => /↓ \d+ more/.test(line)));
+	assert.ok(table.some((line) => /↓ \d+ more/.test(line)), "overflow keeps its scroll indicator");
 	const card = __testing.routingTablePanel({}, models, agents, 100, undefined, 40, ["\r"]).map(stripAnsi);
 	// The model card windows its options to the terminal height minus its chrome.
 	assert.equal(card.filter((line) => /provider\/model-\d\d/.test(line)).length, 28);
@@ -1423,38 +1430,41 @@ test("models screen uses the Pi-provided theme when supplied", () => {
 
 test("models screen pointer: hover uses selectedBg, and one click runs exactly one action", () => {
 	const base = renderScreen();
-	const hoverTheme = { fg: (_color: string, text: string) => text, bg: (color: string, text: string) => `<${color}>${text}</${color}>` } as unknown as Theme;
+	const hoverTheme = { fg: (_color: string, text: string) => text, bg: (_color: string, text: string) => `\x1b[7m${text}\x1b[27m` } as unknown as Theme;
 	const worker = screenAt(base, "gentle-ai-worker");
-	const hovered = renderScreen([], [{ type: "move", ...worker }], [], { theme: hoverTheme }).join("\n");
-	assert.match(hovered, /<selectedBg>\s*gentle-ai-worker/, "row hover fills with the selection background");
-	assert.doesNotMatch(hovered, /toolPendingBg/, "the pending background is a shade off the terminal background");
-
-	const model = screenAt(base, "nan/deepseek-v4-flash");
-	const card = renderScreen([], [{ type: "click", x: model.x, y: worker.y }]).map(stripAnsi);
-	assert.ok(card.some((line) => line.includes("Model for gentle-ai-worker")), "a click on a model opens that agent's card");
-	assert.match(card[1] ?? "", /current ◉★ ▾\s+nan/, "the screen stays behind the card");
+	assert.match(renderScreen([], [{ type: "move", ...worker }], [], { theme: hoverTheme }).join("\n"), /\x1b\[7m/, "row hover uses selection background");
+	const card = renderScreen([], [{ type: "click", ...worker }]).map(stripAnsi);
+	assert.match(card.join("\n"), /Model for gentle-ai-worker/);
+	assert.doesNotMatch(card.join("\n"), /ORCHESTRATOR|CORE/, "picker replaces the body");
 	const option = screenAt(card, "openai/gpt-5.5");
-	const picked = renderScreen([], [{ type: "click", x: model.x, y: worker.y }, { type: "click", ...option }]).map(stripAnsi);
-	assert.ok(picked.some((line) => /gentle-ai-worker\s+openai\/gpt-5\.5/.test(line)));
-	assert.ok(picked.some((line) => /gentle-ai-explore\s+nan\/deepseek-v4-flash/.test(line)), "other agents are untouched");
-	assert.ok(picked.some((line) => line.includes("● 1 unsaved")), "press and click of one click change one value once");
+	const edit: ScreenEvent[] = [{ type: "click", ...worker }, { type: "click", ...option }];
+	const picked = renderScreen([], edit).map(stripAnsi);
+	assert.match(picked.join("\n"), /Model\s+openai\/gpt-5\.5/);
+	assert.match(picked.join("\n"), /● 1 unsaved/);
+	const applied: Array<{ config: AgentModelConfig }> = [];
+	renderScreen([], [...edit, { type: "click", ...screenAt(picked, "[ u · Use in this session ]") }], applied);
+	assert.equal(applied[0]?.config["gentle-ai-worker"]?.model, "openai/gpt-5.5");
+	assert.equal(applied[0]?.config["gentle-ai-explore"]?.model, "nan/deepseek-v4-flash");
 
-	const effort = screenAt(base, "high");
-	const strip = renderScreen([], [{ type: "click", x: effort.x, y: worker.y }]);
+	const keys = ["j", "j", "j", "j"];
+	const selected = renderScreen(keys);
+	const high = screenAt(selected, "high");
+	const strip = renderScreen(keys, [{ type: "click", ...high }]);
 	const chip = screenAt(strip, " low ");
-	const efforted = renderScreen([], [{ type: "click", x: effort.x, y: worker.y }, { type: "click", ...chip }]).map(stripAnsi);
-	assert.ok(efforted.some((line) => /gentle-ai-worker\s+nan\/deepseek-v4-flash\s+low/.test(line)));
+	const efforted = renderScreen(keys, [{ type: "click", ...high }, { type: "click", ...chip }]).map(stripAnsi);
+	assert.match(efforted.join("\n"), /Effort\s+low/);
 
-	const header = screenAt(base, "Model ▾");
-	const all = renderScreen([], [{ type: "click", ...header }]);
+	const bulk = screenAt(base, "Every agent");
+	const all = renderScreen([], [{ type: "click", ...bulk }]);
 	const glm = screenAt(all, "nan/glm5.3");
-	const allSet = renderScreen([], [{ type: "click", ...header }, { type: "click", ...glm }]).map(stripAnsi);
-	assert.equal(allSet.filter((line) => /gentle-ai-\w+\s+nan\/glm5\.3\s/.test(line)).length, 3, "Model ▾ sets every agent");
-	assert.ok(allSet.some((line) => /Orchestrator\s+openai-codex/.test(line)), "and never the orchestrator");
-
-	const outside = renderScreen([], [{ type: "click", x: model.x, y: worker.y }, { type: "click", x: 3, y: 21 }]).map(stripAnsi);
-	assert.ok(!outside.some((line) => line.includes("Model for")), "a click outside a card closes it");
-
+	const bulkEdits: ScreenEvent[] = [{ type: "click", ...bulk }, { type: "click", ...glm }];
+	const allSet = renderScreen([], bulkEdits);
+	const allResults: Array<{ config: AgentModelConfig }> = [];
+	renderScreen([], [...bulkEdits, { type: "click", ...screenAt(allSet, "[ u · Use in this session ]") }], allResults);
+	for (const agent of SCREEN_AGENTS) assert.equal(allResults[0]?.config[agent]?.model, "nan/glm5.3");
+	assert.equal(allResults[0]?.config.orchestrator?.model, "openai-codex/gpt-6.1-sol");
+	const outside = renderScreen([], [{ type: "click", ...worker }, { type: "click", x: 90, y: 21 }]).join("\n");
+	assert.doesNotMatch(outside, /Model for/);
 	const results: Array<{ type: string; name?: string; saveFirst?: AgentModelConfig }> = [];
 	renderScreen([], [{ type: "click", ...screenAt(base, "[ u · Use in this session ]") }], results);
 	renderScreen([], [{ type: "click", ...screenAt(base, "[ d · Make default ]") }], results);
@@ -1475,8 +1485,8 @@ test("models screen pointer: hover uses selectedBg, and one click runs exactly o
 test("models screen asks before leaving a profile with unsaved changes", () => {
 	const base = renderScreen();
 	const worker = screenAt(base, "gentle-ai-worker");
-	const model = screenAt(base, "nan/deepseek-v4-flash");
-	const card = renderScreen([], [{ type: "click", x: model.x, y: worker.y }]);
+	const model = worker;
+	const card = renderScreen([], [{ type: "click", ...worker }]);
 	const option = screenAt(card, "openai/gpt-5.5");
 	const edit = [{ type: "click" as const, x: model.x, y: worker.y }, { type: "click" as const, ...option }];
 	const confirm = renderScreen([], [...edit, { type: "click", ...screenAt(base, " nan ") }]);
@@ -1542,7 +1552,7 @@ test("models screen offers only the effort levels each model supports and shows 
 		"openai-codex/gpt-6.1-sol": ["off", "minimal", "low", "medium", "high", "xhigh"],
 	} satisfies Record<string, ThinkingLevel[]>;
 	const table = renderScreen([], [], [], { thinkingSupport }).map(stripAnsi);
-	assert.ok(table.some((line) => /Orchestrator\s+openai-codex\/gpt-6\.1-sol\s+max → xhigh/.test(line)));
+	assert.ok(table.some((line) => /Effort\s+max → xhigh/.test(line)));
 	const card = renderScreen(["j", "j", "e"], [], [], { thinkingSupport }).map(stripAnsi);
 	assert.ok(card.some((line) => line.includes("Levels nan/deepseek-v4-flash supports.")));
 	const chips = card.find((line) => line.includes("inherit") && line.includes("off")) ?? "";
@@ -2225,8 +2235,7 @@ type ScreenPanel = { handleInput(data: string): void; render(width: number): str
 
 /** The profile the models screen shows, read from the line under the tabs. */
 function shownProfile(panel: ScreenPanel): string {
-	const line = stripAnsi(renderComponent(panel)).split("\n").slice(3).find(line => !/^│\s*│$/.test(line)) ?? "";
-	return line.replace(/^│\s*/, "").split(/\s{3}|\s*│/)[0]?.trim() ?? "";
+	return selectedProfileTitle(stripAnsi(renderComponent(panel)));
 }
 
 /** The profile names on the tab line, in order. */
@@ -3196,6 +3205,17 @@ function chooseEffort(panel: RoutingConsumerPanel, effort: string): void {
 	panel.handleInput("\r");
 }
 
+/** Read the selected detail through navigation, restoring focus afterwards. */
+function readDetail(panel: RoutingConsumerPanel, agent: string): string {
+	const current = stripAnsi(renderComponent(panel)).match(/▸ ([^│\n]+?)(?:\s+│|\s*$)/m)?.[1]?.trim() ?? "Orchestrator";
+	for (let i = 0; i < 100; i++) panel.handleInput("\x1b[A");
+	if (agent !== "Orchestrator") chooseAgent(panel, agent);
+	const text = stripAnsi(renderComponent(panel));
+	for (let i = 0; i < 100; i++) panel.handleInput("\x1b[A");
+	if (current !== "Orchestrator") chooseAgent(panel, current);
+	return text;
+}
+
 /** Moves the cursor to an agent row by name. */
 function chooseAgent(panel: RoutingConsumerPanel, agent: string): void {
 	for (let step = 0; step < 20 && !new RegExp(`▸ ${agent}\\s`).test(renderComponent(panel)); step++) panel.handleInput("j");
@@ -3213,14 +3233,14 @@ test("models screen saves the explicit orchestrator choice into the profile", as
 	fixture.onInput((panel) => {
 		visits += 1;
 		if (visits === 1) {
-			assert.match(renderComponent(panel), /Orchestrator\s+nan\/glm5\.3\s+max/);
+			assert.match(readDetail(panel, "Orchestrator"), /Model\s+nan\/glm5\.3[\s\S]*Effort\s+max/);
 			chooseOrchestrator(panel);
 			chooseModel(panel, "beta");
 			chooseEffort(panel, "low");
 			chooseAgent(panel, "worker");
 			chooseModel(panel, "alpha");
 			chooseEffort(panel, "high");
-			assert.match(renderComponent(panel), /Orchestrator\s+openai\/beta\s+low/);
+			assert.match(readDetail(panel, "Orchestrator"), /Model\s+openai\/beta[\s\S]*Effort\s+low/);
 			panel.handleInput("\x13");
 			return;
 		}
@@ -3261,7 +3281,7 @@ test("models screen leave untouched removes a stale profile orchestrator and kee
 		if (visits === 1) {
 			chooseOrchestrator(panel);
 			chooseModel(panel, "leave untouched");
-			assert.match(renderComponent(panel), /Orchestrator\s+leave untouched/);
+			assert.match(readDetail(panel, "Orchestrator"), /Model\s+leave untouched/);
 			panel.handleInput("\x13");
 			return;
 		}
@@ -3311,7 +3331,7 @@ for (const [name, keys] of [["ctrl+s", ["\x13"]], ["esc twice", ["\x1b", "\x1b"]
 	});
 }
 
-test("models screen Model ▾ and Effort ▾ set every agent to inherit and leave the orchestrator alone", async (t) => {
+test("models screen Every agent sets model and effort to inherit and leaves the orchestrator alone", async (t) => {
 	const { fixture, storePath, writeStore } = profilesStoreFixture(t);
 	writeStore({ team: { orchestrator: { model: "openai/alpha", thinking: "high" }, worker: { model: "openai/beta", thinking: "low" } } }, "team");
 	let visits = 0;
@@ -3319,8 +3339,8 @@ test("models screen Model ▾ and Effort ▾ set every agent to inherit and leav
 		visits += 1;
 		if (visits === 1) {
 			chooseOrchestrator(panel);
-			panel.handleInput("j"); // the header row: every agent
-			assert.match(renderComponent(panel), /▸ Agent\s+Model ▾/);
+			panel.handleInput("j"); // the bulk-action entry: every agent
+			assert.match(renderComponent(panel), /▸ Every agent/);
 			chooseModel(panel, "inherit");
 			panel.handleInput("e");
 			for (let step = 0; step < 10; step++) panel.handleInput("\x1b[D");
@@ -3354,7 +3374,7 @@ test("models screen custom model id: a valid id lands in the draft, an invalid o
 					return;
 				}
 				if (visits === 2) {
-					assert.match(renderComponent(panel), new RegExp(`worker\\s+${expected.replace("/", "\\/")}`));
+					assert.match(readDetail(panel, "worker"), new RegExp(`Model\\s+${expected.replace("/", "\\/")}`));
 					// A rejected id leaves nothing to save, so the screen just closes.
 					panel.handleInput(expected === "openai/beta" ? "\x1b" : "\x13");
 					return;
@@ -3382,7 +3402,7 @@ test("models screen Save preserves an absent orchestrator and sibling profiles",
 	fixture.onInput((panel) => {
 		visits += 1;
 		if (visits === 1) {
-			assert.match(renderComponent(panel), /Orchestrator\s+leave untouched/);
+			assert.match(readDetail(panel, "Orchestrator"), /Model\s+leave untouched/);
 			chooseAgent(panel, "worker");
 			chooseModel(panel, "alpha");
 			panel.handleInput("\x13");
@@ -3416,7 +3436,7 @@ test("gentle:profiles opens on the pinned profile and Save preserves its stored 
 		visits += 1;
 		if (visits === 1) {
 			assert.equal(shownProfile(panel), "other", "the pin preselects its profile");
-			assert.match(renderComponent(panel), /Orchestrator\s+openai\/beta\s+high/);
+			assert.match(readDetail(panel, "Orchestrator"), /Model\s+openai\/beta[\s\S]*Effort\s+high/);
 			chooseAgent(panel, "worker");
 			chooseModel(panel, "alpha");
 			panel.handleInput("\x13");
@@ -3446,7 +3466,7 @@ test("gentle:profiles seeds the profiles store when it is missing", async (t) =>
 		visits += 1;
 		if (visits === 1) {
 			assert.equal(shownProfile(panel), "current");
-			assert.match(renderComponent(panel), /Orchestrator\s+leave untouched/, "the seed captures agent routing only");
+			assert.match(readDetail(panel, "Orchestrator"), /Model\s+leave untouched/, "the seed captures agent routing only");
 		}
 		panel.handleInput("\x1b");
 	});
@@ -3470,7 +3490,8 @@ test("the profiles command seeds and shows the routing the runtime uses when mod
 	writeFileSync(join(fixture.root, ".pi", "subagents.json"), `${JSON.stringify({ model_profiles: { worker: { model: "openai/alpha", effort: "high" } } }, null, 2)}\n`);
 	let rendered: string | undefined;
 	fixture.onInput((panel) => {
-		rendered = stripAnsi(renderComponent(panel));
+		rendered = readDetail(panel, "worker");
+		assert.match(readDetail(panel, "helper"), /Model\s+openai\/beta/);
 		panel.handleInput("\x1b");
 	});
 	await fixture.run("gentle:profiles");
@@ -3482,8 +3503,8 @@ test("the profiles command seeds and shows the routing the runtime uses when mod
 		helper: { model: "openai/beta" },
 	});
 	assert.ok(rendered);
-	assert.match(rendered, /worker\s+openai\/alpha\s+high/, "the seeded profile shows the routing in effect");
-	assert.match(rendered, /helper\s+openai\/beta/);
+	assert.match(rendered, /Model\s+openai\/alpha/);
+	assert.match(rendered, /Effort\s+high/, "the seeded profile shows the routing in effect");
 });
 
 for (const reader of ["readEffectiveModelConfig", "readEffectiveModelConfigAsync"] as const) {
@@ -3533,6 +3554,8 @@ test("the models screen flags profile keys no agent matches and never flags prov
 	let rendered = "";
 	fixture.onInput((visited) => {
 		rendered = stripAnsi(renderComponent(visited));
+		assert.match(readDetail(visited, "worker"), /Model\s+openai\/alpha[\s\S]*Effort\s+high/);
+		assert.match(readDetail(visited, "review-refuter"), /Model\s+nan\/glm5\.3[\s\S]*Effort\s+high/);
 		visited.handleInput("\x1b");
 	});
 	await fixture.run("gentle:profiles");
@@ -3540,9 +3563,7 @@ test("the models screen flags profile keys no agent matches and never flags prov
 	assert.equal(rendered.split("\n").length, 24, "the frame spans the terminal height");
 	assert.match(flat(rendered), /⚠ Profile key "sdd-design" matches no agent configured in gentle-shell, so it is ignored at launch\./);
 	assert.doesNotMatch(flat(rendered), /review-refuter"/, "provider review roles are never flagged");
-	assert.match(rendered, /Orchestrator\s+nan\/glm5\.3\s+high/);
-	assert.match(rendered, /worker\s+openai\/alpha\s+high/);
-	assert.match(rendered, /review-refuter\s+nan\/glm5\.3\s+high/);
+	assert.match(rendered, /Model\s+nan\/glm5\.3[\s\S]*Effort\s+high/);
 });
 
 test("at 60 columns the unmatched-key notice wraps instead of being cut", async (t) => {
@@ -3665,13 +3686,13 @@ async function runProfilesNameActionOn(
 
 /** The profile a rendered screen shows. */
 function selectedProfileTitle(rendered: string): string {
-	return (rendered.split("\n").slice(3).find(line => !/^│\s*│$/.test(line)) ?? "").replace(/^│\s*/, "").split(/\s{3}|\s*│/)[0]?.trim() ?? "";
+	return rendered.split("\n")[1]?.match(/(?:^|\s)([a-zA-Z0-9][\w.-]*) [◉★⌂]* ▾/)?.[1] ?? "";
 }
 
 /** The feedback lines under the key hints of a rendered screen. */
 function profilesPanelFooter(rendered: string): string {
 	const lines = rendered.split("\n");
-	const hints = lines.findIndex((line) => line.includes("enter model"));
+	const hints = lines.findLastIndex((line) => line.includes("enter model"));
 	return lines.slice(hints + 1, hints + 3).map((line) => line.replace(/^│\s*/, "").replace(/\s*│$/, "")).join(" ").trim();
 }
 
@@ -5301,6 +5322,7 @@ function freezeScreenSession(fixture: ReturnType<typeof routingConsumerFixture>)
 async function openedScreen(fixture: ReturnType<typeof routingConsumerFixture>, width = 120): Promise<string> {
 	let rendered: string | undefined;
 	fixture.onInput((panel) => {
+		chooseAgent(panel, "worker");
 		rendered ??= stripAnsi(panel.render(width).join("\n"));
 		panel.handleInput("\x1b");
 	});
@@ -5309,7 +5331,7 @@ async function openedScreen(fixture: ReturnType<typeof routingConsumerFixture>, 
 }
 
 const screenTabLine = (rendered: string) => rendered.split("\n")[1] ?? "";
-const screenWorkerRow = (rendered: string) => rendered.split("\n").find((line) => /│\s*worker\s/.test(line)) ?? "";
+const screenWorkerRow = (rendered: string) => rendered.split("\n").find((line) => /Model\s/.test(line)) ?? "";
 const flatScreen = (rendered: string) => rendered.replace(/\s*│\s*/g, " ").replace(/\s+/g, " ");
 const savedRoutingNotice = (rendered: string, name: string) =>
 	flatScreen(rendered).includes(`Saved "${name}" differs from this session's launches; Use in this session adopts it.`);
@@ -5554,25 +5576,25 @@ test("switching profile tabs redraws in place: the overlay never closes and reop
 			panel.handleInput("\x1b");
 			return;
 		}
-		frames.push(stripAnsi(renderComponent(panel)));
+		frames.push(readDetail(panel, "worker"));
 		panel.handleInput(RIGHT_KEY); // clean switch to "other"
-		frames.push(stripAnsi(renderComponent(panel)));
+		frames.push(readDetail(panel, "worker"));
 		chooseAgent(panel, "worker");
 		chooseModel(panel, "alpha");
 		panel.handleInput("\x1b[D"); // back to "team" with an unsaved edit: asks first
 		frames.push(stripAnsi(renderComponent(panel)));
 		panel.handleInput("s"); // Save and switch
-		frames.push(stripAnsi(renderComponent(panel)));
+		frames.push(readDetail(panel, "worker"));
 		panel.handleInput("\x1b");
 	});
 	await fixture.run("gentle:profiles");
 	assert.equal(fixture.panelVisits(), 1, "a tab switch keeps the one overlay on screen");
 	const [first, switched, asking, saved] = frames;
-	assert.match(first ?? "", /worker\s+openai\/alpha/);
-	assert.match(switched ?? "", /worker\s+openai\/beta\s+high/, "the switched frame is already the new profile");
+	assert.match(first ?? "", /Model\s+openai\/alpha/);
+	assert.match(switched ?? "", /Model\s+openai\/beta[\s\S]*Effort\s+high/, "the switched frame is already the new profile");
 	assert.match(profilesPanelFooter(switched ?? ""), /Showing "other"\./);
 	assert.match(asking ?? "", /other has 1 unsaved change\./);
-	assert.match(saved ?? "", /worker\s+openai\/alpha/);
+	assert.match(saved ?? "", /Model\s+openai\/alpha/);
 	assert.match(profilesPanelFooter(saved ?? ""), /Saved "other"\. Showing "team"\./);
 	assert.deepEqual(JSON.parse(readFileSync(storePath, "utf8")).profiles.other, { worker: { model: "openai/alpha", thinking: "high" } });
 });
@@ -5602,7 +5624,9 @@ test("models screen edits each agent's fallback chain: f opens it, f adds, e set
 		"gentle-ai-explore=nan/glm5.3",
 	], "the agent's own model and models already in the chain are not offered");
 	const plain = lines.map(stripAnsi).join("\n");
-	assert.match(plain, /gentle-ai-explore\s+nan\/deepseek-v4-flash\s+high\s+↪ nan\/glm5\.3/, "the row shows its chain");
+	assert.match(plain, /Model\s+nan\/deepseek-v4-flash/);
+	assert.match(plain, /Effort\s+high/);
+	assert.match(plain, /1\. nan\/glm5\.3 · inherit/, "the detail shows its chain");
 	assert.match(plain, /f fallback model/, "the key is advertised");
 });
 
@@ -5614,7 +5638,7 @@ test("models screen fallback card explains itself and the * chain belongs to the
 	assert.match(card, /1\. openai\/gpt-5\.5/);
 	assert.match(card, /Used only after you approve the switch/);
 	assert.match(card, /model runs out of quota\./);
-	assert.match(card, /f add · e effort · shift\+↑↓ move · x remove · esc back/);
+	assert.match(card, /f\/enter add · e effort · shift\+↑↓ move · x remove · esc back/);
 	const failing = { chain: () => [], save: () => "profile-fallbacks.json is malformed; fix or remove it first." };
 	const refused = __testing.routingTablePanel(screenConfig(), SCREEN_MODELS, SCREEN_AGENTS, 100, undefined, 30, ["\x1b[B", "\x1b[B", "f", "f", "\r"], [], [], { file: screenFile(), sessionBoundName: "current", fallbacks: failing } as never).map(stripAnsi).join("\n");
 	assert.match(refused.replace(/\s*│\s*/g, " ").replace(/\s+/g, " "), /malformed; fix or remove it first/, "a refused write stays visible in the global status below the card");

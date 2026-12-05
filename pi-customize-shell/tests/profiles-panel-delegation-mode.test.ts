@@ -67,13 +67,6 @@ function renderPanel(
 	return lines.map(stripAnsi);
 }
 
-/** The orchestrator's own row of a rendered screen: the first line naming it (tone probes may recase it). */
-function orchestratorRow(rendered: string[]): string {
-	const line = rendered.find((line) => /orchestrat(?:or|…)/i.test(line));
-	assert.ok(line, "no orchestrator row on screen");
-	return line;
-}
-
 test("w drafts the shown profile's mode and save carries it in the returned action", () => {
 	const results: PanelResult[] = [];
 	const lines = renderPanel(["w", "s"], panelFile(), results);
@@ -118,108 +111,46 @@ const TONE_THEME = {
 	fg: (color: string, text: string) => (color === "dim" ? text.toLowerCase() : color === "accent" ? text.toUpperCase() : text),
 } as unknown as Theme;
 
-test("the orchestrator row shows the drafted mode beside the tier, in both modes", () => {
-	const organic = orchestratorRow(renderPanel([], panelFile()));
-	assert.match(organic, /Orchestrator\s+openai\/gpt-6\.1-sol\s+max\s+—\s+◎ organic/, "the committed organic mode rides the orchestrator row");
-	const delegated = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } })));
-	assert.match(delegated, /Orchestrator\s+openai\/gpt-6\.1-sol\s+max\s+—\s+⇄ full delegation/, "the committed full-delegation mode rides the orchestrator row");
-	// The chip mirrors the draft: one `w` flips it before anything is saved.
-	assert.match(orchestratorRow(renderPanel(["w"], panelFile())), /max\s+—\s+⇄ full delegation/);
-	assert.match(orchestratorRow(renderPanel(["w"], panelFile({ team: { orchestratorMode: "full-delegation" } }))), /max\s+—\s+◎ organic/);
-	// No hierarchy: the rows are byte-identical apart from the chip itself, so
-	// the two modes render with the same tone by construction.
-	const stripChip = (row: string) => row
-		.replace(/ ⇄ full delegation/, "")
-		.replace(/ ◎ organic/, "")
-		.replace(/ ⇄ full(?![a-z])/, "")
-		.replace(/ ◎ org(?![a-z])/, "")
-		.replace(/\s+│$/, " │");
-	assert.equal(stripChip(delegated), stripChip(organic), "peer modes: only the chip's glyph and label differ");
-	// A per-mode accent ranking is gone: the chip survives the case probe unchanged.
-	assert.match(orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } }), [], 100, TONE_THEME)), /⇄ full delegation(?!…)/, "not uppercased, so no accent tone");
-	assert.doesNotMatch(orchestratorRow(renderPanel([], panelFile(), [], 100, TONE_THEME)), /ORGANIC/, "organic is not ranked with an accent tone either");
-	// The chip belongs to the orchestrator row only.
-	assert.doesNotMatch(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } })).join("\n"), /gentle-ai-worker\s+nan\/deepseek-v4-flash\s+inherit\s+⇄/);
-});
-
-test("the mode chip keeps the full orchestrator row intact at 100 columns", () => {
-	const row = orchestratorRow(renderPanel([], panelFile()));
-	assert.doesNotMatch(row, /…/, "nothing on the row is cut to make room");
-	// Agent rows are untouched by the chip.
-	assert.match(renderPanel([], panelFile()).join("\n"), /gentle-ai-worker\s+nan\/deepseek-v4-flash\s+inherit/);
-	// With a Fast tier on the row, chip and tier share the line at 100 columns.
-	const tiered = orchestratorRow(renderPanel([], panelFile(), [], 100, undefined, { fastModels: ["openai/gpt-6.1-sol"] }));
-	assert.match(tiered, /Standard ▾\s+—\s+◎ organic/);
-});
-
-test("the mode chip degrades before it disappears beside the visible fallback column", () => {
-	// The fallback column now takes priority; a readable compact mode still
-	// fits alongside a tier at the default width.
-	const tiered = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } }), [], 100, undefined, { fastModels: ["openai/gpt-6.1-sol"] }));
-	assert.match(tiered, /Standard ▾\s+—\s+⇄ full(?: delegation)?/, "the mode is never gone at the default width");
-	// Narrowing keeps the compact form until only the glyph fits.
-	const stepped = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } }), [], 95, undefined, { fastModels: ["openai/gpt-6.1-sol"] }));
-	assert.match(stepped, /Standard ▾\s+—\s+⇄ full(?: delegation)?/, "the half-width form rides beside the tier when the wide one cannot");
-	assert.match(stepped, /—/, "the fallback stays visible before decorative text");
-	// The organic forms share the ladder: beside a tier the full word still fits.
-	const organicTiered = orchestratorRow(renderPanel([], panelFile(), [], 100, undefined, { fastModels: ["openai/gpt-6.1-sol"] }));
-	assert.match(organicTiered, /Standard ▾\s+—\s+◎ organic/);
-});
-
-test("decorative mode chips yield before truncated model data on narrow screens", () => {
-	// S1 prioritizes grid data and gutters over decorative mode labels.
-	for (const width of [53, 70]) {
-		for (const mode of ["organic", "full-delegation"]) {
-			const tight = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: mode } }), [], width));
-			assert.match(tight, /max\s+—/);
-			assert.doesNotMatch(tight, /◎|⇄/);
+// S1 replaces the row chips and width-based chip ladder with labelled detail fields.
+test("orchestrator detail shows the drafted mode in both modes with peer tones", () => {
+	for (const mode of ["organic", "full-delegation"] as const) {
+		const file = panelFile({ team: { orchestratorMode: mode } });
+		const expected = mode === "organic" ? "◎ organic" : "⇄ full delegation";
+		const opposite = mode === "organic" ? "⇄ full delegation" : "◎ organic";
+		for (const width of [53, 70, 95, 100, 140]) {
+			const text = renderPanel([], file, [], width).join("\n");
+			assert.ok(text.includes(expected));
+			assert.match(text, /Model\s+openai\/gpt-6\.1-sol/);
+			assert.match(text, /Effort\s+max/);
+			assert.match(text, /Tier\s+—/);
+			assert.ok(renderPanel(["w"], file, [], width).join("\n").includes(opposite));
 		}
+		const probe = renderPanel([], file, [], 100, TONE_THEME).join("\n");
+		assert.ok(probe.includes(expected), "mode is not accent-ranked");
 	}
-	assert.doesNotMatch(orchestratorRow(renderPanel([], panelFile(), [], 70, TONE_THEME)), /⇄/, "an organic profile never renders the bolt");
+	assert.doesNotMatch(renderPanel(["j", "j"], panelFile()).join("\n"), /Mode\s|◎ organic|⇄ full delegation/);
 });
 
-test("fallback models keep their column before tier and mode chips on narrow screens", () => {
+test("tier and fallback details coexist with the full mode on narrow and wide screens", () => {
 	const fallbacks = { chain: () => [{ model: "provider/very-long-model-name-that-is-long" }], save: () => undefined };
-	const fastModels = ["openai/gpt-6.1-sol"];
-	const row = (width: number) => orchestratorRow(renderPanel([], panelFile(), [], width, undefined, { fallbacks, fastModels }));
-
-	const roomy = row(100);
-	assert.match(roomy, /Standard ▾\s+↪ .*◎/, "fallback, tier and compact mode coexist in that order");
-	assert.doesNotMatch(roomy, /very-long-model-name-that-is-long/, "the model cell truncates");
-	assert.match(row(140), /Standard ▾\s+↪ .*◎ organic/, "wide terminals keep the full mode label");
-	for (const width of [70, 60]) {
-		const narrow = row(width);
-		assert.match(narrow, /↪ provi…/, "the fallback column retains a truncated model prefix before chips");
-		assert.doesNotMatch(narrow, /◎|⇄/, "mode yields before fallback");
+	for (const width of [60, 70, 100, 140]) {
+		const text = renderPanel([], panelFile(), [], width, undefined, { fallbacks, fastModels: ["openai/gpt-6.1-sol"] }).join("\n");
+		assert.match(text, /Tier\s+Standard/);
+		assert.match(text, /Mode\s+◎ organic/);
+		assert.match(text, /1\. provider\//);
 	}
 });
 
-// ---- focused-Orchestrator mode explainer ----------------------------------
-
-/** The description slot of a rendered screen: the line carrying the profile's scope sentence. */
-function descriptionLine(rendered: string[]): string {
-	const line = rendered.find((line) => /Default for new sessions|Not in use|Used in this session|not in use/i.test(line));
-	assert.ok(line, "no description slot on screen");
-	return line;
-}
-
-test("the focused Orchestrator row explains both modes in the existing description slot", () => {
-	// The slot previously carried only the profile's scope sentence; the mode
-	// explainer appends to it while the Orchestrator row is the focused row.
-	const line = descriptionLine(renderPanel([], panelFile()));
-	assert.match(line, /Default for new sessions\.\s+◎ inline · ⇄ writer · w switches/);
-	// One line for both modes: it does not depend on the current mode at all.
-	const delegated = descriptionLine(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } })));
-	assert.equal(delegated, line, "both modes read the exact same explanation");
-	// Another row in focus: the slot stays the profile's own sentence.
-	const moved = descriptionLine(renderPanel(["j"], panelFile()));
+test("focused Orchestrator detail explains both modes without displacing profile scope", () => {
+	const organic = renderPanel([], panelFile());
+	const delegated = renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } }));
+	for (const lines of [organic, delegated]) {
+		assert.match(lines.join("\n"), /Default for new sessions\./);
+		assert.match(lines.join("\n"), /◎ inline · ⇄ writer · w switches/);
+	}
+	const moved = renderPanel(["j"], panelFile()).join("\n");
 	assert.match(moved, /Default for new sessions\./);
-	assert.doesNotMatch(moved, /◎ inline/, "the mode explainer never hijacks another row's focus");
-	// Truncation: when the slot's room cannot hold both, the explainer yields
-	// before the scope sentence, and the line never grows an extra body row.
-	const narrow = descriptionLine(renderPanel([], panelFile(), [], 60));
-	assert.match(narrow, /Default for new sessions\./);
-	assert.doesNotMatch(narrow, /◎ inline/);
+	assert.doesNotMatch(moved, /◎ inline/);
 });
 
 // ---- loop-level persistence ------------------------------------------------

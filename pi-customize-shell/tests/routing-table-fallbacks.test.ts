@@ -18,83 +18,121 @@ function render(inputs: string[] = [], width = 100, options: object = {}) {
 	return __testing.routingTablePanel(draft, ["p/main", "p/backup", "p/last"], ["worker", "explore"], width, theme, 30, inputs, [], [], { file, profileName: name, fallbacks: fake, ...options }).map(stripAnsi);
 }
 
-test("grid headers align with cells, with generous gaps and quiet empty fallbacks", () => {
+test("master-detail groups agents in order and stacks below 90 columns", t => {
+	const agents = ["review-risk", "jd-judge-a", "gentle-ai-worker", "custom"];
+	const config = Object.fromEntries(["orchestrator", ...agents].map(key => [key, { model: "p/main", thinking: "high" as const }]));
+	const ownFile = bootstrapProfilesFile(config);
 	for (const width of [80, 120, 160, 200]) {
-		const lines = render([], width, { fastModels: ["p/main"] });
-		const header = lines.find(line => /Agent\s+Model/.test(line))!;
-		const worker = lines.find(line => /worker\s/.test(line))!;
-		const columns = ["Agent", "Model", "Effort", "Tier", "Fallback"].map(label => header.indexOf(label));
-		assert.ok(columns.every(x => x >= 0));
-		for (const [i, value] of ["worker", "p/main", "inherit", "Standard", "↪"].entries()) assert.equal(worker.indexOf(value), columns[i]);
-		for (let i = 0; i < 4; i++) assert.match(worker.slice(columns[i], columns[i + 1]), / {3}$/);
-		assert.doesNotMatch(lines.find(line => /explore\s/.test(line))!, /f to add/);
-		assert.equal(lines.find(line => line.includes("All Fast"))!.indexOf("All Fast"), columns[3]);
+		const screen = (inputs: string[] = [], rows = 40) => __testing.routingTablePanel(config, ["p/main", "p/backup"], agents, width, theme, rows, inputs, [], [], { file: ownFile, fastModels: ["p/main"], fallbacks: fake }).map(stripAnsi);
+		const lines = screen();
+		const text = lines.join("\n");
+		let last = -1;
+		for (const group of ["ORCHESTRATOR", "CORE", "REVIEW", "JUDGMENT DAY", "OTHER"]) {
+			const at = lines.findIndex(line => line.includes(group));
+			assert.ok(at > last, group); last = at;
+		}
+		for (const label of ["Model", "Effort", "Tier", "Fallbacks"]) assert.match(text, new RegExp(label));
+		assert.match(text, /All Fast/);
+		const selected = screen(["j", "j"]); // preserve the every-agent bulk action
+		assert.match(selected.join("\n"), /gentle-ai-worker/);
+		const detail = selected.findIndex(line => /Model\s+p\/main/.test(line));
+		const list = selected.findIndex(line => line.includes("▸ gentle-ai-worker"));
+		if (width === 80) assert.ok(detail > list, "detail stacks below list");
+		else assert.ok(selected[list].includes("│"), "split pane");
+		assert.match(screen(["j", "j", "j"]).join("\n"), /▸ review-risk/, "down skips group headers");
+		assert.match(screen(["j", "j", "j", "\x1b[A"]).join("\n"), /▸ gentle-ai-worker/, "up skips group headers");
+		for (const rows of [1, 2, 8, 16, 24, 40]) {
+			for (const input of [[], ["f"], ["f", "f"]]) {
+				const small = screen(input, rows);
+				assert.ok(small.length <= rows, `height ${rows}`);
+				assert.ok(small.every(line => visibleWidth(line) <= width));
+				if (rows >= 24 && input.length === 0) {
+					for (const label of ["Model", "Effort", "Tier", "Fallbacks", "s · Save"]) assert.match(small.join("\n"), new RegExp(label));
+				}
+			}
+		}
+		if (width === 80 || width === 120) t.diagnostic(`SNAPSHOT ${width}x40\n${selected.join("\n")}`);
 	}
 });
 
-test("fallback card has blank margins and never repeats global status", () => {
-	const lines = render(["s", "f"]);
-	const top = lines.findIndex((line, i) => i > 0 && line.includes("╭"));
-	const bottom = lines.findIndex((line, i) => i > top && line.includes("╰"));
-	assert.equal(lines[top - 1].replace(/[│ ]/g, ""), "");
-	assert.equal(lines[bottom + 1].replace(/[│ ]/g, ""), "");
-	assert.doesNotMatch(lines.slice(top, bottom + 1).join("\n"), /Nothing to save|pending edits/);
-	assert.equal(lines.filter(line => line.includes("Nothing to save")).length, 1);
+test("fallback view replaces the body and esc restores master-detail", t => {
+	const lines = render(["j", "j", "f"], 120);
+	const text = lines.join("\n");
+	assert.match(text, /Fallbacks for worker/);
+	assert.match(text, /1\. p\/backup · inherit/);
+	assert.match(text, /2\. p\/last · inherit/);
+	assert.doesNotMatch(text, /ORCHESTRATOR|CORE|OTHER|Every agent|All Fast/);
+	assert.match(text, /f\/enter add.*e effort.*shift\+↑↓ move.*x remove.*esc back/);
+	assert.match(render(["j", "j", "f", "\x1b"], 120).join("\n"), /ORCHESTRATOR/);
+	t.diagnostic(`SNAPSHOT fallbacks 120x30\n${text}`);
 });
 
-test("the table names Fallback, shows empty and populated chains on every row", () => {
-	const lines = render();
-	assert.match(lines.find((line) => /Agent\s+Model/.test(line))!, /Effort.*Fallback/);
-	assert.match(lines.find((line) => /worker\s/.test(line))!, /p\/backup \+1/);
-	assert.match(lines.find((line) => /explore\s/.test(line))!, /—\s+│$/);
-	assert.match(lines.find((line) => /Orchestrator\s/.test(line))!, /—/);
-});
-
-test("fallback hints survive at least as long as save, and narrow rows never overlap", () => {
+test("fallback hint and bounded rendering survive narrow terminals", () => {
 	for (const width of [24, 32, 40, 53, 64, 80, 100]) {
 		const lines = render([], width);
-		assert.ok(lines.every((line) => visibleWidth(line) <= width), `width ${width}`);
-		const hints = lines.find((line) => /f fallback model/.test(line));
-		if (lines.some((line) => /s save/.test(line))) assert.ok(hints, `fallback hint at ${width}`);
-		if (width >= 53) assert.match(lines.find((line) => /Agent\s/.test(line))!, /Fallback/);
+		assert.ok(lines.every(line => visibleWidth(line) <= width), `width ${width}`);
+		if (lines.some(line => /s save/.test(line))) assert.ok(lines.some(line => /f fallback model/.test(line)));
 	}
 });
 
-test("owner roster fits short and tall terminals, with text snapshots at shipped widths", t => {
-	const agents = ["review-refuter", "review-validator", "jd-judge-a", "jd-judge-b", "jd-fix-agent", "gentle-ai-explore", "gentle-ai-verify", "gentle-ai-worker", "review-readability", "review-reliability", "review-resilience", "review-risk"];
+test("full owner roster stays grouped and the selected detail survives a short viewport", t => {
+	const agents = ["review-refuter", "review-validator", "jd-judge-a", "jd-judge-b", "jd-fix-agent", "gentle-ai-explore", "gentle-ai-verify", "gentle-ai-worker", "review-readability", "review-reliability", "review-resilience", "review-risk", "custom"];
 	const model = "openai/gpt-6.1-sol";
-	const config = Object.fromEntries(["orchestrator", ...agents].map((agent, i) => [agent, { model: i % 3 ? model : "nan/deepseek-v4-flash", thinking: "high" as const }]));
+	const config = Object.fromEntries(["orchestrator", ...agents].map(agent => [agent, { model, thinking: "high" as const }]));
 	const ownFile = bootstrapProfilesFile(config);
-	const fallbacks = { chain: (_profile: string, key: string) => key === "gentle-ai-worker" ? [{ model: "openai/gpt-5.5" }] : [], save: () => undefined };
+	const fallbacks = { chain: (_profile: string, key: string) => key === "gentle-ai-worker" ? [{ model: "anthropic/claude-sonnet-5-5", thinking: "medium" as const }] : [], save: () => undefined };
 	for (const width of [80, 120, 160, 200]) {
+		const screen = (inputs: string[], rows: number) => __testing.routingTablePanel(config, [model], agents, width, theme, rows, inputs, [], [], { file: ownFile, fastModels: [model], fallbacks }).map(stripAnsi);
+		const tall = screen(Array(4).fill("j"), 50);
+		let last = -1;
+		for (const group of ["ORCHESTRATOR", "CORE", "REVIEW", "JUDGMENT DAY", "OTHER"]) {
+			const at = tall.findIndex(line => line.includes(group));
+			assert.ok(at > last, `${width}: ${group}`); last = at;
+		}
+		assert.match(tall.join("\n"), /1\. anthropic\/claude-sonnet-5-5 · medium/);
+		for (const inputs of [[], Array(4).fill("j"), Array(14).fill("j")]) {
+			const short = screen(inputs, 24);
+			assert.equal(short.length, 24);
+			for (const label of ["Model", "Effort", "Tier", "Fallbacks", "s · Save", "All Fast"]) assert.match(short.join("\n"), new RegExp(label));
+			assert.ok(short.every(line => visibleWidth(line) === width));
+			assert.match(short.join("\n"), /▸ /, "focus is never scrolled away");
+		}
+		if (width === 160 || width === 200) t.diagnostic(`SNAPSHOT ${width}x50\n${tall.join("\n")}`);
+	}
+});
+
+test("overflow indicators preserve focus while arrows traverse grouped agents in both directions", () => {
+	const agents = ["custom", ...Array.from({ length: 10 }, (_, i) => `jd-judge-${i}`), ...Array.from({ length: 10 }, (_, i) => `review-role-${i}`), ...Array.from({ length: 10 }, (_, i) => `gentle-ai-worker-${i}`)];
+	const ordered = ["Orchestrator", "Every agent", ...agents.filter(agent => agent.startsWith("gentle-ai-")), ...agents.filter(agent => agent.startsWith("review-")), ...agents.filter(agent => agent.startsWith("jd-")), "custom"];
+	for (const width of [80, 120]) {
 		for (const rows of [24, 40]) {
-			const screen = __testing.routingTablePanel(config, [model], agents, width, theme, rows, [], [], [], { file: ownFile, fastModels: [model], fallbacks }).map(stripAnsi);
-			assert.equal(screen.length, rows);
-			assert.ok(screen.every(line => visibleWidth(line) === width));
-			assert.match(screen.join("\n"), /s · Save/);
-			const header = screen.find(line => /Agent\s+Model/.test(line))!;
-			const refuter = screen.find(line => /review-refuter\s/.test(line))!;
-			for (const [label, value] of [["Agent", "review-refuter"], ["Model", "openai/"], ["Effort", "high"], ["Tier", "Standard"], ["Fallback", "—"]]) assert.equal(visibleWidth(header.slice(0, header.indexOf(label))), visibleWidth(refuter.slice(0, refuter.indexOf(value))), `${width}: ${label}`);
-			const modal = __testing.routingTablePanel(config, [model], agents, width, theme, rows, ["f"], [], [], { file: ownFile, fastModels: [model], fallbacks }).map(stripAnsi);
-			assert.equal(modal.length, rows);
-			assert.match(modal.join("\n"), /s · Save/);
-			const top = modal.findIndex((line, i) => i > 0 && line.includes("╭"));
-			const bottom = modal.findIndex((line, i) => i > top && line.includes("╰"));
-			assert.equal(modal[top - 1].replace(/[│ ]/g, ""), "");
-			assert.equal(modal[bottom + 1].replace(/[│ ]/g, ""), "");
-			if (rows === 40) t.diagnostic(`SNAPSHOT ${width}x${rows}\n${screen.map(line => line.replace(/ +│$/, " │")).join("\n")}`);
+			const screen = (inputs: string[]) => __testing.routingTablePanel({}, [], agents, width, theme, rows, inputs).map(stripAnsi);
+			const first = screen([]).join("\n");
+			assert.match(first, /↓ [1-9]\d* more/);
+			assert.doesNotMatch(first, /↑ \d+ more/);
+			const down = Array(ordered.length - 1).fill("\x1b[B");
+			for (const direction of ["down", "up"]) {
+				for (let step = 0; step < ordered.length; step++) {
+					const cursor = direction === "down" ? step : ordered.length - 1 - step;
+					const inputs = direction === "down" ? down.slice(0, step) : [...down, ...Array(step).fill("\x1b[A")];
+					const lines = screen(inputs);
+					assert.equal(lines.length, rows);
+					assert.ok(lines.every(line => visibleWidth(line) === width));
+					assert.ok(lines.some(line => new RegExp(`▸ ${ordered[cursor]}(?:\\s|$)`).test(line)), `${width}x${rows}: ${direction} focus ${ordered[cursor]}`);
+					if (cursor === Math.floor(ordered.length / 2)) {
+						assert.match(lines.join("\n"), /↑ [1-9]\d* more/);
+						assert.match(lines.join("\n"), /↓ [1-9]\d* more/);
+					}
+				}
+			}
+			const last = screen(down).join("\n");
+			assert.match(last, /↑ [1-9]\d* more/);
+			assert.doesNotMatch(last, /↓ \d+ more/);
 		}
 	}
-	const card = __testing.routingTablePanel(config, [model], agents, 120, theme, 40, ["j", ...Array(8).fill("j"), "f"], [], [], { file: ownFile, fastModels: [model], fallbacks }).map(stripAnsi);
-	const top = card.findIndex((line, i) => i > 0 && line.includes("╭"));
-	const bottom = card.findIndex((line, i) => i > top && line.includes("╰"));
-	assert.equal(card[top - 1].replace(/[│ ]/g, ""), "");
-	assert.equal(card[bottom + 1].replace(/[│ ]/g, ""), "");
-	assert.match(card.join("\n"), /1\. openai\/gpt-5.5/);
-	t.diagnostic(`SNAPSHOT fallback card 120x40\n${card.map(line => line.replace(/ +│$/, " │")).join("\n")}`);
 });
 
-test("the empty card explains picking and the approval gate", () => {
+test("the empty view explains picking and the approval gate", () => {
 	const screen = render(["f"]).join("\n");
 	assert.match(screen, /No fallback model/);
 	assert.match(screen, /Press f or enter/);

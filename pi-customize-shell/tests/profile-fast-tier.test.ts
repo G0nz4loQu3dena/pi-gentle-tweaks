@@ -43,7 +43,7 @@ test("All Fast is clickable at narrow and wide widths and does not save or apply
   assert.notEqual(y, -1, `All Fast is visible at ${width} columns`);
   const results: any[] = [];
   const after = __testing.routingTablePanel(...args, [], [{ type: "click", x: before[y].indexOf("All Fast") + 2, y }], results, options);
-  assert.equal(after.filter(line => line.includes("Fast ▾")).length, 2);
+  assert.match(after.join("\n"), /Tier\s+Fast/);
   assert.match(after.join("\n"), /2 unsaved/);
   assert.deepEqual(results, [], "bulk edit does not silently save or change session/defaults");
  }
@@ -102,15 +102,15 @@ for (const [provider, api] of [["openai", "openai-responses"], ["openai-codex", 
        {} as Parameters<PanelFactory>[2],
        (result) => { action = result; },
       );
-      const row = () => panel.render(120).find((line) => line.includes(id));
+      const row = () => panel.render(120).find((line) => /Tier\s/.test(line));
       assert.ok(panel.handleInput);
       if (visits++ === 0) {
-       assert.match(row() ?? "", /Standard ▾/, "the new model row offers the tier control");
+       assert.match(row() ?? "", /Standard/, "the new model row offers the tier control");
        panel.handleInput("t");
-       assert.match(row() ?? "", /Fast ▾/, "t selects Fast on that row");
+       assert.match(row() ?? "", /Fast/, "t selects Fast on that row");
        panel.handleInput("s");
       } else {
-       assert.match(row() ?? "", /Fast ▾/, "the saved tier remains selected after the editor reopens");
+       assert.match(row() ?? "", /Fast/, "the saved tier remains selected after the editor reopens");
        panel.handleInput("\x1b");
       }
       assert.ok(action, "the editor completed the action");
@@ -138,11 +138,11 @@ test("tier and fallback controls coexist at narrow and wide widths", () => {
  for (const width of [72, 120]) {
   const options = { fastModels: [model], fallbacks };
   const screen = __testing.routingTablePanel(draft, [model], [], width, undefined, undefined, [], [], [], options);
-  const row = screen.findIndex((line) => line.includes("Standard ▾"));
+  const row = screen.findIndex((line) => line.includes("Standard"));
   assert.notEqual(row, -1, `tier is fully visible at ${width} columns`);
   const tierX = screen[row].indexOf("Standard") + 1;
   const clicked = __testing.routingTablePanel(draft, [model], [], width, undefined, undefined, [], [{ type: "click", x: tierX, y: row }], [], options);
-  assert.match(clicked.join("\n"), /Fast ▾/);
+  assert.match(clicked.join("\n"), /Tier\s+Fast/);
   assert.match(clicked.join("\n"), /↑↓ agent/);
   // S3 prioritizes the fallback hint and agent navigation; the shorter hint
   // set now also leaves room for the tier shortcut at 72 columns.
@@ -152,7 +152,8 @@ test("tier and fallback controls coexist at narrow and wide widths", () => {
  }
  const wide = __testing.routingTablePanel(draft, [model], [], 120, undefined, undefined, ["t"], [], [], { fastModels: [model], fallbacks });
  // S1 places the tier in its own column before fallback.
- assert.match(wide.join("\n"), /Fast ▾\s+↪ fallback\/model/);
+ assert.match(wide.join("\n"), /Tier\s+Fast/);
+ assert.match(wide.join("\n"), /1\. fallback\/model · inherit/);
  const fallbackCard = __testing.routingTablePanel(draft, [model], [], 120, undefined, undefined, ["f"], [], [], { fastModels: [model], fallbacks });
  assert.match(fallbackCard.join("\n"), /Fallbacks for the orchestrator/);
 });

@@ -183,13 +183,12 @@ async function fixture(t: test.TestContext, memory = false, flushed = true, acti
       // reopen the screen), and u uses the shown profile in this session.
       const names = Object.keys(profiles);
       const shown = () => {
-       // S1 inserts optional spacing below the tab rail; the profile line is
-       // the first nonblank body row after it, not a fixed terminal row.
+       // S1 names the active profile once: on its tab, immediately before ▾.
        const lines = (panel.render?.(120) ?? []).map(line =>
         // eslint-disable-next-line no-control-regex
         line.replace(/\x1b\[[0-9;]*m/g, ""));
-       const line = lines.slice(3).find(line => !/^│\s*│$/.test(line)) ?? "";
-       return line.replace(/^│\s*/, "").split(/\s{3}|\s*│/)[0]?.trim() ?? "";
+       const line = lines[1] ?? "";
+       return line.match(/(?:^|\s)([a-zA-Z0-9][\w.-]*) [◉★⌂]* ▾/)?.[1] ?? "";
       };
       for (let step = 0; step < names.length && shown() !== selection; step++)
        panel.handleInput?.(names.indexOf(selection) < names.indexOf(shown()) ? "\x1b[D" : "\x1b[C");

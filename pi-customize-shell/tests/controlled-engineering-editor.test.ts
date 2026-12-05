@@ -45,7 +45,7 @@ function renderPanel(inputs: string[], file: AgentProfilesFile, results: PanelRe
 }
 
 function orchestratorRow(rendered: string[]): string {
-	const line = rendered.find((line) => /Orchestrator/.test(line));
+	const line = rendered.find((line) => /Mode\s/.test(line));
 	assert.ok(line, "no orchestrator row on screen");
 	return line;
 }
