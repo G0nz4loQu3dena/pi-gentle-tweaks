@@ -18,12 +18,36 @@ function render(inputs: string[] = [], width = 100, options: object = {}) {
 	return __testing.routingTablePanel(draft, ["p/main", "p/backup", "p/last"], ["worker", "explore"], width, theme, 30, inputs, [], [], { file, profileName: name, fallbacks: fake, ...options }).map(stripAnsi);
 }
 
+test("grid headers align with cells, with generous gaps and quiet empty fallbacks", () => {
+	for (const width of [80, 120, 160, 200]) {
+		const lines = render([], width, { fastModels: ["p/main"] });
+		const header = lines.find(line => /Agent\s+Model/.test(line))!;
+		const worker = lines.find(line => /worker\s/.test(line))!;
+		const columns = ["Agent", "Model", "Effort", "Tier", "Fallback"].map(label => header.indexOf(label));
+		assert.ok(columns.every(x => x >= 0));
+		for (const [i, value] of ["worker", "p/main", "inherit", "Standard", "↪"].entries()) assert.equal(worker.indexOf(value), columns[i]);
+		for (let i = 0; i < 4; i++) assert.match(worker.slice(columns[i], columns[i + 1]), / {3}$/);
+		assert.doesNotMatch(lines.find(line => /explore\s/.test(line))!, /f to add/);
+		assert.equal(lines.find(line => line.includes("All Fast"))!.indexOf("All Fast"), columns[3]);
+	}
+});
+
+test("fallback card has blank margins and never repeats global status", () => {
+	const lines = render(["s", "f"]);
+	const top = lines.findIndex((line, i) => i > 0 && line.includes("╭"));
+	const bottom = lines.findIndex((line, i) => i > top && line.includes("╰"));
+	assert.equal(lines[top - 1].replace(/[│ ]/g, ""), "");
+	assert.equal(lines[bottom + 1].replace(/[│ ]/g, ""), "");
+	assert.doesNotMatch(lines.slice(top, bottom + 1).join("\n"), /Nothing to save|pending edits/);
+	assert.equal(lines.filter(line => line.includes("Nothing to save")).length, 1);
+});
+
 test("the table names Fallback, shows empty and populated chains on every row", () => {
 	const lines = render();
 	assert.match(lines.find((line) => /Agent\s+Model/.test(line))!, /Effort.*Fallback/);
 	assert.match(lines.find((line) => /worker\s/.test(line))!, /p\/backup \+1/);
-	assert.match(lines.find((line) => /explore\s/.test(line))!, /— f to add/);
-	assert.match(lines.find((line) => /Orchestrator\s/.test(line))!, /— f to add/);
+	assert.match(lines.find((line) => /explore\s/.test(line))!, /—\s+│$/);
+	assert.match(lines.find((line) => /Orchestrator\s/.test(line))!, /—/);
 });
 
 test("fallback hints survive at least as long as save, and narrow rows never overlap", () => {
@@ -34,6 +58,40 @@ test("fallback hints survive at least as long as save, and narrow rows never ove
 		if (lines.some((line) => /s save/.test(line))) assert.ok(hints, `fallback hint at ${width}`);
 		if (width >= 53) assert.match(lines.find((line) => /Agent\s/.test(line))!, /Fallback/);
 	}
+});
+
+test("owner roster fits short and tall terminals, with text snapshots at shipped widths", t => {
+	const agents = ["review-refuter", "review-validator", "jd-judge-a", "jd-judge-b", "jd-fix-agent", "gentle-ai-explore", "gentle-ai-verify", "gentle-ai-worker", "review-readability", "review-reliability", "review-resilience", "review-risk"];
+	const model = "openai/gpt-6.1-sol";
+	const config = Object.fromEntries(["orchestrator", ...agents].map((agent, i) => [agent, { model: i % 3 ? model : "nan/deepseek-v4-flash", thinking: "high" as const }]));
+	const ownFile = bootstrapProfilesFile(config);
+	const fallbacks = { chain: (_profile: string, key: string) => key === "gentle-ai-worker" ? [{ model: "openai/gpt-5.5" }] : [], save: () => undefined };
+	for (const width of [80, 120, 160, 200]) {
+		for (const rows of [24, 40]) {
+			const screen = __testing.routingTablePanel(config, [model], agents, width, theme, rows, [], [], [], { file: ownFile, fastModels: [model], fallbacks }).map(stripAnsi);
+			assert.equal(screen.length, rows);
+			assert.ok(screen.every(line => visibleWidth(line) === width));
+			assert.match(screen.join("\n"), /s · Save/);
+			const header = screen.find(line => /Agent\s+Model/.test(line))!;
+			const refuter = screen.find(line => /review-refuter\s/.test(line))!;
+			for (const [label, value] of [["Agent", "review-refuter"], ["Model", "openai/"], ["Effort", "high"], ["Tier", "Standard"], ["Fallback", "—"]]) assert.equal(visibleWidth(header.slice(0, header.indexOf(label))), visibleWidth(refuter.slice(0, refuter.indexOf(value))), `${width}: ${label}`);
+			const modal = __testing.routingTablePanel(config, [model], agents, width, theme, rows, ["f"], [], [], { file: ownFile, fastModels: [model], fallbacks }).map(stripAnsi);
+			assert.equal(modal.length, rows);
+			assert.match(modal.join("\n"), /s · Save/);
+			const top = modal.findIndex((line, i) => i > 0 && line.includes("╭"));
+			const bottom = modal.findIndex((line, i) => i > top && line.includes("╰"));
+			assert.equal(modal[top - 1].replace(/[│ ]/g, ""), "");
+			assert.equal(modal[bottom + 1].replace(/[│ ]/g, ""), "");
+			if (rows === 40) t.diagnostic(`SNAPSHOT ${width}x${rows}\n${screen.map(line => line.replace(/ +│$/, " │")).join("\n")}`);
+		}
+	}
+	const card = __testing.routingTablePanel(config, [model], agents, 120, theme, 40, ["j", ...Array(8).fill("j"), "f"], [], [], { file: ownFile, fastModels: [model], fallbacks }).map(stripAnsi);
+	const top = card.findIndex((line, i) => i > 0 && line.includes("╭"));
+	const bottom = card.findIndex((line, i) => i > top && line.includes("╰"));
+	assert.equal(card[top - 1].replace(/[│ ]/g, ""), "");
+	assert.equal(card[bottom + 1].replace(/[│ ]/g, ""), "");
+	assert.match(card.join("\n"), /1\. openai\/gpt-5.5/);
+	t.diagnostic(`SNAPSHOT fallback card 120x40\n${card.map(line => line.replace(/ +│$/, " │")).join("\n")}`);
 });
 
 test("the empty card explains picking and the approval gate", () => {

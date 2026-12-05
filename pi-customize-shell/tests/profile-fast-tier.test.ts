@@ -151,8 +151,8 @@ test("tier and fallback controls coexist at narrow and wide widths", () => {
   assert.match(clicked.join("\n"), /Fallback/);
  }
  const wide = __testing.routingTablePanel(draft, [model], [], 120, undefined, undefined, ["t"], [], [], { fastModels: [model], fallbacks });
- // S3 makes fallback a real column before the tier/mode controls.
- assert.match(wide.join("\n"), /↪ fallback\/model\s+Fast ▾/);
+ // S1 places the tier in its own column before fallback.
+ assert.match(wide.join("\n"), /Fast ▾\s+↪ fallback\/model/);
  const fallbackCard = __testing.routingTablePanel(draft, [model], [], 120, undefined, undefined, ["f"], [], [], { fastModels: [model], fallbacks });
  assert.match(fallbackCard.join("\n"), /Fallbacks for the orchestrator/);
 });

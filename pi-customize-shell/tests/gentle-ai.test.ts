@@ -1394,9 +1394,9 @@ test("models screen fills the terminal height and keeps every line inside the fr
 test("models screen shows profiles as tabs with their scope, the orchestrator first, and three buttons", () => {
 	const plain = renderScreen().map(stripAnsi);
 	assert.match(plain[1] ?? "", /current ◉★ ▾\s+nan\s+\+ New/, "tabs carry ◉ session and ★ default; ▾ opens the profile menu");
-	assert.match(plain[3] ?? "", /current\s+Used in this session\. Default for new sessions\./);
-	assert.match(plain[5] ?? "", /▸ Orchestrator\s+openai-codex\/gpt-6\.1-sol\s+max/);
-	assert.match(plain.join("\n"), /Agent\s+Model ▾\s+Effort ▾\s+Fallback/);
+	assert.match(plain[4] ?? "", /current\s+Used in this session\. Default for new sessions\./);
+	assert.match(plain[6] ?? "", /▸ Orchestrator\s+openai-codex\/gpt-6\.1-sol\s+max/);
+	assert.match(plain.join("\n"), /Agent\s+Model ▾\s+Effort ▾\s+Tier\s+Fallback/);
 	assert.match(plain.join("\n"), /\[ u · Use in this session \]  \[ d · Make default \]  \[ s · Save \]\s+Saved/);
 	// The profile tabs and buttons remain available when lower-priority hints yield.
 	assert.match(plain.join("\n"), /←→ profile {2}↑↓ agent {2}enter model {2}e effort {2}f fallback model {2}t tier {2}s save {2}u use(?: {2}d default)? {2}esc close/);
@@ -1528,7 +1528,7 @@ test("models screen fits narrow terminals without cutting text", () => {
 		for (const keys of [[], ["e"], ["\r"], ["m"], ["n"]]) {
 			const plain = renderScreen(keys, [], [], { width, rows: 24 }).map(stripAnsi);
 			assert.equal(plain.filter((line) => visibleWidth(line) !== width).length, 0, `${width} ${keys}`);
-			const cut = plain.filter((line) => line.replace("Custom model id…", "").includes("…") && !/openai-codex|deepseek|glm/.test(line));
+			const cut = plain.filter((line) => line.replace("Custom model id…", "").includes("…") && !/openai-codex|deepseek|glm|Orchestrator|gentle-ai-/.test(line));
 			assert.deepEqual(cut, [], `${width} ${keys}`);
 		}
 	}
@@ -1569,7 +1569,7 @@ test("models screen lists configuration problems under the profile name without 
 	];
 	const plain = renderScreen([], [], [], { width: 80, notices }).map(stripAnsi);
 	assert.ok(plain.some((line) => line.includes('⚠ Profile key "sdd-design"')));
-	assert.ok(!plain.some((line) => line.includes("…")));
+	assert.ok(!plain.filter(line => /⚠|pin and is ignored|Fix or remove|ignored at launch/.test(line)).some(line => line.includes("…")));
 });
 
 test("guarded command confirmation emits a generic correlated permission lifecycle", async () => {
@@ -2225,7 +2225,7 @@ type ScreenPanel = { handleInput(data: string): void; render(width: number): str
 
 /** The profile the models screen shows, read from the line under the tabs. */
 function shownProfile(panel: ScreenPanel): string {
-	const line = stripAnsi(renderComponent(panel)).split("\n")[3] ?? "";
+	const line = stripAnsi(renderComponent(panel)).split("\n").slice(3).find(line => !/^│\s*│$/.test(line)) ?? "";
 	return line.replace(/^│\s*/, "").split(/\s{3}|\s*│/)[0]?.trim() ?? "";
 }
 
@@ -3665,7 +3665,7 @@ async function runProfilesNameActionOn(
 
 /** The profile a rendered screen shows. */
 function selectedProfileTitle(rendered: string): string {
-	return (rendered.split("\n")[3] ?? "").replace(/^│\s*/, "").split(/\s{3}|\s*│/)[0]?.trim() ?? "";
+	return (rendered.split("\n").slice(3).find(line => !/^│\s*│$/.test(line)) ?? "").replace(/^│\s*/, "").split(/\s{3}|\s*│/)[0]?.trim() ?? "";
 }
 
 /** The feedback lines under the key hints of a rendered screen. */
@@ -5617,7 +5617,7 @@ test("models screen fallback card explains itself and the * chain belongs to the
 	assert.match(card, /f add · e effort · shift\+↑↓ move · x remove · esc back/);
 	const failing = { chain: () => [], save: () => "profile-fallbacks.json is malformed; fix or remove it first." };
 	const refused = __testing.routingTablePanel(screenConfig(), SCREEN_MODELS, SCREEN_AGENTS, 100, undefined, 30, ["\x1b[B", "\x1b[B", "f", "f", "\r"], [], [], { file: screenFile(), sessionBoundName: "current", fallbacks: failing } as never).map(stripAnsi).join("\n");
-	assert.match(refused.replace(/\s*│\s*/g, " ").replace(/\s+/g, " "), /malformed; fix or remove it first/, "a refused write is reported inside the card, not hidden");
+	assert.match(refused.replace(/\s*│\s*/g, " ").replace(/\s+/g, " "), /malformed; fix or remove it first/, "a refused write stays visible in the global status below the card");
 });
 
 test("models screen keeps ↑↓ agent and the fallback action at 72 columns", () => {

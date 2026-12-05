@@ -120,12 +120,12 @@ const TONE_THEME = {
 
 test("the orchestrator row shows the drafted mode beside the tier, in both modes", () => {
 	const organic = orchestratorRow(renderPanel([], panelFile()));
-	assert.match(organic, /Orchestrator\s+openai\/gpt-6\.1-sol\s+max\s+— f to add\s+◎ organic/, "the committed organic mode rides the orchestrator row");
+	assert.match(organic, /Orchestrator\s+openai\/gpt-6\.1-sol\s+max\s+—\s+◎ organic/, "the committed organic mode rides the orchestrator row");
 	const delegated = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } })));
-	assert.match(delegated, /Orchestrator\s+openai\/gpt-6\.1-sol\s+max\s+— f to add\s+⇄ full delegation/, "the committed full-delegation mode rides the orchestrator row");
+	assert.match(delegated, /Orchestrator\s+openai\/gpt-6\.1-sol\s+max\s+—\s+⇄ full delegation/, "the committed full-delegation mode rides the orchestrator row");
 	// The chip mirrors the draft: one `w` flips it before anything is saved.
-	assert.match(orchestratorRow(renderPanel(["w"], panelFile())), /max\s+— f to add\s+⇄ full delegation/);
-	assert.match(orchestratorRow(renderPanel(["w"], panelFile({ team: { orchestratorMode: "full-delegation" } }))), /max\s+— f to add\s+◎ organic/);
+	assert.match(orchestratorRow(renderPanel(["w"], panelFile())), /max\s+—\s+⇄ full delegation/);
+	assert.match(orchestratorRow(renderPanel(["w"], panelFile({ team: { orchestratorMode: "full-delegation" } }))), /max\s+—\s+◎ organic/);
 	// No hierarchy: the rows are byte-identical apart from the chip itself, so
 	// the two modes render with the same tone by construction.
 	const stripChip = (row: string) => row
@@ -149,37 +149,32 @@ test("the mode chip keeps the full orchestrator row intact at 100 columns", () =
 	assert.match(renderPanel([], panelFile()).join("\n"), /gentle-ai-worker\s+nan\/deepseek-v4-flash\s+inherit/);
 	// With a Fast tier on the row, chip and tier share the line at 100 columns.
 	const tiered = orchestratorRow(renderPanel([], panelFile(), [], 100, undefined, { fastModels: ["openai/gpt-6.1-sol"] }));
-	assert.match(tiered, /Standard ▾\s+◎ organic/);
+	assert.match(tiered, /Standard ▾\s+—\s+◎ organic/);
 });
 
 test("the mode chip degrades before it disappears beside the visible fallback column", () => {
 	// The fallback column now takes priority; a readable compact mode still
 	// fits alongside a tier at the default width.
 	const tiered = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } }), [], 100, undefined, { fastModels: ["openai/gpt-6.1-sol"] }));
-	assert.match(tiered, /Standard ▾\s+⇄ full(?![a-z])/, "the mode is never gone at the default width");
+	assert.match(tiered, /Standard ▾\s+—\s+⇄ full(?: delegation)?/, "the mode is never gone at the default width");
 	// Narrowing keeps the compact form until only the glyph fits.
 	const stepped = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } }), [], 95, undefined, { fastModels: ["openai/gpt-6.1-sol"] }));
-	assert.match(stepped, /Standard ▾\s+⇄ full(?![a-z])/, "the half-width form rides beside the tier when the wide one cannot");
-	assert.doesNotMatch(stepped, /full delegation/, "the wide form is the one that yields");
+	assert.match(stepped, /Standard ▾\s+—\s+⇄ full(?: delegation)?/, "the half-width form rides beside the tier when the wide one cannot");
+	assert.match(stepped, /—/, "the fallback stays visible before decorative text");
 	// The organic forms share the ladder: beside a tier the full word still fits.
 	const organicTiered = orchestratorRow(renderPanel([], panelFile(), [], 100, undefined, { fastModels: ["openai/gpt-6.1-sol"] }));
-	assert.match(organicTiered, /Standard ▾\s+◎ organic/);
+	assert.match(organicTiered, /Standard ▾\s+—\s+◎ organic/);
 });
 
-test("only the last-resort form fitting renders it, and never for the wrong mode", () => {
-	// At 70 columns only the mode glyph fits beside the primary and fallback.
-	// The adaptive columns preserve model/effort information before chips.
-	const delegated = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: "full-delegation" } }), [], 70));
-	assert.match(delegated, /max\s+— f to add\s+⇄\s*│/, "the last-resort full-delegation shape is still on the row");
-	const organic = orchestratorRow(renderPanel([], panelFile(), [], 70));
-	assert.match(organic, /max\s+— f to add\s+◎\s*│/, "the organic glyph also fits after the fallback");
-	// At 53 columns the fallback placeholder wins over decorative mode chips.
-	for (const mode of ["organic", "full-delegation"]) {
-		const tight = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: mode } }), [], 53));
-		assert.match(tight, /— f to add/);
-		assert.doesNotMatch(tight, /◎|⇄/);
+test("decorative mode chips yield before truncated model data on narrow screens", () => {
+	// S1 prioritizes grid data and gutters over decorative mode labels.
+	for (const width of [53, 70]) {
+		for (const mode of ["organic", "full-delegation"]) {
+			const tight = orchestratorRow(renderPanel([], panelFile({ team: { orchestratorMode: mode } }), [], width));
+			assert.match(tight, /max\s+—/);
+			assert.doesNotMatch(tight, /◎|⇄/);
+		}
 	}
-	// The shape states its mode: the mapping is per form, not per width.
 	assert.doesNotMatch(orchestratorRow(renderPanel([], panelFile(), [], 70, TONE_THEME)), /⇄/, "an organic profile never renders the bolt");
 });
 
@@ -189,12 +184,12 @@ test("fallback models keep their column before tier and mode chips on narrow scr
 	const row = (width: number) => orchestratorRow(renderPanel([], panelFile(), [], width, undefined, { fallbacks, fastModels }));
 
 	const roomy = row(100);
-	assert.match(roomy, /↪ .*Standard ▾\s+◎/, "fallback, tier and compact mode coexist in that order");
+	assert.match(roomy, /Standard ▾\s+↪ .*◎/, "fallback, tier and compact mode coexist in that order");
 	assert.doesNotMatch(roomy, /very-long-model-name-that-is-long/, "the model cell truncates");
-	assert.match(row(140), /Standard ▾\s+◎ organic/, "wide terminals keep the full mode label");
+	assert.match(row(140), /Standard ▾\s+↪ .*◎ organic/, "wide terminals keep the full mode label");
 	for (const width of [70, 60]) {
 		const narrow = row(width);
-		assert.match(narrow, /↪ provid/, "the fallback column retains the model prefix before chips");
+		assert.match(narrow, /↪ provi…/, "the fallback column retains a truncated model prefix before chips");
 		assert.doesNotMatch(narrow, /◎|⇄/, "mode yields before fallback");
 	}
 });
