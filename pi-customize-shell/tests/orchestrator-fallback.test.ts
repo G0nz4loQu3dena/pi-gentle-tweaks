@@ -103,3 +103,21 @@ test("a fallback step without its own effort runs at the session's original effo
 	await fallback.onSettled(failed("insufficient_quota"));
 	assert.deepEqual(log.filter((line) => line.startsWith("thinking")), ["thinking high", "thinking medium"]);
 });
+
+test("missing or throwing approval is never consent", async () => {
+	for (const approve of [async () => { throw new Error("no ui"); }, async () => "yes" as unknown as boolean]) {
+		const { fallback, log, current } = setup({ approve });
+		assert.equal(await fallback.onSettled(failed("insufficient_quota")), false);
+		assert.equal(current(), "orc/primary");
+		assert.deepEqual(log, ["declined"]);
+	}
+});
+
+test("a second failure while approval is pending opens no second dialog", async () => {
+	let n = 0; let answer!: (b: boolean) => void;
+	const { fallback, log } = setup({ approve: () => { n++; return new Promise((r) => { answer = r; }); } });
+	const pending = fallback.onSettled(failed("insufficient_quota"));
+	assert.equal(await fallback.onSettled(failed("insufficient_quota")), false);
+	assert.equal(n, 1); answer(false); await pending;
+	assert.deepEqual(log, ["declined"]);
+});

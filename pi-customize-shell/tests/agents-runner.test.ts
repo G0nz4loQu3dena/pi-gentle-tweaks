@@ -2791,3 +2791,44 @@ test("a task cancelled after Pi accepted the new model records that model", asyn
 	assert.equal(done.model, "fb-za/two");
 	assert.equal(done.fallbackFrom, "fb-z/one");
 });
+
+const quotaSettle = (child: FakeChild) => { child.emit({ type: "agent_end", messages: [{ role: "assistant", content: [], stopReason: "error", errorMessage: "insufficient_quota: original" }] }); child.emit({ type: "agent_settled" }); };
+for (const end of ["cancel", "exit"] as const) {
+	test(`a late approval after ${end} never switches or resumes`, async () => {
+		let resolve!: (a: { confirmed: boolean }) => void;
+		const h = harness({ askUser: () => new Promise((d) => { resolve = d; }) });
+		const task = h.runner.run(request({ model: { provider: `late-${end}`, id: "p" }, fallbacks: [{ model: `late-${end}/b` }] }));
+		await tick(); const child = h.children[0]; quotaSettle(child); await tick();
+		if (end === "cancel") h.runner.cancel(task.id); else child.exit(1);
+		await h.runner.waitFor(task.id);
+		resolve({ confirmed: true }); await tick(); await tick();
+		assert.equal(child.written.filter((c) => c.type === "set_model").length, 0);
+		assert.equal(child.written.filter((c) => c.type === "prompt").length, 1);
+	});
+}
+
+test("the watchdog does not fire while fallback approval is pending", async () => {
+	let resolve!: (a: { confirmed: boolean }) => void;
+	const h = harness({ askUser: () => new Promise((d) => { resolve = d; }) });
+	const task = h.runner.run(request({ model: { provider: "wd", id: "p" }, fallbacks: [{ model: "wd/b" }] }));
+	await tick(); quotaSettle(h.children[0]); await tick();
+	h.advance(10 * 60_000); await tick();
+	assert.equal(h.store.get(task.id)?.status, TASK_STATUS.RUNNING);
+	resolve({ confirmed: false });
+	assert.equal((await h.runner.waitFor(task.id)).error, "assistant reported an error (quota)");
+});
+
+test("cancelling a launch awaiting approval frees its slot and a late approval spawns nothing", async () => {
+	sharedCooldown().mark("lc/p", "quota", 1000);
+	let resolve!: (a: { confirmed: boolean }) => void;
+	const h = harness({ maxConcurrency: 1, askUser: () => new Promise((d) => { resolve = d; }) });
+	const task = h.runner.run(request({ model: { provider: "lc", id: "p" }, fallbacks: [{ model: "lc/b" }] }));
+	const queued = h.runner.run(request()); await tick();
+	assert.equal(h.children.length, 0);
+	assert.equal(h.runner.cancel(task.id), true); await tick();
+	assert.equal(h.children.length, 1, "queued task takes the freed slot");
+	resolve({ confirmed: true }); await tick(); await tick();
+	assert.equal(h.children.length, 1);
+	assert.equal(h.store.get(task.id)?.model, "lc/p");
+	h.runner.cancel(queued.id); await tick();
+});
