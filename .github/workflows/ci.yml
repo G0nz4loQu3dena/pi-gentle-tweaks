@@ -22,7 +22,7 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
 
       - name: Check setup.sh syntax
-        run: bash -n setup.sh
+        run: bash -n setup.sh && bash -n install.sh
 
       - name: Install shellcheck (Linux)
         if: runner.os == 'Linux'
@@ -36,7 +36,7 @@ jobs:
       - name: Shellcheck setup.sh
         run: |
           if command -v shellcheck >/dev/null; then
-            shellcheck setup.sh
+            shellcheck setup.sh install.sh
           else
             echo "shellcheck not installed; skipped"
           fi

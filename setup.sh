@@ -37,6 +37,7 @@ Commands:
 Options:
   --source <pi-source>   Package source (default: git:github.com/G0nz4loQu3dena/pi-gentle-tweaks).
                          Use a local directory path for development.
+  --shell-source <path> Existing local gentle-pi package (whole-environment installer).
   --yes, -y              Do not ask for confirmation (required when stdin is not a terminal).
   --restore-settings     uninstall only: restore settings.json from
                          settings.json.pi-gentle-tweaks.bak (discards every
@@ -60,6 +61,7 @@ usage_error() {
 
 COMMAND=""
 SOURCE="$DEFAULT_SOURCE"
+SHELL_SOURCE=""
 ASSUME_YES=0
 RESTORE_SETTINGS=0
 
@@ -74,6 +76,11 @@ while [[ $# -gt 0 ]]; do
 		;;
 	--restore-settings)
 		RESTORE_SETTINGS=1
+		;;
+	--shell-source)
+		[[ $# -ge 2 && -n "$2" ]] || usage_error "--shell-source requires a value"
+		SHELL_SOURCE="$2"
+		shift
 		;;
 	--source)
 		[[ $# -ge 2 && -n "$2" ]] || usage_error "--source requires a value"
@@ -296,6 +303,22 @@ has_this_package() {
 	return 1
 }
 
+# Explicit local-shell mode shares Pi's existing source identity checks. It never
+# installs npm gentle-pi over the locally registered package.
+has_gentle_pi() {
+	if [[ -z "$SHELL_SOURCE" ]]; then
+		has_npm_package "$GENTLE_PI_SOURCE"
+		return
+	fi
+	local line want
+	want="$(source_key "$SHELL_SOURCE" "$PWD")"
+	while IFS= read -r line; do
+		[[ -n "$line" ]] || continue
+		[[ "$(source_key "$line" "$AGENT_DIR")" == "$want" ]] && return 0
+	done <<<"$PACKAGE_SOURCES"
+	return 1
+}
+
 # remove_source -> the configured entry as `pi remove` expects it; a local entry
 # is resolved from the agent dir to an absolute physical path.
 remove_source() {
@@ -432,7 +455,7 @@ build_plan() {
 	PLAN_BACKUP=0 PLAN_GENTLE_PI=0 PLAN_MIGRATE=0 PLAN_INSTALL=0 PLAN_RC=0
 	load_package_sources
 	find_duplicates
-	has_npm_package "$GENTLE_PI_SOURCE" || PLAN_GENTLE_PI=1
+	has_gentle_pi || PLAN_GENTLE_PI=1
 	has_this_package || PLAN_INSTALL=1
 	[[ ${#DUPLICATES[@]} -gt 0 ]] && PLAN_MIGRATE=1
 	# PLAN_RC: 1 = add the block, 2 = repair a block without BLOCK_LINE
@@ -542,7 +565,7 @@ cmd_doctor() {
 	fi
 
 	load_package_sources
-	if has_npm_package "$GENTLE_PI_SOURCE"; then
+	if has_gentle_pi; then
 		ok "gentle-pi: configured in settings.json"
 	else
 		warn "gentle-pi: not configured (apply installs $GENTLE_PI_SOURCE)"
@@ -813,7 +836,7 @@ cmd_verify() {
 	fi
 
 	load_package_sources
-	has_npm_package "$GENTLE_PI_SOURCE" && r=0 || r=1
+	has_gentle_pi && r=0 || r=1
 	check "$r" "gentle-pi configured in settings.json"
 
 	has_this_package && r=0 || r=1

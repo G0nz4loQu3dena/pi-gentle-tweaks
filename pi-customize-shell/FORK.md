@@ -17,19 +17,17 @@ This is G0nz4loQu3dena's copy of [gentle-shell](https://github.com/Gentleman-Pro
 
 ## How the live copy is loaded
 
-The owner's live Pi was switched from the npm package to this local folder. This is separate from installing the root `pi-gentle-tweaks` package: the root manifest loads only its two tweak extensions, not this fork.
+Use the root [Install section and literal agent instructions](../README.md#install):
 
-1. **Back up configuration before switching.** In `~/.pi/agent/settings.json`, replace the `npm:gentle-pi` entry in `packages` with the absolute path to this checkout's `pi-customize-shell` directory. Keep only one active copy. Preserve any resource filters intentionally, but do not exclude `extensions/startup-banner.ts` if you want the Quedena banner.
-2. **Provide dependencies.** Pi does not install dependencies for a local package. The owner's setup uses a `node_modules` symlink farm pointing to an existing Pi + gentle-pi installation. Keep those targets available; use [package.json](package.json) for the dependency list. Do not run an installer merely to refresh documentation: the package's `postinstall` downloads the native binary.
-3. **Copy the native binary directory, do not symlink it.** From this package directory, the activation used:
-   ```sh
-   cp -Rp ~/.pi/agent/npm/node_modules/gentle-pi/.gentle-ai ./
-   ```
-4. **Restart Pi.** The recorded activation resolved extensions from this copy, with one startup banner and none from the npm gentle-pi package. Disable any separate local Quedena banner extension to avoid duplication. Keep the npm installation as the dependency/binary source and rollback target.
+```sh
+curl -fsSL https://raw.githubusercontent.com/G0nz4loQu3dena/pi-gentle-tweaks/main/install.sh | bash
+```
 
-**Unavailable checkout:** if the volume is unmounted or the folder is missing, Pi can load no gentle-pi extensions from that entry. **Rollback:** restore the pre-switch settings backup (including any changed `gentle-tweaks.json` filters/preferences), then restart Pi. Do not use `pi remove npm:gentle-pi` to switch sources: that uninstalls the retained npm package.
+The installer maintains a stable checkout, installs real npm dependencies and downloads the integrity-checked package-local Gentle AI binary through postinstall. It replaces the active npm:gentle-pi declaration with the absolute local `pi-customize-shell` path, preserving other packages/resource filters and the installed npm package. It also installs the root tweaks through `setup.sh`, backs up configuration, and prints an exact rollback command. Run its `--verify` after installation, then restart Pi and check `/qs:settings`. `uninstall` restores the previous configuration; see the root README for backup warnings and overrides.
 
-These are the recorded activation arrangements, not a fresh inspection of personal settings. After moving the checkout or updating Pi, verify the resolved package source and check for duplicate extensions again.
+The historical owner activation used a dependency symlink farm and a copied `.gentle-ai` directory (L2 in the task log). That is **not** the portable installation method. Do not reproduce it on a new machine. Documentation edits alone do not require running the installer.
+
+**Unavailable checkout:** Pi loads local packages in place. If the directory is missing/unmounted, its extensions cannot load; restore it or run the saved rollback command. Do not use `pi remove npm:gentle-pi` to switch sources: that uninstalls the retained npm package. A separate user-installed Quedena banner is not automatically disabled; check for duplicates after restart without deleting user extensions.
 
 ## Differences from upstream
 

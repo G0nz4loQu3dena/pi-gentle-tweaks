@@ -11,6 +11,43 @@ Persistent tweaks for [Pi](https://pi.dev) + [gentle-pi](https://www.npmjs.com/p
 
 The extensions never install or add packages. They only adjust settings you already have, and every value can be changed in a [config file](#configuration).
 
+## Install
+
+Install **both** the root tweaks and the Quedena `pi-customize-shell` environment:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/G0nz4loQu3dena/pi-gentle-tweaks/main/install.sh | bash
+```
+
+Prerequisites: macOS or Linux, bash/zsh, **Pi >=1.2.0**, **Node `^22.19.0 || >=23.6.0`** (Node 24 recommended), npm, git, curl and network access to GitHub/npm/native release assets. Install Pi/Node separately first; this installer never installs them. Close running Pi sessions before applying or rolling back, so concurrent settings writers cannot overwrite one another. Review remote scripts before executing them.
+
+From a clone, `./install.sh` runs the same installer. It maintains a clean `main` checkout at `${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/pi-gentle-tweaks` (override with absolute `PI_GENTLE_TWEAKS_DIR`). A foreign or dirty destination is refused, not overwritten. It installs real npm dependencies in both packages (`npm ci` when a package-lock exists, otherwise `npm install --package-lock=false`, omitting dev/host peers); shell postinstall downloads and integrity-checks the package-local Gentle AI binary. No symlink farm or copied binary from another Pi installation is used.
+
+Pi's git source addresses a repository, not a package subdirectory. Local packages are loaded in place and Pi does **not** install their dependencies. Therefore the installer registers the shell by **absolute local path** in `settings.json`, replacing `npm:gentle-pi` (including pinned/object entries) while preserving resource filters, gentle-engram and unrelated packages. The npm gentle-pi installation is retained. Root registration, duplicate migration and shell setup reuse `setup.sh apply --source <checkout> --shell-source <checkout>/pi-customize-shell --yes`. Quedena-Dark replaces only an absent theme or upstream's `Gentleman-Cute` default; custom themes are preserved. Root tweak settings defaults apply when Pi loads (see [Configuration](#configuration)).
+
+```sh
+# Read-only plan from a clone (no clone/downloads/settings writes):
+bash install.sh --dry-run
+# Verify the installed environment (static configuration/dependency checks):
+bash "${PI_GENTLE_TWEAKS_DIR:-${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/pi-gentle-tweaks}/install.sh" --verify
+# Restore the latest installation's previous configuration:
+bash "${PI_GENTLE_TWEAKS_DIR:-${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/pi-gentle-tweaks}/install.sh" uninstall
+```
+
+Each changing run prints an **exact `--rollback <backup-directory>` command** before making configuration changes. Timestamped private backups include byte-identical previous settings/shell rc files; rollback restores them (or restores absence) and duplicate extensions migrated by setup. It retains displaced current files, backups, checkout/dependencies and the npm installation. **Rollback discards subsequent settings/rc edits**; save those separately first. Use the printed command for a specific earlier backup. A successful re-run reports `No changes; already installed.` without reinstalling dependencies or rewriting configuration (git still checks for upstream updates). Never use the legacy setup uninstall below to roll back the whole environment.
+
+## Instructions for an AI agent
+
+1. Ask the user to close Pi sessions and approve installing code from this repository. Never inspect, print, edit or copy `auth.json`, `.env`, credentials, tokens, private keys, or unrelated user files. Never uninstall npm gentle-pi or delete user data. Do not hand-edit settings or shell rc files.
+2. Run `pi --version`, `node --version`, `npm --version`, and `git --version`. Expect Pi >=1.2.0 and Node `^22.19.0 || >=23.6.0` (prefer 24), on macOS/Linux with bash/zsh and curl. If any prerequisite is missing/incompatible, explain which and stop; ask the user to install it. Do not install prerequisites yourself.
+3. Run `curl -fsSL https://raw.githubusercontent.com/G0nz4loQu3dena/pi-gentle-tweaks/main/install.sh | bash -s -- --dry-run`. Expect exit 0 and `PLAN (no writes)`. Show the plan and ask permission before applying. If it fails, report the error and stop without manual fixes.
+4. After approval, run `curl -fsSL https://raw.githubusercontent.com/G0nz4loQu3dena/pi-gentle-tweaks/main/install.sh | bash`. Expect exit 0, `Installed whole environment.` (or `No changes; already installed.`) and `Rollback:` followed by an exact command. Save that command for the user. On failure, report the failing command, preserve backups, and offer the printed rollback command; do not replace a dirty checkout, bypass an integrity check, or change credentials to make it pass.
+5. Run `bash "${PI_GENTLE_TWEAKS_DIR:-${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/pi-gentle-tweaks}/install.sh" --verify`. Expect exit 0, only PASS/SKIP lines and `PASS whole environment`. If verification fails, report every FAIL/error and stop; offer rollback, not manual configuration surgery. These checks are static, not a live extension-load test.
+6. Ask the user to restart Pi and open a new shell. Confirm `/qs:settings` opens, Quedena-Dark is available (a custom theme may remain selected), and no duplicate extensions load. If live loading fails, capture only non-sensitive error text and offer rollback; do not claim successful live validation from static checks alone.
+7. To undo, first warn that settings/rc edits since the backup will be replaced and ask approval. Run the exact saved rollback command, or `bash "${PI_GENTLE_TWEAKS_DIR:-${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/pi-gentle-tweaks}/install.sh" uninstall`. Expect exit 0 and `Restored previous configuration.`; then restart Pi. On failure, stop and report the error without deleting anything.
+
+The sections below document the **legacy root-only setup**, which still works independently; they are not the whole-environment installer.
+
 ## Who it is for and prerequisites
 
 This package is for people who use **Pi together with gentle-pi**. Before you start:
@@ -33,7 +70,7 @@ This package is for people who use **Pi together with gentle-pi**. Before you st
 
 Other versions are not blocked. `./setup.sh doctor` prints a `[warn]` line that names the tested version and carries on. If Pi's internal API changes, the status-line patch is skipped (you get a warning and gentle-pi's layout stays as it is). The rest of the package keeps working.
 
-## Install with an AI agent
+## Root-only install with an AI agent
 
 Clone the repository, open your coding agent in it, and paste this prompt:
 
@@ -112,7 +149,7 @@ Setup rewrites the rc file in place (a symlinked rc stays a symlink). If the rew
 ### setup.sh reference
 
 ```text
-./setup.sh doctor|apply|verify|uninstall [--source <pi-source>] [--yes] [--restore-settings]
+./setup.sh doctor|apply|verify|uninstall [--source <pi-source>] [--shell-source <path>] [--yes] [--restore-settings]
 ```
 
 | Command / option | Meaning |
@@ -122,6 +159,7 @@ Setup rewrites the rc file in place (a symlinked rc stays a symlink). If the rew
 | `verify` | Static post-install checks (PASS/FAIL for each check). |
 | `uninstall` | Removes this package and the shell rc block. Exits `1` when the source is not configured in `settings.json`. |
 | `--source <pi-source>` | Package source. Default: `git:github.com/G0nz4loQu3dena/pi-gentle-tweaks`. Use a local directory path for development. |
+| `--shell-source <path>` | Recognize an already configured local gentle-pi package instead of requiring npm:gentle-pi; used by the whole-environment installer. |
 | `--yes`, `-y` | Skips the confirmation prompt. Required when stdin is not a terminal. |
 | `--restore-settings` | `uninstall` only: restores `settings.json` from `settings.json.pi-gentle-tweaks.bak`, after printing when the backup was taken and a warning that every later change is discarded. |
 | `--help`, `-h` | Shows the help. |
