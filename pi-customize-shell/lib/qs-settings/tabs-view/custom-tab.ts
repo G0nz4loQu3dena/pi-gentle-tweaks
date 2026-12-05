@@ -1,4 +1,4 @@
-import { matchesKey, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import { sanitizeTerminalText } from "../../terminal-theme.ts";
 import { CustomTabStore, type HistoryEntry } from "../custom-tabs/store.ts";
 import { TabForm } from "./form.ts";
@@ -56,11 +56,8 @@ export class CustomTabView {
    const room = Math.max(1, height - 4), start = Math.max(0, this.cursor - room + 1);
    return [text("History", "accent"), "", ...this.versions.slice(start, start + room).map((v, i) => text(`${start + i === this.cursor ? "▸" : " "} v${v.version} · ${v.request}`, start + i === this.cursor ? "accent" : "text")), "", text("↑↓ version · enter jump · esc back", "dim")].slice(0, height).map(s => truncateToWidth(s, width));
   }
-  const groups = [["[ e · Change ]", "[ u · Undo ]", "[ h · History ]"], ["[ s · Save ]", ...(this.draft ? ["[ x · Discard ]"] : []), "[ r · Reset ]"]];
-  const actions = groups.flatMap(group => group.join("  ").length <= width ? [group.join("  ")] : group);
-  actions.push("Del delete (confirmation required)");
-  if (this.notice) actions.push(...wrapTextWithAnsi(sanitizeTerminalText(this.notice), Math.max(1, width)));
-  return this.form.render(width, height, theme, actions);
+  const actions = ["[ s · Save ]", ...(this.draft ? ["[ x · Discard ]"] : []), "[ e · Change ]", "[ u · Undo ]", "[ h · History ]", "[ r · Reset ]"];
+  return this.form.render(width, height, theme, actions, this.notice);
  }
  invalidate() { this.form.invalidate(); }
 }

@@ -32,7 +32,7 @@ This table follows registrations in `extensions/*.ts`, including their registrat
 | `/qs:review-mode` | Show or set the receipt-driven development switch (`status`, `enable`, `disable`); user-initiated only. | — |
 | `/qs:review-session-permission` | Show or revoke in-memory review permission for this exact session/repository (`status`, `revoke`). | — |
 | `/qs:scratch` | List or clean the session scratch directory and recorded clones/worktrees (`list`, `clean`). | — |
-| `/qs:settings` | Open the full-screen Shortcuts tab with grouped commands and key details; `/` search, Enter record, `s` save, `d` remove, Esc discard and close. | — |
+| `/qs:settings` | Open Shortcuts and custom settings/preferences forms; **+** builds a validated Draft with the inherited session model. Shortcuts: Enter record, `s` save, `d` remove. Custom tabs: `e` change, `u` undo, `h` history, `s` save, `x` discard Draft, Del confirm deletion. [Guide](qs-settings.md). | — |
 | `/qs:stats` | Show local activity, tokens, cost and models; `r` changes range, `s` project scope. | — |
 | `/qs:status` | Show package status for this project. | — |
 | `/qs:status-timing` | Arm next authorized STATUS-call timing or inspect/clear it (`enable`, `disable`, `show`); never invokes STATUS itself. | — |

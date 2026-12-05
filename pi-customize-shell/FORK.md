@@ -47,7 +47,7 @@ Banner controls: `showTextLogo` toggles the lockup; `showRose` is a compatibilit
 
 Slash commands use **`/qs:*`**, not the former `/gentle:*` namespace; old names are not aliases. See the complete [command table](docs/qs-commands.md).
 
-`/qs:settings` currently contains **Shortcuts**. Search any registered `/qs:*` command, choose it, then press a combination to assign or change it; remove it from the same screen. Conflicts with Pi bindings, saved command shortcuts and existing package shortcuts are refused with a warning. Assignments persist in `qs-settings-shortcuts.json` in the Pi agent directory and apply after `/reload` or restart. Existing package bindings remain separate. Alt+P requires unambiguous terminal reporting (Kitty keyboard support); legacy Esc+P can be read as Alt+Up. See [shortcut details](docs/qs-settings.md).
+- **`/qs:settings`: Shortcuts + custom tabs.** Assign command keys in responsive columns; conflicts are refused, assignments persist and apply after `/reload` or restart. **+** turns a description into an allowlisted settings form or session preferences with optional installed-skill links: name → inherited-model confirmation → background build → validated JSON Draft. Save, request changes on top, undo or revisit history; no generated code or run-command buttons. Preferences enter primary sessions only. See the [settings guide](docs/qs-settings.md) for keys, storage, safety and reload behavior.
 
 ### Panel and agents
 

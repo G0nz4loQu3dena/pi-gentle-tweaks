@@ -102,6 +102,46 @@ test("invalid inline value leaves stored values and history unchanged", async t 
  const r = await s.run([TAB, ENTER, "x".repeat(501), ENTER, ESC, ESC]);
  assert.match(r.frames.at(-3)!, /at most 500 characters/); assert.deepEqual(ok(s.store.readValues("commits")), before); assert.deepEqual(ok(s.store.history("commits")), history);
 });
+for (const width of [120, 70]) test(`Draft footer rows and spacing at ${width}`, async t => {
+ const s = setup(t); s.add(prefs, true);
+ const before = ok(s.store.readTab("commits"));
+ const r = await s.run([TAB, ESC], width);
+ const rows = r.frames[1].split("\n").slice(1, -1).map(row => row.slice(2, -2).trimEnd());
+ const first = rows.findIndex(row => row.startsWith("[ s · Save ]"));
+ t.diagnostic(`Draft ${width} bottom:\n${rows.slice(Math.max(0, first - 2)).join("\n")}`);
+ const action = width === 120
+  ? ["[ s · Save ]  [ x · Discard ]  [ e · Change ]  [ u · Undo ]  [ h · History ]  [ r · Reset ]".padEnd(width - 4 - "Draft · Unsaved".length) + "Draft · Unsaved"]
+  : ["[ s · Save ]  [ x · Discard ]  [ e · Change ]  [ u · Undo ]", "[ h · History ]  [ r · Reset ]".padEnd(width - 4 - "Draft · Unsaved".length) + "Draft · Unsaved"];
+ assert.deepEqual(rows.slice(first, first + action.length), action);
+ assert.equal(rows[first - 1], "");
+ const tail = rows.slice(first + action.length);
+ assert.deepEqual(tail, width === 120 ? ["", "↑↓ field  enter edit  space toggle  s save  r reset  del delete  tab/←→ tabs  esc close", "", "Draft: s saves the definition; x discards. Esc closes without discarding this draft."] : ["", "↑↓ field  enter edit  space toggle  s save  r reset  del delete", "tab/←→ tabs  esc close", "", "Draft: s saves the definition; x discards. Esc closes without", "discarding this draft."]);
+ assert.deepEqual(ok(s.store.readTab("commits")), before);
+ assert.deepEqual(r.messages, []);
+});
+
+for (const width of [120, 70]) test(`saved form footer preserves status and reset at ${width}`, async t => {
+ const s = setup(t); s.add(prefs);
+ const r = await s.run([TAB, ENTER, "pending", ENTER, "r", ESC], width);
+ const actionRows = (frame: string) => frame.split("\n").filter(row => /\[ s · Save \]|Saved|Unsaved/.test(row));
+ assert.match(actionRows(r.frames[1]).at(-1)!, /Saved │$/);
+ assert.match(actionRows(r.frames[4]).at(-1)!, /Unsaved │$/);
+ assert.match(actionRows(r.frames[5]).at(-1)!, /Saved │$/);
+ assert.match(r.frames[5], /Values reset\./);
+ assert.deepEqual(ok(s.store.readValues("commits")), {});
+});
+
+test("custom footer gaps yield before hiding complete fields on short heights", async t => {
+ const s = setup(t); s.add(prefs, true);
+ const r = await s.run([TAB, ESC], 70, 16);
+ const rows = r.frames[1].split("\n").slice(1, -1).map(row => row.slice(2, -2).trimEnd());
+ const first = rows.findIndex(row => row.startsWith("[ s · Save ]"));
+ assert.match(r.frames[1], /Commit message/);
+ assert.match(r.frames[1], /Style/);
+ assert.equal(rows[first + 2].startsWith("↑↓ field"), true);
+ assert.equal(rows.at(-1), "discarding this draft.");
+});
+
 for (const width of [20, 45, 70]) test(`custom form has no overflow at ${width}`, async t => {
  const s = setup(t); s.add(prefs); const r = await s.run([TAB, ENTER, "some text", ENTER, DOWN, ENTER, ESC, ESC], width);
  assert.match(r.frames[1], /Saved/); assert.match(r.frames[4], /Unsaved/);

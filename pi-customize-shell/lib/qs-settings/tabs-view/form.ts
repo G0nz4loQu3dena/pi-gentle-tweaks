@@ -1,5 +1,6 @@
 import { Input, matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { sanitizeTerminalText } from "../../terminal-theme.ts";
+import { panelFooterGap } from "../../panel-footer.ts";
 import { SETTINGS_REGISTRY, readSetting, writeSettings, type SettingsLocation } from "../custom-tabs/registry.ts";
 import { validateValues, valueError, type TabSpec, type Value } from "../custom-tabs/schema.ts";
 import { CustomTabStore } from "../custom-tabs/store.ts";
@@ -95,7 +96,7 @@ export class TabForm {
   this.notice = this.spec.kind === "settings" && "needsReload" in result.value && result.value.needsReload ? "Run /reload to apply" : "Preferences saved.";
   this.report(this.notice, "info");
  }
- render(width: number, height: number, theme: Theme, versionActions?: string[]): string[] {
+ render(width: number, height: number, theme: Theme, versionActions?: string[], versionNotice = ""): string[] {
   const text = (s: string, role = "text") => theme.fg(role, sanitizeTerminalText(s));
   const clip = (s: string) => truncateToWidth(s, width, "…");
   const wrap = (s: string, role = "dim") => {
@@ -107,12 +108,18 @@ export class TabForm {
    }
    result.push(text(clip(line), role)); return result;
   };
-  const status = text(this.dirty() ? "Unsaved" : "Saved", this.dirty() ? "warning" : "success");
-  const buttons = "[ s · Save ]  [ r · Reset ]";
-  const actions = versionActions ? [...versionActions.map(s => text(s, "accent")), status] : width >= visibleWidth(buttons) + visibleWidth(status) + 1
-   ? [text(buttons, "accent") + " ".repeat(width - visibleWidth(buttons) - visibleWidth(status)) + status]
-   : [...(width >= visibleWidth(buttons) ? [text(buttons, "accent")] : [text("[ s · Save ]", "accent"), text("[ r · Reset ]", "accent")]), status];
-  const footer = [...actions, "", ...wrap("↑↓ field  enter edit  space toggle  s save  r reset  tab/shift+tab tabs  ←→ tabs  esc close"), "", ...wrap(this.loadError || this.notice || (this.draft ? "Draft: s saves the definition; x discards. Esc closes without discarding this draft." : "Esc closes and discards unsaved changes."), this.loadError ? "warning" : "muted")];
+  const status = text(`${this.draft ? "Draft · " : ""}${this.dirty() ? "Unsaved" : "Saved"}`, this.dirty() ? "warning" : "success");
+  const actionRows: string[] = [];
+  let buttons = "";
+  for (const button of versionActions ?? ["[ s · Save ]", "[ r · Reset ]"]) {
+   if (buttons && visibleWidth(`${buttons}  ${button}`) > width) { actionRows.push(text(buttons, "accent")); buttons = ""; }
+   buttons += (buttons ? "  " : "") + button;
+  }
+  if (buttons && visibleWidth(buttons) + visibleWidth(status) + 1 > width) { actionRows.push(text(buttons, "accent")); buttons = ""; }
+  actionRows.push(text(buttons, "accent") + " ".repeat(Math.max(0, width - visibleWidth(buttons) - visibleWidth(status))) + status);
+  const footerGroups = [actionRows,
+   wrap(`↑↓ field  enter edit  space toggle  s save  r reset${versionActions ? "  del delete" : ""}  tab/←→ tabs  esc close`),
+   wrap(this.loadError || versionNotice || this.notice || (this.draft ? "Draft: s saves the definition; x discards. Esc closes without discarding this draft." : "Esc closes and discards unsaved changes."), this.loadError || versionNotice ? "warning" : "muted")];
   const rows: { lines: string[]; selected: boolean }[] = this.spec.fields.map((field, i) => {
    const active = i === this.cursor;
    const skill = "skill" in field && field.skill ? ` · ${field.skill}` : "";
@@ -127,12 +134,20 @@ export class TabForm {
   });
   const header = [...wrap(this.spec.description, "muted"), ""];
   const all = rows.flatMap(row => row.lines);
-  const room = Math.max(1, height - header.length - footer.length - 1);
+  if (all.at(-1) === "") all.pop();
+  const footerRows = footerGroups.reduce((sum, group) => sum + group.length, 0);
+  let reserved = header.length + all.length;
+  const footer = footerGroups.flatMap(group => {
+   const gap = panelFooterGap(height, reserved, footerRows);
+   reserved += gap;
+   return [...(gap ? [""] : []), ...group];
+  });
+  const room = Math.max(1, height - header.length - footer.length);
   const focus = rows.slice(0, this.cursor).reduce((sum, row) => sum + row.lines.length, 0);
   const start = Math.max(0, Math.min(focus, all.length - room));
   const lines = [...header, ...all.slice(start, start + room)];
-  while (lines.length < height - footer.length - 1) lines.push("");
-  return [...lines, "", ...footer].slice(0, height).map(clip);
+  while (lines.length < height - footer.length) lines.push("");
+  return [...lines, ...footer].slice(0, height).map(clip);
  }
  invalidate() { this.input.invalidate(); }
 }
