@@ -120,6 +120,52 @@ test("Quedena lockup reload uses centered size fallbacks without a tagline", asy
 	assert.match(f.header.render(200).join("\n"), /\x1b\[38;2;248;250;252m/);
 });
 
+// Opt-in visual proof through the same public header used by the shell.
+function headerSnapshot(header: { render(width: number): string[] }, width: number): string[] {
+	return header.render(width).map(stripAnsi).map(line => line.trimEnd());
+}
+
+for (const width of [40, 80, 100, 120, 160, 200]) test(`startup stats grid aligns, separates and fills columns at ${width}`, async (t) => {
+	const f = await bannerFixture(t);
+	await f.start("reload");
+	const lines = headerSnapshot(f.header, width);
+	if (process.env.QS_BANNER_SNAPSHOTS === "1") console.log(`HEADER ${width}\n${lines.join("\n")}\nEND HEADER ${width}`);
+	const grid = [LOCKUP.large, LOCKUP.medium, LOCKUP.small].find(grid => grid.chars[0].length + 4 <= width);
+	const blockWidth = grid?.chars[0].length ?? 16;
+	const left = Math.floor((width - blockWidth) / 2);
+	const lockupEnd = 1 + (grid?.chars.length ?? 1);
+	const firstStat = lines.findIndex(line => line.includes("GIT:"));
+	assert.equal(firstStat, lockupEnd + 1, "one blank row between lockup and stats");
+	assert.equal(lines[lockupEnd].trim(), "");
+	const tip = lines.findIndex(line => line.includes("Tip:"));
+	assert.equal(lines[tip - 1].trim(), "", "blank row before guide tip");
+	const stats = lines.slice(firstStat, tip - 1);
+	const labels = ["GIT:", "PATH:", "MCP:", "AGENTS:", "PLUGINS:", "SKILLS:", "EXTENSIONS:", "VER:", "TOOLS:"];
+	const positions = labels.map(label => {
+		const row = stats.findIndex(line => line.includes(label));
+		assert.ok(row >= 0, `${label} appears`);
+		return { label, row, col: stats[row].indexOf(label) };
+	});
+	const columns = [...new Set(positions.map(p => p.col))].sort((a, b) => a - b);
+	assert.equal(columns[0], left, "stats share the centered lockup's left edge");
+	assert.ok(columns.length <= 3);
+	assert.ok(columns.length >= (width >= 80 ? 2 : 1));
+	assert.ok(stats.every(line => line.length <= left + blockWidth && line.length <= width));
+	assert.deepEqual([...positions].sort((a, b) => a.col - b.col || a.row - b.row).map(p => p.label), labels, "column-major order");
+	for (const col of columns) {
+		const members = positions.filter(p => p.col === col);
+		const valueCol = col + Math.max(...members.map(p => p.label.length)) + 2;
+		for (const p of members) {
+			assert.equal(stats[p.row].slice(col + p.label.length, valueCol).trim(), "", "labels aligned per column");
+			assert.notEqual(stats[p.row][valueCol], " ", "values aligned per column");
+		}
+	}
+	for (const col of columns.slice(1)) {
+		assert.ok(stats.every(line => !line.slice(col - 4, col).trim()), "at least four spaces between columns");
+	}
+	assert.deepEqual(headerSnapshot(f.header, width), lines, "cached static render is unchanged");
+});
+
 test("default stats and guide use Quedena slate and white", async (t) => {
 	const f = await bannerFixture(t);
 	await f.start("reload");

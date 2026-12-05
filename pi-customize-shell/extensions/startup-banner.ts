@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getAgentDir, VERSION } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth } from "@earendil-works/pi-tui";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { PI_SUBCOMMANDS } from "../lib/gentle-shell-launcher.ts";
 import { gentlePiConfigHome } from "../lib/agent-home.ts";
 import { LOCKUP, type LockupGrid } from "../lib/quedena-lockup.ts";
 import { isChildSession } from "../lib/child-session.ts";
+import { stripAnsi } from "../lib/terminal-theme.ts";
 
 
 import { BANNER_COLORS, DEFAULT_BANNER_CONFIG, type BannerColor, type BannerConfig } from "../lib/banner-config.ts";
@@ -539,38 +540,17 @@ export default function (pi: ExtensionAPI) {
             const headerKey = `${width}|${tick}|${state.mode}|${gitBranch}|${mcpServersCount}|${extensionsCount}|${packagesCount}|${backgroundAgentsCount}|${ctx.cwd}|${skills.length}|${customTools.length}`;
             if (headerCache?.key === headerKey) return headerCache.out;
 
-            const wideStats = width >= 122;
+            // Lockup and stats share one centered width, rather than centering
+            // each stats row independently.
+            const grid = bannerConfig.showTextLogo ? pickGrid(width) : undefined;
+            const blockWidth = grid?.chars[0].length ?? (bannerConfig.showTextLogo ? Math.min(16, width) : Math.max(1, width - 4));
+            const left = Math.max(0, Math.floor((width - blockWidth) / 2));
             const b = new LayoutBuilder();
             b.addRow();
-            b.center(width);
 
             if (state.mode === "full" || (!bannerConfig.showRose && !bannerConfig.showTextLogo)) {
-              b.addRow();
-              b.center(width);
-
-              const fit = (v: unknown, w: number) =>
-                String(v ?? "")
-                  .replace(/\s+/g, " ")
-                  .trim()
-                  .slice(0, w)
-                  .padEnd(w);
-              const addWideRow = (
-                l1: string,
-                v1: string,
-                l2: string,
-                v2: string,
-              ) => {
-                b.addRow();
-                b.add("label", fit(l1, 10));
-                b.add("none", " ");
-                b.add("value", fit(v1, 48));
-                b.add("none", "   ");
-                b.add("label", fit(l2, 12));
-                b.add("none", " ");
-                b.add("value", fit(v2, 46));
-                b.center(width);
-              };
-              const narrowRows: Array<[string, string]> = [
+              b.addRow(); // breathing room after the lockup
+              const pairs: Array<[string, string]> = [
                 ["GIT:", gitBranch],
                 ["PATH:", ctx.cwd],
                 ["MCP:", `${mcpServersCount} server(s)`],
@@ -580,54 +560,58 @@ export default function (pi: ExtensionAPI) {
                 ["EXTENSIONS:", `${extensionsCount} active`],
                 ["VER:", `v${VERSION}`],
                 ["TOOLS:", `${customTools.length} custom`],
-              ];
-              const narrowLabelW = Math.max(...narrowRows.map(([l]) => l.length));
-              const narrowValueW = Math.max(
-                0,
-                Math.min(
-                  Math.max(...narrowRows.map(([, v]) => v.length)),
-                  Math.max(8, width - narrowLabelW - 4),
-                ),
-              );
-              const addNarrowRow = (label: string, value: string) => {
-                b.addRow();
-                b.add("label", label.padEnd(narrowLabelW));
-                b.add("none", "  ");
-                b.add("value", fit(value, narrowValueW));
-                b.center(width);
+              ].map(([label, value]) => [label, value.replace(/\s+/g, " ").trim()]);
+              const gapMin = 4;
+              const columnsFor = (count: number) => {
+                const rows = Math.ceil(pairs.length / count);
+                return Array.from({ length: count }, (_, col) => {
+                  const cells = pairs.slice(col * rows, (col + 1) * rows);
+                  const labelWidth = Math.max(...cells.map(([label]) => label.length));
+                  const desired = Math.max(...cells.map(([, value]) => visibleWidth(value)));
+                  return { cells, labelWidth, desired, valueWidth: Math.min(8, desired) };
+                });
               };
-
-              if (wideStats) {
-                addWideRow("GIT:", gitBranch, "PATH:", ctx.cwd);
-                addWideRow(
-                  "MCP:",
-                  `${mcpServersCount} server(s)`,
-                  "PLUGINS:",
-                  `${packagesCount} package(s)`,
-                );
-                addWideRow(
-                  "AGENTS:",
-                  `${backgroundAgentsCount} agents`,
-                  "EXTENSIONS:",
-                  `${extensionsCount} active`,
-                );
-                addWideRow(
-                  "SKILLS:",
-                  `${skills.length} loaded`,
-                  "TOOLS:",
-                  `${customTools.length} custom`,
-                );
-                addWideRow("VER:", `v${VERSION}`, "", "");
-              } else {
-                addNarrowRow("GIT:", gitBranch);
-                addNarrowRow("PATH:", ctx.cwd);
-                addNarrowRow("MCP:", `${mcpServersCount} server(s)`);
-                addNarrowRow("PLUGINS:", `${packagesCount} package(s)`);
-                addNarrowRow("AGENTS:", `${backgroundAgentsCount} agents`);
-                addNarrowRow("SKILLS:", `${skills.length} loaded`);
-                addNarrowRow("EXTENSIONS:", `${extensionsCount} active`);
-                addNarrowRow("VER:", `v${VERSION}`);
-                addNarrowRow("TOOLS:", `${customTools.length} custom`);
+              let columns = columnsFor(3);
+              for (const count of [3, 2, 1]) {
+                columns = columnsFor(count);
+                const minimum = columns.reduce((sum, col) => sum + col.labelWidth + 2 + col.valueWidth, 0) + gapMin * (count - 1);
+                if (minimum <= blockWidth || count === 1) break;
+              }
+              const fixed = columns.reduce((sum, col) => sum + col.labelWidth + 2, 0) + gapMin * (columns.length - 1);
+              let remaining = Math.max(0, blockWidth - fixed);
+              // Share the value budget fairly, then spend any spare space on
+              // equal gutters. Long paths/branches cannot crowd out a column.
+              for (const col of columns) col.valueWidth = 0;
+              while (remaining > 0) {
+                let grew = false;
+                for (const col of columns) {
+                  if (remaining && col.valueWidth < col.desired) {
+                    col.valueWidth++;
+                    remaining--;
+                    grew = true;
+                  }
+                }
+                if (!grew) break;
+              }
+              const gap = gapMin + (columns.length > 1 ? Math.floor(remaining / (columns.length - 1)) : 0);
+              for (let row = 0; row < columns[0].cells.length; row++) {
+                b.addRow();
+                b.add("none", " ".repeat(left));
+                columns.forEach((col, index) => {
+                  if (index) b.add("none", " ".repeat(gap));
+                  const pair = col.cells[row];
+                  if (!pair) {
+                    b.add("none", " ".repeat(col.labelWidth + 2 + col.valueWidth));
+                    return;
+                  }
+                  b.add("label", pair[0].padEnd(col.labelWidth));
+                  b.add("none", "  ");
+                  // Truncation may append an ANSI reset; cells are plain text
+                  // and receive their palette only in the output pass below.
+                  const value = stripAnsi(truncateToWidth(pair[1], col.valueWidth, ""));
+                  b.add("value", value);
+                  b.add("none", " ".repeat(Math.max(0, col.valueWidth - visibleWidth(value))));
+                });
               }
 
               b.addRow();
@@ -640,7 +624,6 @@ export default function (pi: ExtensionAPI) {
             // showTextLogo controls the whole lockup. showRose is retained only
             // for config compatibility; color still controls the stats below.
             if (bannerConfig.showTextLogo) {
-              const grid = pickGrid(width);
               if (grid) {
                 const visible = grid.chars[0].length;
                 const logoCols = Math.max(...grid.fg.map(r => Math.max(r.lastIndexOf("S"), r.lastIndexOf("R")) + 1));
@@ -680,6 +663,7 @@ export default function (pi: ExtensionAPI) {
             }
 
             if (guideReminder) {
+              if (out.at(-1)?.trim()) out.push("");
               const pad = " ".repeat(Math.max(0, Math.floor((width - guideReminder.length) / 2)));
               out.push(truncateToWidth(paletteColor(bannerConfig.color, "label", pad + guideReminder), Math.max(1, width), ""));
             }
