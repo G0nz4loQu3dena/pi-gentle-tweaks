@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { resolveAnimationPolicy, type AnimationPolicy } from "../lib/animation-policy.ts";
 import { PI_SUBCOMMANDS } from "../lib/gentle-shell-launcher.ts";
 import { gentlePiConfigHome } from "../lib/agent-home.ts";
+import { LOCKUP, type LockupGrid } from "../lib/quedena-lockup.ts";
 import { isChildSession } from "../lib/child-session.ts";
 
 
@@ -21,39 +22,92 @@ const BANNER_PALETTES: Record<BannerColor, { rose: [number, number, number]; lab
   green: { rose: [110, 220, 145], label: [85, 175, 115], value: [145, 240, 170], logoFresh: [120, 230, 150], logoDim: [30, 95, 50] },
 };
 
-const TEXT_LOGO = [
-  "                  ▄▄▄▀▀▀▀▀██                                ▄▄▀▄▄          ▄▄█▀▀▀██   ▄▄▀██               ▄▄▀▄▄   ▄▄▀▄▄",
-  "              ▄▄█▀▀▒▒▒▒▒▄▄█▀▒                   ▄██     ▄▄█▀█▄█▀▒▒       ▄█▀▀▒▒▒▄█▀▒ ▄██▄█▀▒           ▄▄█▀█▄█▀▄▄█▀█▄█▀▒",
-  "          ▄▄██▀▒▒▒▒▒▄▄▄▀▀▒▒▒▒        ▄▄▄  ▀▀▀▀██▀▀▀▀▀███▀█▄▀▀▒▒▒▒      ██▄▄▒▒▒▒▒▒▒ ▄██▀▀▒▒▒          ▄██▀█▄▀▀▄██▀█▄▀▀▒▒▒",
-  "        ▄██▀▒▒▒▒     ▒▒▄▄█ ▄▄▄▀██ ▄▄▄▀▀▀▄  ▄██▀▒▒▒▒▄██▀▀▀▒▄▄███         ▀▀▀██▄▄  ▄██▀▒▄▄▀██   ▄▄▀▀██ ██▀▀▀▒▒▒██▀▀▀▒▒▒",
-  "       ██▀▒▒▒     ▄▄▄███▀▄██▀▀▀▄▄██▀▀▄█▀▄▄██▀▒▒▒▄▄██▀▒▒▄██▀▀▀▄▄      ▄▄     ▀██▄▄██▀▄██▀██▒  ▄██▄▄▀▒ █▀▒▒▒   █▀▒▒▒",
-  "       ▀█▄▄▄▄▄▀▀▀█▄▄███▄▒▀▀▀▀▀▀▒▀▀▒▒▀▀▀▀▒██▄▄▀▀▀ ▀█▄▀▀▀ ▀▀▀▀▀▒▒      ▀█▄▄▄▄█▀▀▒▒▀▀▒▒▀▀▒ ██▄▄▀▀█▄▄▄▄▀▀█▄▄▀▀▀▄▄▀█▄▄▀▀▀",
-  "        ▒▄▄▄█▀▀▀█▄█▀▀▒▒▒▒ ▒▒▒▒▒▒ ▒▒  ▒▒▒▒ ▒▒▒▒▒▒▒ ▒▒▒▒▒▒ ▒▒▒▒▒        ▒▀▀▀▀▒▒▒▒  ▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒▒▒▒  ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒",
-  "     ▄▄▀▀ ▒▒▒▒▄██▀▒▒▒▒",
-  "   ▄█ ▒▒▒▄▄██▀▀▒▒▒▒",
-  "    ▀▀▀▀▀▀▒▒▒▒▒▒",
-  "     ▒▒▒▒▒▒",
-];
+type RGB = [number, number, number];
+const TICK_MS = 25; // animation clock unit; frames follow wall time, not timer callbacks
+const FRAME_MS = 16; // repaint check cadence (~60 fps); a repaint happens only when a frame changes
+const SETTLE_MS = 150; // let Pi finish its first layout before animating
+const FADE_TICKS = 5;
+const FADE_LEVELS = 4; // quantized brightness: unchanged rows stay byte-identical for the TUI diff
+const LOGO_SWEEP_TICKS = 22; // logo reveal, left to right
+const LETTER_GAP_TICKS = 4; // delay between letters
 
-const ROSE_LARGE_RAW = [
-  "             ⣠⣾⣷⣶⣦⣤⣤⣄⣠⣄⣀  ⢀⣀⣀",
-  "          ⢀⣴⣿⣿⠿⣋⣭⣭⣯⣭⣍⣭⣿⣟⠛⠛⠿⣿⣷⣄",
-  "      ⢀⣴⣾⡟⢻⣿⡟⠁⣼⣿⠏⣵⢻⣿⣻⣿⣿⢿⡻⣿⣿⣶⡌⢿⣿⣷⣦⣤⡄",
-  "   ⣤⣶⣾⣿⣿⠏ ⠈⢿⣄ ⢹⣏⠠⠟⣾⣿⣿⣿⣿⣿⠷⣏⣼⠟⢡⣿⡟⠋⢻⣿⣿⡄",
-  "   ⠈⣿⣿⣿⣿⡆   ⣽⢧⡘⠈⠳⣦⣍⠛⠛⢦⣉⣴⣛⣫⣭⣴⡟⠋  ⣾⣿⣿⡿",
-  "   ⢀⠹⣿⣿⣿⣷⣤⡄ ⠋ ⠙⢆ ⣠⠴⠟⠛⣛⣛⣛⠟⠋⠁⠺⡇ ⣀⣴⣿⣿⡟⠁",
-  "   ⠈⣀⠈⠛⠷⠿⣿⣿⣷⣤⣀ ⢠⠋   ⠈⠉⠉    ⣠⣴⣥⠾⠛⠉⣰⣿⣷",
-  "          ⠹⣯⣝⠛⠛⠷⢶⣤⣤⣀   ⢀⡠⠖⠋⠉⢉⣀⣀⣴⣾⣿⠿⠟⠃",
-  "             ⠘⠻⢿⣦⣄⡀  ⠉⠛⢦⠠⢊⠤⠴⢒⣛⣛⣩⣽⡿⠟⠁",
-  "        ⠶⢶⣤⣄⡀⠨⠭⠽⠟⣓⢦⣀⠈⢇⡥⠖⠛⠋⠉⠉",
-  "           ⠈⢷ ⠐⠂⢤⣽⣄ ⠰⡎⠙⠳⣄⡀ ⠈⢣⠘⢦⠋",
-  "            ⠈⢳⣀⡒⠉⠉⣉⠙⡲⣽⣄ ⣏⠳⡄ ⠘⡇ ⡾⠁",
-  "              ⠛⠻⢦⣄⣉⡁⣀⣀⣈⣙⣺⣌⡇⢠⢀⡇⡾",
-  "                   ⠈⠉    ⠈⠳⡄⣸⢱⠇",
-  "                           ⡷⠡⡯⢖⠉",
-  "                        ⢀⡴⢪⠔⣉⠔⠋",
-  "                           ⠐⠈",
-];
+function isLightTerminal(): boolean {
+  const forced = process.env.QS_BANNER_THEME;
+  if (forced === "light") return true;
+  if (forced === "dark") return false;
+  const bg = Number((process.env.COLORFGBG ?? "").split(";").pop());
+  return bg === 7 || bg === 15;
+}
+
+// Brand colors from Figma; text colors swap to their slate counterparts on dark terminals.
+function palette(light: boolean): Record<string, RGB> {
+  const word: RGB = light ? [0x0f, 0x17, 0x2a] : [0xf8, 0xfa, 0xfc];
+  const studio: RGB = light ? [0x47, 0x55, 0x69] : [0x94, 0xa3, 0xb8];
+  const p: Record<string, RGB> = { R: [0x25, 0x63, 0xeb], S: [0x60, 0xa5, 0xfa] };
+  for (const c of "abcdefg") p[c] = word;
+  for (const c of "hijklm") p[c] = studio;
+  return p;
+}
+
+// Letter order: a..g = Quedena, h..m = Studio.
+const LETTERS = "abcdefghijklm";
+
+function scale(c: RGB, k: number): RGB {
+  return [Math.round(c[0] * k), Math.round(c[1] * k), Math.round(c[2] * k)];
+}
+const fgEsc = (c: RGB) => `\x1b[38;2;${c[0]};${c[1]};${c[2]}m`;
+const bgEsc = (c: RGB) => `\x1b[48;2;${c[0]};${c[1]};${c[2]}m`;
+const RESET = "\x1b[0m";
+
+function pickGrid(width: number): LockupGrid | undefined {
+  for (const key of ["large", "medium", "small"] as const) {
+    if (LOCKUP[key].chars[0].length + 4 <= width) return LOCKUP[key];
+  }
+  return undefined;
+}
+
+/** Tick at which a cell starts fading in. */
+function cellStart(label: string, x: number, logoCols: number): number {
+  if (label === "R" || label === "S") return Math.round((x / Math.max(1, logoCols)) * LOGO_SWEEP_TICKS);
+  return LOGO_SWEEP_TICKS + LETTERS.indexOf(label) * LETTER_GAP_TICKS;
+}
+
+const END_TICK = LOGO_SWEEP_TICKS + (LETTERS.length - 1) * LETTER_GAP_TICKS + FADE_TICKS;
+
+/** Quantized fade-in level in [0, 1]. */
+function brightness(tick: number, start: number): number {
+  const k = Math.max(0, Math.min(1, (tick - start) / FADE_TICKS));
+  return Math.ceil(k * FADE_LEVELS) / FADE_LEVELS;
+}
+
+/** One row with color escapes emitted only when the color changes (keeps frames small). */
+function renderRow(grid: LockupGrid, y: number, tick: number, pal: Record<string, RGB>, logoCols: number): string {
+  const chars = [...grid.chars[y]];
+  let out = "";
+  let curFg = "";
+  let curBg = "";
+  for (let x = 0; x < chars.length; x++) {
+    const f = grid.fg[y][x];
+    const b = grid.bg[y][x];
+    const k = f === "." ? 0 : brightness(tick, cellStart(f, x, logoCols));
+    if (k <= 0) {
+      if (curBg) { out += RESET; curFg = ""; curBg = ""; }
+      out += " ";
+      continue;
+    }
+    const fg = fgEsc(scale(pal[f], k));
+    const bg = b === "." ? "" : bgEsc(scale(pal[b], brightness(tick, cellStart(b, x, logoCols))));
+    if (curBg && !bg) { out += RESET; curFg = ""; curBg = ""; }
+    if (fg !== curFg) { out += fg; curFg = fg; }
+    if (bg !== curBg) { out += bg; curBg = bg; }
+    out += chars[x];
+  }
+  return curFg || curBg ? out + RESET : out;
+}
+
+function center(line: string, visible: number, width: number): string {
+  return " ".repeat(Math.max(0, Math.floor((width - visible) / 2))) + line;
+}
 
 function rgb(r: number, g: number, b: number, text: string): string {
   return `\x1b[38;2;${r};${g};${b}m${text}\x1b[39m`;
@@ -117,363 +171,13 @@ function paletteColor(color: BannerColor, key: keyof typeof BANNER_PALETTES[Bann
   return rgb(r, g, b, text);
 }
 
-function normalizeAscii(lines: string[]): string[] {
-  const trimmed = lines.map((l) => l.replace(/\s+$/g, ""));
-  const nonEmpty = trimmed.filter((l) => l.trim().length > 0);
-  const minLead = nonEmpty.length
-    ? Math.min(...nonEmpty.map((l) => (l.match(/^\s*/) || [""])[0].length))
-    : 0;
-  return trimmed.map((l) => (l.length >= minLead ? l.slice(minLead) : l));
-}
-
-function padLines(lines: string[]): { lines: string[]; width: number } {
-  const width = Math.max(...lines.map((l) => l.length), 0);
-  return { lines: lines.map((l) => l.padEnd(width)), width };
-}
-
-type CellType =
-  | "banner"
-  | "logo-tip"
-  | "logo-fresh"
-  | "logo-ink"
-  | "rose"
-  | "label"
-  | "value"
-  | "dim"
-  | "accent"
-  | "none";
-type LayoutCell = { char: string; type: CellType };
-type LogoCellType = Extract<
-  CellType,
-  "banner" | "logo-tip" | "logo-fresh" | "logo-ink"
->;
-
-const LOGO_CELL_TYPES: ReadonlySet<CellType> = new Set<CellType>([
-  "banner",
-  "logo-tip",
-  "logo-fresh",
-  "logo-ink",
-]);
-
-function isLogoCellType(type: CellType): type is LogoCellType {
-  return LOGO_CELL_TYPES.has(type);
-}
-
-type Span = { start: number; end: number };
-
-function computeLogoBounds(lines: string[]): Span {
-  let start = Number.POSITIVE_INFINITY;
-  let end = Number.NEGATIVE_INFINITY;
-  for (const line of lines) {
-    for (let i = 0; i < line.length; i++) {
-      if (line[i] !== " ") {
-        if (i < start) start = i;
-        if (i > end) end = i;
-      }
-    }
-  }
-  if (!Number.isFinite(start) || !Number.isFinite(end)) {
-    return { start: 0, end: 0 };
-  }
-  return { start, end };
-}
-
-function buildLetterSpans(bounds: Span, weights: number[]): Span[] {
-  const spanWidth = Math.max(1, bounds.end - bounds.start + 1);
-  const total = weights.reduce((a, b) => a + b, 0);
-  let cursor = bounds.start;
-  return weights.map((w, i) => {
-    const remaining = bounds.end - cursor + 1;
-    const raw = Math.max(1, Math.round((w / total) * spanWidth));
-    const width =
-      i === weights.length - 1
-        ? remaining
-        : Math.min(raw, remaining - (weights.length - i - 1));
-    const s = cursor;
-    const e = s + width - 1;
-    cursor = e + 1;
-    return { start: s, end: e };
-  });
-}
-
-const LOGO_BOUNDS = computeLogoBounds(TEXT_LOGO);
-// Variable-width script regions, including the gap before Shell and shadows.
-const LETTER_WEIGHTS = [22, 9, 8, 9, 8, 9, 10, 13, 8, 8, 13]; // G E N T L E S H E L L
-const LETTER_SPANS = buildLetterSpans(LOGO_BOUNDS, LETTER_WEIGHTS);
-
-function letterIndexAtX(x: number): number {
-  for (let i = 0; i < LETTER_SPANS.length; i++) {
-    const s = LETTER_SPANS[i];
-    if (x >= s.start && x <= s.end) return i;
-  }
-  if (x < LETTER_SPANS[0].start) return 0;
-  return LETTER_SPANS.length - 1;
-}
-
-type Point = { x: number; y: number };
-
-function pointKey(x: number, y: number): string {
-  return `${x}:${y}`;
-}
-
-function buildLetterStrokeMap(letterIdx: number): { orderMap: Map<string, number>; maxOrder: number } {
-  const span = LETTER_SPANS[letterIdx];
-  const points: Point[] = [];
-  const pointSet = new Set<string>();
-
-  for (let y = 0; y < TEXT_LOGO.length; y++) {
-    const line = TEXT_LOGO[y] ?? "";
-    for (let x = span.start; x <= Math.min(span.end, line.length - 1); x++) {
-      if (line[x] !== " ") {
-        points.push({ x, y });
-        pointSet.add(pointKey(x, y));
-      }
-    }
-  }
-
-  const neighbors8 = [
-    [-1, -1], [0, -1], [1, -1],
-    [-1, 0],           [1, 0],
-    [-1, 1],  [0, 1],  [1, 1],
-  ] as const;
-
-  const visited = new Set<string>();
-  const components: Point[][] = [];
-
-  for (const p of points) {
-    const k = pointKey(p.x, p.y);
-    if (visited.has(k)) continue;
-
-    const stack = [p];
-    const comp: Point[] = [];
-    visited.add(k);
-
-    while (stack.length > 0) {
-      const cur = stack.pop()!;
-      comp.push(cur);
-      for (const [dx, dy] of neighbors8) {
-        const nk = pointKey(cur.x + dx, cur.y + dy);
-        if (!visited.has(nk) && pointSet.has(nk)) {
-          visited.add(nk);
-          stack.push({ x: cur.x + dx, y: cur.y + dy });
-        }
-      }
-    }
-
-    components.push(comp);
-  }
-
-  components.sort((a, b) => {
-    const ax = Math.min(...a.map((p) => p.x));
-    const bx = Math.min(...b.map((p) => p.x));
-    if (ax !== bx) return ax - bx;
-    const ay = Math.min(...a.map((p) => p.y));
-    const by = Math.min(...b.map((p) => p.y));
-    return ay - by;
-  });
-
-  const orderMap = new Map<string, number>();
-  let order = 0;
-
-  for (const comp of components) {
-    const compSet = new Set(comp.map((p) => pointKey(p.x, p.y)));
-    const compMap = new Map(comp.map((p) => [pointKey(p.x, p.y), p]));
-
-    let current = comp.reduce((best, p) =>
-      p.x < best.x || (p.x === best.x && p.y < best.y) ? p : best,
-    );
-
-    let dirX = 1;
-    let dirY = 0;
-
-    while (compSet.size > 0) {
-      const ck = pointKey(current.x, current.y);
-      if (compSet.has(ck)) {
-        compSet.delete(ck);
-        orderMap.set(ck, order++);
-      }
-      if (compSet.size === 0) break;
-
-      const candidates: Point[] = [];
-      for (let dy = -2; dy <= 2; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          if (dx === 0 && dy === 0) continue;
-          const nk = pointKey(current.x + dx, current.y + dy);
-          if (compSet.has(nk)) {
-            const point = compMap.get(nk);
-            if (point) candidates.push(point);
-          }
-        }
-      }
-
-      let next: Point | null = null;
-      if (candidates.length > 0) {
-        candidates.sort((a, b) => {
-          const adx = a.x - current.x;
-          const ady = a.y - current.y;
-          const bdx = b.x - current.x;
-          const bdy = b.y - current.y;
-
-          const aDist = Math.hypot(adx, ady);
-          const bDist = Math.hypot(bdx, bdy);
-          const aTurn = Math.abs(adx * dirY - ady * dirX);
-          const bTurn = Math.abs(bdx * dirY - bdy * dirX);
-
-          const aScore = aDist * 3.8 + aTurn * 1.3 + Math.abs(ady) * 0.12;
-          const bScore = bDist * 3.8 + bTurn * 1.3 + Math.abs(bdy) * 0.12;
-          return aScore - bScore;
-        });
-        next = candidates[0];
-      } else {
-        let best: Point | null = null;
-        let bestScore = Number.POSITIVE_INFINITY;
-        for (const k of compSet) {
-          const p = compMap.get(k);
-          if (!p) continue;
-          const dx = p.x - current.x;
-          const dy = p.y - current.y;
-          const score = Math.hypot(dx, dy) + Math.abs(dy) * 0.16;
-          if (score < bestScore) {
-            bestScore = score;
-            best = p;
-          }
-        }
-        next = best;
-      }
-
-      if (!next) break;
-      dirX = next.x - current.x;
-      dirY = next.y - current.y;
-      current = next;
-    }
-  }
-
-  return { orderMap, maxOrder: Math.max(1, order - 1) };
-}
-
-type LetterStroke = { orderMap: Map<string, number>; maxOrder: number };
-
-const WRITING_START_TICK = 6;
-const FALLBACK_LETTER_TICKS = 8;
-// Every rose pulse step repaints every rose cell, which drives the TUI diff to
-// redraw the whole header region and teleport the hardware cursor; on fast
-// terminals (ghostty) that churn reads as flicker/ghosting (ghostty#12685).
-// The resolved animation policy owns the step, so the cadence table in
-// docs/readme-reference.md stays authoritative: quality paints every 25ms and
-// takes the coarser ~100ms wave, while performance already paints every 250ms
-// and keeps the merge-base 2-tick step instead of freezing the wave.
-const ROSE_PULSE_TICKS: Record<AnimationPolicy, number> = {
-  quality: 4,
-  performance: 2,
-  potato: 2,
-};
-
-/** Ticks per rose pulse step under the resolved animation policy. */
+// Compatibility export for upstream callers; the Quedena mark has no rose pulse.
 export function rosePulseTicks(policy: AnimationPolicy): number {
-  return ROSE_PULSE_TICKS[policy];
+  return policy === "quality" ? 4 : 2;
 }
 
-const LETTER_STROKES: Array<LetterStroke | null> = LETTER_SPANS.map(() => null);
-const LETTER_TICKS: number[] = LETTER_SPANS.map(() => FALLBACK_LETTER_TICKS);
-const LETTER_START_TICKS: number[] = LETTER_SPANS.map(
-  (_, i) => WRITING_START_TICK + i * FALLBACK_LETTER_TICKS,
-);
-let WRITING_END_TICK =
-  WRITING_START_TICK + LETTER_TICKS.reduce((a, b) => a + b, 0);
-
-function recomputeLetterTicks(): void {
-  for (let i = 0; i < LETTER_STROKES.length; i++) {
-    const stroke = LETTER_STROKES[i];
-    LETTER_TICKS[i] = stroke
-      ? Math.max(5, Math.ceil(((stroke.maxOrder + 8) / 11) * 0.48))
-      : FALLBACK_LETTER_TICKS;
-  }
-  let acc = WRITING_START_TICK;
-  for (let i = 0; i < LETTER_TICKS.length; i++) {
-    LETTER_START_TICKS[i] = acc;
-    acc += LETTER_TICKS[i];
-  }
-  WRITING_END_TICK = acc;
-}
-
-function allStrokesReady(): boolean {
-  for (const stroke of LETTER_STROKES) if (stroke === null) return false;
-  return true;
-}
-
-let warmupStarted = false;
-async function warmupLetterStrokes(): Promise<void> {
-  if (warmupStarted) return;
-  warmupStarted = true;
-  for (let i = 0; i < LETTER_SPANS.length; i++) {
-    if (LETTER_STROKES[i] !== null) continue;
-    LETTER_STROKES[i] = buildLetterStrokeMap(i);
-    recomputeLetterTicks();
-    await new Promise<void>((resolve) => setImmediate(resolve));
-  }
-}
-
-function buildPenLogoLine(
-  line: string,
-  rowIdx: number,
-  _totalRows: number,
-  tick: number,
-): LayoutCell[] {
-  const out: LayoutCell[] = [];
-
-  for (let x = 0; x < line.length; x++) {
-    const ch = line[x] ?? " ";
-    if (ch === " ") {
-      out.push({ char: " ", type: "none" });
-      continue;
-    }
-
-    const letterIdx = letterIndexAtX(x);
-    const stroke = LETTER_STROKES[letterIdx];
-    if (stroke === null) {
-      out.push({ char: ch, type: "logo-ink" });
-      continue;
-    }
-    const startTick = LETTER_START_TICKS[letterIdx];
-    const duration = LETTER_TICKS[letterIdx];
-    const progress = (tick - startTick) / Math.max(1, duration);
-
-    if (progress < 0) {
-      out.push({ char: " ", type: "none" });
-      continue;
-    }
-
-    const head = progress * (stroke.maxOrder + 7);
-    const rawOrder = stroke.orderMap.get(pointKey(x, rowIdx));
-    if (rawOrder === undefined) {
-      out.push({ char: " ", type: "none" });
-      continue;
-    }
-
-    let order = rawOrder;
-    // v1: ajuste SOLO para la primera letra (G), con más curvatura caligráfica.
-    if (letterIdx === 0) {
-      const s = LETTER_SPANS[0];
-      const w = Math.max(1, s.end - s.start + 1);
-      const localX = x - s.start;
-      const curveBias =
-        Math.sin((localX / w) * Math.PI * 1.35 + rowIdx * 0.26) * 2.2 +
-        Math.cos((localX / w) * Math.PI * 0.72 - rowIdx * 0.20) * 1.3;
-      order = rawOrder + curveBias;
-    }
-
-    if (head < order) {
-      out.push({ char: " ", type: "none" });
-      continue;
-    }
-
-    const age = head - order;
-    if (age < 1.2) out.push({ char: ch, type: "logo-tip" });
-    else if (age < 4.9) out.push({ char: ch, type: "logo-fresh" });
-    else out.push({ char: ch, type: "logo-ink" });
-  }
-  return out;
-}
+type CellType = "label" | "value" | "dim" | "accent" | "none";
+type LayoutCell = { char: string; type: CellType };
 
 class LayoutBuilder {
   lines: LayoutCell[][] = [];
@@ -609,7 +313,7 @@ export default function (pi: ExtensionAPI) {
 
   const registerBannerCommand = (name: string) => {
     pi.registerCommand(name, {
-      description: "Configure the Gentle Pi startup banner.",
+      description: "Configure the Quedena startup banner (text logo toggles lockup; rose is legacy; color affects stats).",
       handler: async (_args, ctx) => {
         const config = await readBannerConfig();
         const selected = await ctx.ui.select("Startup banner", [
@@ -632,7 +336,7 @@ export default function (pi: ExtensionAPI) {
   };
   const registerToggleCommand = (name: string, key: "showRose" | "showTextLogo") => {
     pi.registerCommand(name, {
-      description: `Toggle startup banner ${key === "showRose" ? "rose" : "text logo"}.`,
+      description: `Toggle startup banner ${key === "showRose" ? "legacy rose setting (no visual effect)" : "Quedena lockup"}.`,
       handler: async (_args, ctx) => {
         const config = await readBannerConfig();
         config[key] = !config[key];
@@ -643,7 +347,7 @@ export default function (pi: ExtensionAPI) {
   };
   const registerColorCommand = (name: string) => {
     pi.registerCommand(name, {
-      description: "Set startup banner color preset.",
+      description: "Set startup stats color preset (Quedena art uses QS_BANNER_THEME).",
       handler: async (args, ctx) => {
         const config = await readBannerConfig();
         const requested = String(args ?? "").trim() as BannerColor;
@@ -686,10 +390,7 @@ export default function (pi: ExtensionAPI) {
     // Pi has already started its renderer. Let setHeader schedule the paint;
     // clearing stdout here would leave its previous-frame cache out of sync.
     const bannerConfig = await readBannerConfig();
-    const palette = BANNER_PALETTES[bannerConfig.color];
-    const roseBase = padLines(normalizeAscii(ROSE_LARGE_RAW));
-    const logoBase = padLines(TEXT_LOGO);
-    void warmupLetterStrokes();
+    const pal = palette(isLightTerminal());
 
     let gitBranch = "Not a git repo";
     let mcpServersCount = 0;
@@ -756,12 +457,20 @@ export default function (pi: ExtensionAPI) {
     let headerCache: { key: string; out: string[] } | null = null;
     const state = {
       timer: null as NodeJS.Timeout | null,
+      settle: null as NodeJS.Timeout | null,
+      boot: null as NodeJS.Timeout | null,
+      disposed: false,
       mode: currentIntroMode() as IntroMode,
       resizeHandler: null as (() => void) | null,
       resizeDebounceTimer: null as NodeJS.Timeout | null,
     };
 
     const cleanup = () => {
+      state.disposed = true;
+      if (state.boot) clearTimeout(state.boot);
+      if (state.settle) clearTimeout(state.settle);
+      state.boot = null;
+      state.settle = null;
       refreshStats = () => {};
       if (state.timer) {
         clearInterval(state.timer);
@@ -778,7 +487,9 @@ export default function (pi: ExtensionAPI) {
     };
 
     disposeHeader = cleanup;
-    setTimeout(() => {
+    state.boot = setTimeout(() => {
+      state.boot = null;
+      if (state.disposed) return;
       ctx.ui.setHeader((tui, theme) => {
         if (state.timer) clearInterval(state.timer);
         headerCache = null;
@@ -786,27 +497,25 @@ export default function (pi: ExtensionAPI) {
         refreshStats = () => tui.requestRender();
         // Capture once: a command changes the live prompt, not this intro.
         const animationPolicy = resolveAnimationPolicy().policy;
-        const rosePulse = rosePulseTicks(animationPolicy);
-        const animStart = Date.now();
+        if (state.settle) clearTimeout(state.settle);
         if (reload || animationPolicy === "potato") {
-          // Completed static artwork, no animation interval: potato asks for no
-          // periodic animation, and a /reload repaint has no intro to replay.
-          tick = Number.MAX_SAFE_INTEGER;
+          tick = END_TICK;
           state.timer = null;
         } else {
-          const performance = animationPolicy === "performance";
-          state.timer = setInterval(() => {
-            tick += performance ? 10 : 1;
-            const finished = allStrokesReady() && tick > WRITING_END_TICK + 22;
-            if (finished || Date.now() - animStart > 5000) {
-              clearInterval(state.timer!);
-              state.timer = null;
-              if (!finished) {
-                tick = Number.MAX_SAFE_INTEGER;
+          state.settle = setTimeout(() => {
+            state.settle = null;
+            const start = performance.now();
+            state.timer = setInterval(() => {
+              const next = Math.min(END_TICK, Math.floor((performance.now() - start) / TICK_MS));
+              if (next === tick) return;
+              tick = next;
+              if (tick >= END_TICK) {
+                clearInterval(state.timer!);
+                state.timer = null;
               }
-            }
-            try { tui.requestRender(); } catch { cleanup(); }
-          }, performance ? 250 : 25);
+              try { tui.requestRender(); } catch { cleanup(); }
+            }, FRAME_MS);
+          }, SETTLE_MS);
         }
 
         // Grace period: pi-tui emite resizes transitorios mientras compone su layout inicial.
@@ -837,101 +546,10 @@ export default function (pi: ExtensionAPI) {
             const headerKey = `${width}|${tick}|${state.mode}|${gitBranch}|${mcpServersCount}|${extensionsCount}|${packagesCount}|${backgroundAgentsCount}|${ctx.cwd}|${skills.length}|${customTools.length}`;
             if (headerCache?.key === headerKey) return headerCache.out;
 
-            const flashStartTick = 10;
-            const roseOpacity = Math.min(1, tick / 10);
-            const flashPhase =
-              tick >= flashStartTick
-                ? Math.max(0, 1 - (tick - flashStartTick) / 12)
-                : 0;
-            const frame = Math.floor(tick / rosePulse);
-
-            const sideBySideMinWidth = roseBase.width + 3 + logoBase.width + 4;
-            const horizontal =
-              state.mode === "full" && bannerConfig.showRose && bannerConfig.showTextLogo && width >= sideBySideMinWidth;
-            const wideStatsMinWidth = 122;
-            const wideStats = width >= wideStatsMinWidth;
-
+            const wideStats = width >= 122;
             const b = new LayoutBuilder();
             b.addRow();
             b.center(width);
-
-            if (state.mode === "minimal") {
-              if (bannerConfig.showTextLogo) {
-                if (width >= logoBase.width + 2) {
-                  for (let logoI = 0; logoI < logoBase.lines.length; logoI++) {
-                    const logoLine = logoBase.lines[logoI];
-                    b.addRow();
-                    b.lines[b.lines.length - 1].push(
-                      ...buildPenLogoLine(logoLine, logoI, logoBase.lines.length, tick),
-                    );
-                    b.center(width);
-                  }
-                } else {
-                  b.addRow();
-                  b.add("accent", "✿ ");
-                  b.add("value", "Gentle Shell");
-                  b.add("accent", " ✿");
-                  b.center(width);
-                }
-              }
-            } else if (horizontal) {
-              const rowCount = Math.max(roseBase.lines.length, logoBase.lines.length);
-              const roseOffset = Math.max(0, Math.floor((rowCount - roseBase.lines.length) / 2));
-              const logoOffset = Math.max(0, Math.floor((rowCount - logoBase.lines.length) / 2));
-              for (let i = 0; i < rowCount; i++) {
-                const roseI = i - roseOffset;
-                const logoI = i - logoOffset;
-                const roseLine = roseI >= 0 && roseI < roseBase.lines.length
-                  ? roseBase.lines[roseI] : " ".repeat(roseBase.width);
-                const logoLine = logoI >= 0 && logoI < logoBase.lines.length
-                  ? logoBase.lines[logoI] : " ".repeat(logoBase.width);
-                b.addRow();
-                b.add("rose", roseLine);
-                b.add("none", "   ");
-                if (logoI >= 0 && logoI < logoBase.lines.length) {
-                  b.lines[b.lines.length - 1].push(
-                    ...buildPenLogoLine(logoLine, logoI, logoBase.lines.length, tick),
-                  );
-                } else {
-                  b.add("none", " ".repeat(logoBase.width));
-                }
-                b.center(width);
-              }
-            } else {
-              const showBanner = bannerConfig.showTextLogo && width >= logoBase.width + 2;
-              const showRose = bannerConfig.showRose && width >= roseBase.width + 2;
-              if (showBanner) {
-                for (let logoI = 0; logoI < logoBase.lines.length; logoI++) {
-                  const logoLine = logoBase.lines[logoI];
-                  b.addRow();
-                  b.lines[b.lines.length - 1].push(
-                    ...buildPenLogoLine(logoLine, logoI, logoBase.lines.length, tick),
-                  );
-                  b.center(width);
-                }
-                if (showRose) {
-                  b.addRow();
-                  b.center(width);
-                }
-              } else if (bannerConfig.showTextLogo) {
-                b.addRow();
-                b.add("accent", "✿ ");
-                b.add("value", "Gentle Shell");
-                b.add("accent", " ✿");
-                b.center(width);
-                if (showRose) {
-                  b.addRow();
-                  b.center(width);
-                }
-              }
-              if (showRose) {
-                for (const roseLine of roseBase.lines) {
-                  b.addRow();
-                  b.add("rose", roseLine);
-                  b.center(width);
-                }
-              }
-            }
 
             if (state.mode === "full" || (!bannerConfig.showRose && !bannerConfig.showTextLogo)) {
               b.addRow();
@@ -1023,113 +641,30 @@ export default function (pi: ExtensionAPI) {
               b.center(width);
             }
 
-            const out: string[] = [];
-            const layout = b.lines;
+            const out: string[] = [""];
+            const layout = b.lines.slice(1);
 
-            const logoRows = layout
-              .map((row, idx) => ({
-                idx,
-                hasLogo: (row || []).some((c) => isLogoCellType(c.type)),
-              }))
-              .filter((r) => r.hasLogo)
-              .map((r) => r.idx);
-            const sparkleY =
-              logoRows.length > 0
-                ? logoRows[Math.floor(logoRows.length / 2)]
-                : -1;
-            const logoLastX = Math.max(
-              -1,
-              ...layout.map((row) => {
-                let last = -1;
-                for (let i = 0; i < (row || []).length; i++) {
-                  const cell = row?.[i];
-                  if (cell && isLogoCellType(cell.type) && cell.char !== " ") {
-                    last = i;
-                  }
+            // showTextLogo controls the whole lockup. showRose is retained only
+            // for config compatibility; color still controls the stats below.
+            if (bannerConfig.showTextLogo) {
+              const grid = pickGrid(width);
+              if (grid) {
+                const visible = grid.chars[0].length;
+                const logoCols = Math.max(...grid.fg.map(r => Math.max(r.lastIndexOf("S"), r.lastIndexOf("R")) + 1));
+                for (let y = 0; y < grid.chars.length; y++) {
+                  out.push(truncateToWidth(center(renderRow(grid, y, tick, pal, logoCols), visible, width), Math.max(1, width), ""));
                 }
-                return last;
-              }),
-            );
-
-            const glintStartTick = WRITING_END_TICK + 3;
-            const glintEndTick = WRITING_END_TICK + 12;
-            const glintActive = tick >= glintStartTick && tick <= glintEndTick;
-            const glintHead =
-              ((tick - glintStartTick) /
-                Math.max(1, glintEndTick - glintStartTick)) *
-              (LOGO_BOUNDS.end - LOGO_BOUNDS.start + 1);
-            const sparkleActive =
-              tick >= WRITING_END_TICK + 13 && tick <= WRITING_END_TICK + 20;
+              } else {
+                const k = brightness(tick, 0);
+                out.push(truncateToWidth(center(`${fgEsc(scale(pal.R, k))}●${RESET} ${fgEsc(scale(pal.a, k))}\x1b[1mQuedena${RESET} ${fgEsc(scale(pal.h, k))}Studio${RESET}`, 16, width), Math.max(1, width), ""));
+              }
+            }
 
             for (let y = 0; y < layout.length; y++) {
               const row = layout[y] || [];
-              const firstLogoX = row.findIndex(
-                (c) => isLogoCellType(c.type) && c.char !== " ",
-              );
               let line = "";
-
-              for (let x = 0; x < row.length; x++) {
-                const cell = row[x] || { char: " ", type: "none" as const };
-                if (cell.char === " ") {
-                  line += " ";
-                  continue;
-                }
-
-                if (cell.type === "rose") {
-                  const pulse = 0.9 + Math.sin((x + y + frame) * 0.08) * 0.1;
-                  const k = Math.max(0.01, roseOpacity * pulse);
-                  const f = flashPhase ** 0.4;
-
-                  const rBase = Math.floor(palette.rose[0] * k);
-                  const gBase = Math.floor(palette.rose[1] * k);
-                  const bBase = Math.floor(palette.rose[2] * k);
-
-                  if (f > 0.85) {
-                    line += `\x1b[1m\x1b[38;2;255;255;255m${cell.char}\x1b[0m`;
-                  } else {
-                    const r = Math.floor(rBase + (255 - rBase) * f);
-                    const g = Math.floor(gBase + (255 - gBase) * f);
-                    const bColor = Math.floor(bBase + (255 - bBase) * f);
-                    line += rgb(r, g, bColor, cell.char);
-                  }
-                  continue;
-                }
-
-                if (isLogoCellType(cell.type)) {
-                  const localLogoX = firstLogoX >= 0 ? x - firstLogoX : x;
-                  const glintOnCell =
-                    glintActive &&
-                    localLogoX >= glintHead - 2 &&
-                    localLogoX <= glintHead + 1;
-                  const sparkleOnCell =
-                    sparkleActive &&
-                    y === sparkleY &&
-                    (x === logoLastX || x === logoLastX - 1);
-
-                  if (sparkleOnCell) {
-                    line += `\x1b[1m` + rgb(255, 255, 255, "✦") + `\x1b[22m`;
-                    continue;
-                  }
-
-                  if (glintOnCell) {
-                    line += `\x1b[1m` + rgb(255, 245, 252, cell.char) + `\x1b[22m`;
-                    continue;
-                  }
-
-                  if (cell.type === "logo-tip") {
-                    line += `\x1b[1m` + rgb(255, 205, 238, cell.char) + `\x1b[22m`;
-                  } else if (cell.type === "logo-fresh") {
-                    line += cell.char === "▒"
-                      ? paletteColor(bannerConfig.color, "logoDim", cell.char)
-                      : paletteColor(bannerConfig.color, "logoFresh", cell.char);
-                  } else {
-                    line += cell.char === "▒"
-                      ? paletteColor(bannerConfig.color, "logoDim", cell.char)
-                      : paletteColor(bannerConfig.color, "value", cell.char);
-                  }
-                  continue;
-                }
-
+              for (const cell of row) {
+                if (cell.char === " ") { line += " "; continue; }
                 switch (cell.type) {
                   case "label":
                     line += paletteColor(bannerConfig.color, "label", cell.char);
