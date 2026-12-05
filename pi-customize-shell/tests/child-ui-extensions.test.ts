@@ -93,11 +93,11 @@ test("S4: a parent session still gets the gentle-tps notification", (t) => {
 	assert.match(notes[0], /^TPS 20\.0 tok\/s\./);
 });
 
-test("S4: a parent session still gets /gentle:music and its shutdown hook", (t) => {
+test("S4: a parent session still gets /qs:music and its shutdown hook", (t) => {
 	asChild(t, false);
 	const r = recorder();
 	gentleMusic(r.pi);
-	assert.deepEqual(r.commands, ["gentle:music"]);
+	assert.deepEqual(r.commands, ["qs:music"]);
 	assert.deepEqual(r.events, ["session_shutdown"]);
 });
 
@@ -120,6 +120,6 @@ test("S4: a parent session still gets the startup-banner commands and hooks", (t
 	asChild(t, false);
 	const r = recorder();
 	startupBanner(r.pi);
-	assert.deepEqual(r.commands, ["gentle:banner", "gentle:toggle-rose", "gentle:toggle-text-logo", "gentle:banner-color"]);
+	assert.deepEqual(r.commands, ["qs:banner", "qs:toggle-rose", "qs:toggle-text-logo", "qs:banner-color"]);
 	assert.deepEqual([...new Set(r.events)].sort(), ["session_shutdown", "session_start"]);
 });

@@ -2,7 +2,7 @@
 	"name": "gentle-tower-web",
 	"private": true,
 	"type": "module",
-	"description": "Gentle Tower: the web view of every Gentle Shell session. Built into dist/ and served by /gentle:tower.",
+	"description": "Gentle Tower: the web view of every Gentle Shell session. Built into dist/ and served by /qs:tower.",
 	"scripts": {
 		"dev": "vite",
 		"build": "tsc --noEmit && vite build",

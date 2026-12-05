@@ -8,7 +8,7 @@ import { gentleAiIsolationEnv } from "./gentle-ai-binary.mjs";
 // and never surfaces the outcome to the user. This module is the pure,
 // testable core of that nudge (`shouldTriggerTelemetry`,
 // `spawnTelemetryTrigger`) plus the decode helper the foreground
-// `/gentle:telemetry` slash command uses to relay `<op> --json` output
+// `/qs:telemetry` slash command uses to relay `<op> --json` output
 // (`decodeTelemetryTriggerDecision`).
 
 export const TELEMETRY_TRIGGER_KILL_TIMEOUT_MS = 3_000;

@@ -838,7 +838,7 @@ function planPinsWrite(data: unknown, root: DesktopConfigRoots, expected: string
 	if (requested !== null) {
 		if (!isValidProfileName(requested)) return { error: INVALID_DATA };
 		profile = requested;
-		// The invariant the `/gentle:profiles` panel enforces: only a profile the store
+		// The invariant the `/qs:profiles` panel enforces: only a profile the store
 		// still defines can be pinned, so this channel never writes a stale pin.
 		const store = readProfilesFileResult(profilesFilePath(root.configHome));
 		if (store.status !== "valid" || !Object.prototype.hasOwnProperty.call(store.file.profiles, profile)) {

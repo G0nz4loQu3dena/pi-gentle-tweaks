@@ -135,8 +135,8 @@ chosen in Herdr's Settings still wins, as for any layout.
 | Control | Does |
 |---|---|
 | **Chat \| Terminal** | Switches the centre between the chat and the real TUI. |
-| **Model** | Opens the profiles menu: every saved profile (the session's one checked, the default marked), the per-agent models and thinking of the hovered profile, **Apply** (`/gentle:profiles`' "Use in this session", through the session's own apply; its confirmation dialog shows when the owner asks for one; refused while the agent, a job or a subagent runs) and **Manage in Terminal** (`/gentle:profiles`, Herdr sessions). Works for Herdr and TUI sessions. The ⌘K palette lists the same profiles and "Refresh plan usage". |
-| **Persona** | Opens `/gentle:persona` in the Terminal. |
+| **Model** | Opens the profiles menu: every saved profile (the session's one checked, the default marked), the per-agent models and thinking of the hovered profile, **Apply** (`/qs:profiles`' "Use in this session", through the session's own apply; its confirmation dialog shows when the owner asks for one; refused while the agent, a job or a subagent runs) and **Manage in Terminal** (`/qs:profiles`, Herdr sessions). Works for Herdr and TUI sessions. The ⌘K palette lists the same profiles and "Refresh plan usage". |
+| **Persona** | Opens `/qs:persona` in the Terminal. |
 | Permission pill | Opens the mode menu: **Normal**, **Auto**, **YOLO**, **Super-YOLO**. Super-YOLO asks in a dialog first. See [Permissions and safety](#permissions-and-safety). |
 
 When the header is narrow it drops Persona, then Ctx, Model and Cost; the permission pill always
@@ -152,7 +152,7 @@ stays.
 | Diff card: **Next hunk** | Shows the edit's next hunk. |
 | Diff card: **Open in Changes** | Marks the file in the inspector's Changes tab. |
 | Subagent card (open) | Its title closes it again. |
-| Subagent card: **View** | Opens `/gentle:agents` in the Terminal. |
+| Subagent card: **View** | Opens `/qs:agents` in the Terminal. |
 | Subagent card: **Stop** | Stops that subagent. |
 | Question option | Click it, or press `1`…`N`, to answer. **Something else…** puts the keyboard in the composer; what you send is the answer. |
 | **Answer in Terminal** | Shown when the question must be answered in the TUI (see [below](#what-stays-in-the-terminal)). |
@@ -195,10 +195,10 @@ moment, also while the chat still reads the session shown before.
 
 | Tab | Controls |
 |---|---|
-| **Changes** | **Open diff viewer** and each file row open `/gentle:changes` in the Terminal. |
+| **Changes** | **Open diff viewer** and each file row open `/qs:changes` in the Terminal. |
 | **Todo** | Read only: tasks, states, the current one and what it waits for. |
-| **Agents** | **View** opens `/gentle:agents` in the Terminal; **Stop** stops that subagent. |
-| **Jobs** | **Cancel** stops a running job; **Output** (on a failed job) opens `/gentle:jobs` in the Terminal. |
+| **Agents** | **View** opens `/qs:agents` in the Terminal; **Stop** stops that subagent. |
+| **Jobs** | **Cancel** stops a running job; **Output** (on a failed job) opens `/qs:jobs` in the Terminal. |
 | **Review** | **Start review** and **Skip for this change** show the Terminal, where you answer the review consent. The **RDD** row turns receipt-driven review on or off **for every repository**, after a dialog that says so. |
 | **Session** | Read only: stats, cost by model, integrations. |
 
@@ -275,16 +275,16 @@ For a **TUI** session (it runs in another terminal) the desktop has no Terminal 
 From the chat you can send messages (queued as a steer while the agent works, as Enter does in the
 TUI), prompt templates and skills, answer a single-choice question, stop the agent, and change the
 permission mode. Everything else in the table below, plus pi's own commands (`/new`, `/model`, …),
-extension commands (`/gentle:mode`, `/gentle:agents`, …), `!` shell lines and attachments, is done in
+extension commands (`/qs:mode`, `/qs:agents`, …), `!` shell lines and attachments, is done in
 that session's own terminal: "Open that session's terminal to run /commands."
 
 | Stays in the Terminal | Why |
 |---|---|
 | **Consent**: review consent, and any provider consent or maintenance authorization the agent relays as a question | Consent must come from you at the session itself. A click elsewhere, or a file another process could write, is not proof of that. |
 | Questions with several parts or several picks, and extension prompts (select, confirm, input, editor) | The desktop can only answer a single-choice list safely, by pressing the same keys you would. |
-| Interactive pickers and panels (`/gentle:profiles`, `/gentle:customize`, `/model`, `/gentle:agents`, …) | They are TUI screens; the desktop sends the command and shows the Terminal instead of redrawing them. |
+| Interactive pickers and panels (`/qs:profiles`, `/qs:customize`, `/model`, `/qs:agents`, …) | They are TUI screens; the desktop sends the command and shows the Terminal instead of redrawing them. |
 | Vim prompt editing | It is a mode of the TUI's editor. The chat composer is a plain native text field. |
-| Voice dictation (`/gentle:voice`) | It pastes into the TUI's draft. |
+| Voice dictation (`/qs:voice`) | It pastes into the TUI's draft. |
 | `/quit` | Typed, never one click away. |
 
 ## Permissions and safety
@@ -294,7 +294,7 @@ session's terminal, through the session's own owners:
 
 | Desktop action | Who decides |
 |---|---|
-| Change the permission mode | The same owner as `/gentle:mode`. |
+| Change the permission mode | The same owner as `/qs:mode`. |
 | Stop a subagent, cancel a job | The subagents and jobs owners. |
 | Stop the agent's turn | The session's own abort (the TUI's `Esc Esc`); refused while the agent is idle. |
 | Answer a question | The session checks it is still the open one and names the keys its list takes; the desktop presses them and nothing else. If the question changed meanwhile, nothing is pressed. |

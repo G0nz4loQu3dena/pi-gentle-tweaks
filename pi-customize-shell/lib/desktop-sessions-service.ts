@@ -95,7 +95,7 @@ export class DesktopSessionsBridge {
 		this.owner = "owner" in options ? options.owner : SessionManager;
 	}
 
-	/** The command context of this Desktop session; bound per `/gentle:desktop` command. */
+	/** The command context of this Desktop session; bound per `/qs:desktop` command. */
 	attach(context: CommandHost): void {
 		this.host = context;
 	}

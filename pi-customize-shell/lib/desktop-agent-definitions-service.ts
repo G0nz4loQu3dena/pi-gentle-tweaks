@@ -2,7 +2,7 @@
 // from the existing owners and projects their result with
 // `lib/desktop-rpc-agent-definitions.ts`.
 //
-// The roots are the ones `/gentle:profiles` lists (`profileAgentDirectories`):
+// The roots are the ones `/qs:profiles` lists (`profileAgentDirectories`):
 // the built-in package agents, the agent home resolved by
 // `resolveAgentHomeDirectory`, `~/.agents`, `<cwd>/.agents`, and `<cwd>/.pi`,
 // plus the Gentle config home for tool overlays.

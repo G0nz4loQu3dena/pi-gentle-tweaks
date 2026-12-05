@@ -387,7 +387,7 @@ test("the rail Status orders Changes before Integrations and keeps the location 
 	}
 	assert.match(text, /2 files/);
 	assert.match(text, /\+7 −3/);
-	assert.match(text, /\/gentle:changes/);
+	assert.match(text, /\/qs:changes/);
 	assert.match(text, /MCP connected/);
 	assert.doesNotMatch(text, /main|Branch|Project/, "location lives in the header row, once");
 	for (const width of [1, 8, 24, 46]) assert.ok(renderShellSidebarBar(data, plainTheme, width).every((line) => visibleWidth(line) <= width));
@@ -1060,7 +1060,7 @@ test("unified below-input float includes optional Changes inside one painted gro
 
 // The idle Changes row exists only when files are actually tracked; an empty
 // capture — including an unborn-only root, which the tracker never scans — is
-// silence (explained by /gentle:changes on demand), never an instruction row.
+// silence (explained by /qs:changes on demand), never an instruction row.
 test("the below-input float shows no Changes row without tracked files", (t) => {
 	useCardStyle(t, CARD_STYLE.FLOAT);
 	const theme = withBackground(plainTheme);

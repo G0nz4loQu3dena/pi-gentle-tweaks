@@ -80,7 +80,7 @@ function fixture(t: test.TestContext, order = "owner-first", env: NodeJS.Process
 		pi, ctx, home, events, notices, statuses, widgets, snapshot, controller: () => controller!, renders: () => renders,
 		setSessionId: (id: string) => { sessionId = id; }, setSlashMode: (mode: string) => { slashMode = mode; },
 		view: () => { assert.ok(view); return view; },
-		async command(args: string) { await commands.get("gentle:yolo")!.handler(args, ctx); },
+		async command(args: string) { await commands.get("qs:yolo")!.handler(args, ctx); },
 		async apply(data: string) {
 			assert.ok(observeActionReady && view, "action-ready observation is enabled");
 			let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -94,7 +94,7 @@ function fixture(t: test.TestContext, order = "owner-first", env: NodeJS.Process
 		},
 		async open() {
 			opened = new Promise<void>(resolve => { ready = resolve; });
-			const result = commands.get("gentle:customize")!.handler("", ctx);
+			const result = commands.get("qs:customize")!.handler("", ctx);
 			await opened;
 			return { result, close: () => { view?.handleInput("\x1b"); finish?.(); } };
 		},

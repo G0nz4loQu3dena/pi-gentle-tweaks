@@ -1,6 +1,6 @@
 // Gentle Desktop background-subagents slice: the pure contract shared by the
 // Desktop bridge (`lib/desktop-background-subagents-service.ts`) and the
-// policy owner in `extensions/gentle-ai.ts` (`/gentle:background-subagents`).
+// policy owner in `extensions/gentle-ai.ts` (`/qs:background-subagents`).
 //
 // The policy is a user-owned switch: the owner's command is the only writer,
 // and only on explicit invocation. A Desktop change therefore needs two calls,

@@ -605,7 +605,7 @@ export function createDesktopFeedExtension(options: DesktopFeedOptions = {}) {
 						schedule();
 						return { ok: true, data: { providers: providers.map((entry) => ({ provider: entry.provider, status: entry.status, ...(entry.refresh ? { refresh: entry.refresh } : {}) })) } };
 					},
-					// S12: /gentle:profiles' "Use in this session", through its own apply; never the global default.
+					// S12: /qs:profiles' "Use in this session", through its own apply; never the global default.
 					applyProfile: async (name, confirmation) => {
 						const outcome = await session.profilesBridge.handle("apply_profile", { profile: name, mode: "session", ...(confirmation === undefined ? {} : { confirmation }) });
 						if (current(session)) refreshProfile(session);

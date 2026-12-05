@@ -7,7 +7,7 @@ import { gentlePiConfigHome } from "./agent-home.ts";
 // User keymaps: the single registry every Gentle shortcut reads. Each action
 // keeps its historical environment variable (which still wins, so existing
 // setups are unchanged) and its default key; `keymaps.json` under the Gentle
-// config home stores what the user assigned in /gentle:customize or the
+// config home stores what the user assigned in /qs:customize or the
 // command palette. Pi reads extension shortcuts only at startup and on
 // /reload, so a saved change applies after a reload. Pure apart from the
 // read/write helpers, so the extensions and their tests share it.
@@ -28,16 +28,16 @@ export interface KeymapAction {
 }
 
 export const KEYMAP_ACTIONS: readonly KeymapAction[] = [
-	{ id: "commands", label: "Command palette", env: "GENTLE_PI_COMMANDS_KEY", defaultKey: "alt+k", command: "gentle:commands" },
-	{ id: "changes", label: "Browse changes", env: "GENTLE_PI_SHELL_CHANGES_KEY", defaultKey: "alt+g", command: "gentle:changes" },
-	{ id: "usage", label: "Subscription usage", env: "GENTLE_PI_SHELL_USAGE_KEY", defaultKey: "alt+u", command: "gentle:usage" },
+	{ id: "commands", label: "Command palette", env: "GENTLE_PI_COMMANDS_KEY", defaultKey: "alt+k", command: "qs:commands" },
+	{ id: "changes", label: "Browse changes", env: "GENTLE_PI_SHELL_CHANGES_KEY", defaultKey: "alt+g", command: "qs:changes" },
+	{ id: "usage", label: "Subscription usage", env: "GENTLE_PI_SHELL_USAGE_KEY", defaultKey: "alt+u", command: "qs:usage" },
 	{ id: "preset", label: "Cycle visual preset", env: "GENTLE_PI_SHELL_PRESET_KEY", defaultKey: "alt+l" },
-	{ id: "agents.view", label: "Subagents overlay", env: "GENTLE_PI_AGENTS_VIEW_KEY", defaultKey: "alt+a", command: "gentle:agents" },
+	{ id: "agents.view", label: "Subagents overlay", env: "GENTLE_PI_AGENTS_VIEW_KEY", defaultKey: "alt+a", command: "qs:agents" },
 	{ id: "agents.stop", label: "Stop active subagents", env: "GENTLE_PI_AGENTS_STOP_KEY", defaultKey: "alt+s" },
 	{ id: "agents.collapse", label: "Collapse the agents card", env: "GENTLE_PI_AGENTS_KEY", defaultKey: "ctrl+shift+a" },
 	{ id: "jobs.collapse", label: "Collapse the jobs card", env: "GENTLE_PI_JOBS_KEY", defaultKey: "ctrl+shift+j" },
 	{ id: "todo.collapse", label: "Collapse the todo list", env: "GENTLE_PI_TODO_KEY", defaultKey: "ctrl+shift+t" },
-	{ id: "stats.view", label: "Usage stats", env: "GENTLE_PI_STATS_VIEW_KEY", command: "gentle:stats" },
+	{ id: "stats.view", label: "Usage stats", env: "GENTLE_PI_STATS_VIEW_KEY", command: "qs:stats" },
 ];
 
 // Pi refuses extension shortcuts on these editor-global keybindings

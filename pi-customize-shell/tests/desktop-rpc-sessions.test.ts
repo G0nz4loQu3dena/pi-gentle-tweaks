@@ -172,7 +172,7 @@ function harness(t: test.TestContext, location: SessionLocation, options: { swit
 		start() { fire("session_start", ctx); },
 		async invoke(request: unknown, targetCtx: any = ctx) {
 			const raw = typeof request === "string" ? request : JSON.stringify(request);
-			await commands.get("gentle:desktop")!.handler(raw, targetCtx);
+			await commands.get("qs:desktop")!.handler(raw, targetCtx);
 		},
 		payloads(): any[] {
 			return widgets.map((call) => {

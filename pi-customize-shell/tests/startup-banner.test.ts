@@ -79,7 +79,7 @@ async function bannerFixture(t: any, config = {}, policy = "quality") {
 	let header: any;
 	let headers = 0;
 	startup({ on(name: string, fn: Function) { if (name === "session_start") start = fn; if (name === "session_shutdown") shutdown = fn; },
-		registerCommand() {}, getCommands: () => [{ name: "gentle:guide" }], getAllTools: () => [] } as unknown as ExtensionAPI);
+		registerCommand() {}, getCommands: () => [{ name: "qs:guide" }], getAllTools: () => [] } as unknown as ExtensionAPI);
 	t.after(() => {
 		shutdown?.();
 		t.mock.restoreAll(); syncBuiltinESMExports();
@@ -467,7 +467,7 @@ for (const kind of ["unset", "empty", "bundled"] as const) {
 	});
 }
 
-test("the banner ends with a /gentle:guide reminder on every start, only when the command exists", async (t) => {
+test("the banner ends with a /qs:guide reminder on every start, only when the command exists", async (t) => {
 	const home = mkdtempSync(join(tmpdir(), "gp-banner-guide-"));
 	writeFileSync(join(home, "animations.json"), '{"schema":"gentle-pi.animations/v1","policy":"potato"}');
 	const previousHome = process.env.GENTLE_PI_CONFIG_HOME;
@@ -501,8 +501,8 @@ test("the banner ends with a /gentle:guide reminder on every start, only when th
 		header!.dispose();
 		return lines;
 	};
-	const withGuide = await render([{ name: "gentle:guide" }]);
-	assert.equal(withGuide.filter((line) => line.trim() !== "").at(-1)?.trim(), "Tip: run /gentle:guide for a guided tour of Gentle Shell");
-	assert.equal((await render([{ name: "gentle:guide" }])).filter((line) => line.includes("/gentle:guide")).length, 1, "shown again on the next start, once");
-	assert.equal((await render([])).some((line) => line.includes("/gentle:guide")), false);
+	const withGuide = await render([{ name: "qs:guide" }]);
+	assert.equal(withGuide.filter((line) => line.trim() !== "").at(-1)?.trim(), "Tip: run /qs:guide for a guided tour of Gentle Shell");
+	assert.equal((await render([{ name: "qs:guide" }])).filter((line) => line.includes("/qs:guide")).length, 1, "shown again on the next start, once");
+	assert.equal((await render([])).some((line) => line.includes("/qs:guide")), false);
 });

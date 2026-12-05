@@ -119,7 +119,7 @@ test("S3: full delegation keeps a Task Size that decides tracking and risk, neve
 
 test("S4: full delegation tells the agent how the human switches the mode, and that no new session is needed", () => {
 	const prompt = render("full-delegation");
-	assert.match(prompt, /\/gentle:profiles/);
+	assert.match(prompt, /\/qs:profiles/);
 	assert.match(prompt, /`w`/);
 	assert.match(prompt, /next turn/i);
 	assert.match(prompt, /no new session/i);

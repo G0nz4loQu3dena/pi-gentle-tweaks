@@ -1,4 +1,4 @@
-// Gentle Desktop usage-stats bridge: reaches the existing `/gentle:stats`
+// Gentle Desktop usage-stats bridge: reaches the existing `/qs:stats`
 // owner (inside `extensions/gentle-stats.ts`, with its single size/mtime-cached
 // loader) through a defensive, versioned owner-service event/adapter — the
 // stats analogue of the jobs `discoverDesktopJobsService` seam. It never reads

@@ -46,7 +46,7 @@ interface NumstatEntry {
 	deleted: number;
 }
 
-export const CHANGES_COMMAND = "/gentle:changes";
+export const CHANGES_COMMAND = "/qs:changes";
 // Changes never caps the file inventory. Past either per-file diff limit the
 // panel shows DIFF_TOO_LARGE instead of buffering and coloring that diff.
 export const DIFF_MAX_BYTES = 1024 * 1024;
@@ -170,7 +170,7 @@ export function changesSummary(model: ChangesModel): string {
 // One line: summary, the files joined by dots, and the command pushed to
 // the right edge. The file list goes first when the terminal is narrow.
 // The idle widget exists only while files are tracked. An unborn root (no
-// commits yet) is silence here: /gentle:changes explains the state on demand,
+// commits yet) is silence here: /qs:changes explains the state on demand,
 // where the message has room and context.
 //
 // Both surfaces that paint it (the sidebar part and the below-input header
@@ -281,7 +281,7 @@ function gitReadFailure(result: GitResult) {
 	return incompleteGitRead(result) ?? (result.code !== 0 ? "failed" : undefined);
 }
 
-// /gentle:changes: one group per registered root holding its working tree
+// /qs:changes: one group per registered root holding its working tree
 // against HEAD. A root whose Git fails (timed out, rejected) has no group but
 // is listed in failedRoots: a failed scan is never reported as a clean root.
 // A root with no commits has no group either, listed in unbornRoots: there is

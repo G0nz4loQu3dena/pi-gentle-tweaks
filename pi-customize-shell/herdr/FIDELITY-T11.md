@@ -60,7 +60,7 @@ header lines) at the same time as the desktop shot; nothing was sent to it.
 | Todo | `0/5 todos` (was `0/3` earlier, then 5 tasks) | Todo tab `0/5`; status bar "todo 1 of 5" (the in-progress task) | yes |
 | Subagents | `▸ ◐ 1 agent` (one running) | Agents tab `1 run` (30 runs listed, 1 running) | yes |
 | Activity | `✿ waiting for input` | `Idle` row state, status bar `idle` | yes |
-| Turns | not in the footer (`/gentle:stats`, not opened: read only) | Session tab `277 turns` | not compared live (same owner: `collectSessionStats` over the same entries) |
+| Turns | not in the footer (`/qs:stats`, not opened: read only) | Session tab `277 turns` | not compared live (same owner: `collectSessionStats` over the same entries) |
 | Persona | not shown in the TUI footer | "No persona" | yes (the snapshot's `persona` is always null: no owner seam yet, as since T4) |
 | TPS | `TPS 77.4 tok/s` on the last turn line | not shown (the snapshot has no tok/s) | gap, listed: the desktop shows nothing rather than a different value |
 | Pending question | none | none | yes |

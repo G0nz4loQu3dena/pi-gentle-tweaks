@@ -288,8 +288,8 @@ export function readGitBranch(cwd: string, run: typeof execFile = execFile, time
 // Pi dispatches its subcommands purely on the first argument, so only that
 // token decides. Flag values such as the package directory the Gentle Shell
 // launcher injects with `-e <dir>` must not be mistaken for a subcommand.
-const GUIDE_COMMAND = "gentle:guide";
-export const GUIDE_REMINDER = "Tip: run /gentle:guide for a guided tour of Gentle Shell";
+const GUIDE_COMMAND = "qs:guide";
+export const GUIDE_REMINDER = "Tip: run /qs:guide for a guided tour of Gentle Shell";
 
 export function isPiCliSubcommandInvocation(argv: readonly string[]): boolean {
   const first = argv[2];
@@ -364,10 +364,10 @@ export default function (pi: ExtensionAPI) {
       },
     });
   };
-  registerBannerCommand("gentle:banner");
-  registerToggleCommand("gentle:toggle-rose", "showRose");
-  registerToggleCommand("gentle:toggle-text-logo", "showTextLogo");
-  registerColorCommand("gentle:banner-color");
+  registerBannerCommand("qs:banner");
+  registerToggleCommand("qs:toggle-rose", "showRose");
+  registerToggleCommand("qs:toggle-text-logo", "showTextLogo");
+  registerColorCommand("qs:banner-color");
 
   pi.on("session_start", async (_event, ctx) => {
     disposeHeader();

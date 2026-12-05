@@ -162,7 +162,7 @@ Data (the T4 snapshot has no field for it; shown as an empty state or left out, 
 13. Integrations and other statuses (Engram, MCP, "music paused", status bar "Engram · MCP 2/3"): `integrations` / `statuses` are always null today; the Session tab says "Engram and MCP status are not published by this session yet" and the status bar leaves the item out.
 14. Jobs: a finished job's "Failed · 1 test" detail is not in the snapshot; it says "Failed · exit N".
 
-Actions (T7, `actions.js`, docs/desktop-feed.md "Actions"): Stop subagent and Cancel job are desktop actions through the session's owners; Open diff viewer and change rows type `/gentle:changes`, View `/gentle:agents`, Output `/gentle:jobs` into the terminal and show it; Start review / Skip show the Terminal, where the review consent stays your answer; the RDD value runs `gentle-ai review mode enable|disable --cwd <project>` after a confirmation dialog.
+Actions (T7, `actions.js`, docs/desktop-feed.md "Actions"): Stop subagent and Cancel job are desktop actions through the session's owners; Open diff viewer and change rows type `/qs:changes`, View `/qs:agents`, Output `/qs:jobs` into the terminal and show it; Start review / Skip show the Terminal, where the review consent stays your answer; the RDD value runs `gentle-ai review mode enable|disable --cwd <project>` after a confirmation dialog.
 
 ## Token modules
 
@@ -231,7 +231,7 @@ Differences found, and what happened to each:
   titles (Needs you in `--warn`, Session, View, Permission, Commands), rows 7px 8px radius 6
   with an 18px icon column, 13px semibold label (commands mono 12.5), 12px muted detail, a kbd
   or a faint mono source tag on the right; a 440 px list; a hints row. Seen live: filtering
-  ("gentle:status", "/name"), running `/gentle:status` and `/gentle:changes` (Terminal shown with
+  ("qs:status", "/name"), running `/qs:status` and `/qs:changes` (Terminal shown with
   the result), `/name` from the Terminal (Chat shown, "/name " in the composer), Normal and
   Super-YOLO (Herdr's confirm dialog first), Esc. It carries byte-identical copies of tokens.js,
   snapshot.js and actions.js.

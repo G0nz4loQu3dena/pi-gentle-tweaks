@@ -48,7 +48,7 @@ test("P-D policy off fails before spawn and never forwards the job capability", 
 	const task = h.runner.run(request(root, {}));
 	await tick();
 	assert.equal(h.store.get(task.id)?.status, TASK_STATUS.FAILED);
-	assert.equal(h.store.get(task.id)?.error, `could not start pi: explicit tool bash_background requires background-subagents policy on. Set ${join(root, ".pi", "gentle-ai", "background-subagents.json")} to {"schema":"gentle-pi.background-subagents/v1","policy":"on"}; inspect or change policy with /gentle:background-subagents enable|disable|status.`);
+	assert.equal(h.store.get(task.id)?.error, `could not start pi: explicit tool bash_background requires background-subagents policy on. Set ${join(root, ".pi", "gentle-ai", "background-subagents.json")} to {"schema":"gentle-pi.background-subagents/v1","policy":"on"}; inspect or change policy with /qs:background-subagents enable|disable|status.`);
 	assert.equal(h.spawned.length, 0, "nothing spawned, so no child env exists");
 });
 

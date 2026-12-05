@@ -142,7 +142,7 @@ function desktopRequest(requestId: string, method: string, params: Record<string
 }
 
 function prompt(id: string, request: Record<string, unknown>) {
-	return { id, type: "prompt", message: `/gentle:desktop ${JSON.stringify(request)}` };
+	return { id, type: "prompt", message: `/qs:desktop ${JSON.stringify(request)}` };
 }
 
 test("installed Pi dispatches Desktop RPC without adding conversation messages", () => {

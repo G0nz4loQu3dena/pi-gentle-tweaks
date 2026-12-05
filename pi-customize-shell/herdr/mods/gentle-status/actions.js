@@ -16,10 +16,10 @@
 // - sendAction: drops one action file in the session's private inbox
 //   (<agentDir>/desktop/inbox/<session>/<id>.json); the session runs it through the owner the
 //   desktop RPC uses (permission mode, cancel job, cancel subagent, refresh_usage: the usage
-//   panel's r, apply_profile: /gentle:profiles' "Use in this session"), its own abort
+//   panel's r, apply_profile: /qs:profiles' "Use in this session"), its own abort
 //   (abort_turn, the TUI's Esc Esc, only while the agent works) or checks that a question is
 //   still the open one, and answers in its outbox. The owner decides; a refusal is shown.
-// - tuiCommand: types one of the TUI's own slash commands (/gentle:changes, /gentle:agents, …)
+// - tuiCommand: types one of the TUI's own slash commands (/qs:changes, /qs:agents, …)
 //   into the terminal with `hc send`, like the person would, and shows the terminal.
 // - confirm: a confirm dialog (gentle-confirm, Herdr's confirm plus a cancel report) before
 //   Super-YOLO and the review switch. Its Confirm runs `<mod>.confirm-<nonce>`, which the mod's

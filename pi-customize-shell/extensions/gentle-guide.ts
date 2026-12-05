@@ -6,7 +6,7 @@ import { codemodeReaches, GUIDE_TOOL_ROUTE, hideBehindCodemode } from "../lib/hi
 import { guidePlacement, GuidePopover, guideStepText, guideSteps, GuideTour, type GuideMode, type GuideResult } from "../lib/gentle-guide.ts";
 import { sidebarState } from "../lib/shell-sidebar.ts";
 
-// /gentle:guide: a guided tour of Gentle Shell. With a model, the agent
+// /qs:guide: a guided tour of Gentle Shell. With a model, the agent
 // drives it through the gentle_guide tool, one step per turn, and the
 // popover stays beside the prompt without taking its focus, so the user can
 // ask questions mid-tour. Without one (or with `local`), the user steps
@@ -14,14 +14,14 @@ import { sidebarState } from "../lib/shell-sidebar.ts";
 // overlay opens, so a step for another region closes the popover and
 // reopens it there.
 
-export const GUIDE_COMMAND_NAME = "gentle:guide";
+export const GUIDE_COMMAND_NAME = "qs:guide";
 export const GUIDE_TOOL_NAME = "gentle_guide";
 const GUIDE_MESSAGE_TYPE = "gentle-guide";
-const USAGE = "Usage: /gentle:guide [local|stop]";
+const USAGE = "Usage: /qs:guide [local|stop]";
 
-export const GUIDE_AGENT_REQUEST = `The user ran /gentle:guide. Give them the guided tour of Gentle Shell, one step per turn: call ${GUIDE_TOOL_NAME} with action "start", explain that step in two or three sentences in the user's language, and end your turn asking whether to continue or if they have a question. When they want to continue, call ${GUIDE_TOOL_NAME} with action "next" and do the same. If they ask something, answer it and stay on the current step. After the last step, call ${GUIDE_TOOL_NAME} with action "end".`;
+export const GUIDE_AGENT_REQUEST = `The user ran /qs:guide. Give them the guided tour of Gentle Shell, one step per turn: call ${GUIDE_TOOL_NAME} with action "start", explain that step in two or three sentences in the user's language, and end your turn asking whether to continue or if they have a question. When they want to continue, call ${GUIDE_TOOL_NAME} with action "next" and do the same. If they ask something, answer it and stay on the current step. After the last step, call ${GUIDE_TOOL_NAME} with action "end".`;
 
-export const GUIDE_PROMPT_HINT = `Gentle Shell guided tour: when the user asks how to use Gentle Shell or what it can do, offer /gentle:guide; you can also drive it with the ${GUIDE_TOOL_NAME} tool (start, next, previous, show, end), one step per turn.`;
+export const GUIDE_PROMPT_HINT = `Gentle Shell guided tour: when the user asks how to use Gentle Shell or what it can do, offer /qs:guide; you can also drive it with the ${GUIDE_TOOL_NAME} tool (start, next, previous, show, end), one step per turn.`;
 
 const GuideParams = Type.Object({
 	action: Type.Union([Type.Literal("start"), Type.Literal("next"), Type.Literal("previous"), Type.Literal("show"), Type.Literal("end")], { description: "start opens the first step; next and previous move; show jumps to a step id; end closes the tour." }),
@@ -109,7 +109,7 @@ export default function gentleGuide(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 			if (!next || next.tour !== tour) return;
 			result = await next.settled;
 		}
-		if (result === "finished") ctx.ui.notify("Tour finished. Run /gentle:guide any time to see it again.", "info");
+		if (result === "finished") ctx.ui.notify("Tour finished. Run /qs:guide any time to see it again.", "info");
 	};
 
 	pi.registerCommand(GUIDE_COMMAND_NAME, {
@@ -133,7 +133,7 @@ export default function gentleGuide(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 	pi.registerTool({
 		name: GUIDE_TOOL_NAME,
 		label: "Gentle guide",
-		description: "Drive the /gentle:guide tour of Gentle Shell: start shows the first step as a popover beside the part of the screen it describes and returns its text to explain; next, previous and show (with a step id) move; end closes the popover. Show one step per turn and let the user ask questions between steps.",
+		description: "Drive the /qs:guide tour of Gentle Shell: start shows the first step as a popover beside the part of the screen it describes and returns its text to explain; next, previous and show (with a step id) move; end closes the popover. Show one step per turn and let the user ask questions between steps.",
 		promptSnippet: "Show the Gentle Shell guided tour one step at a time and explain each step.",
 		parameters: GuideParams,
 		prepareLoadout: hideBehindCodemode(GUIDE_TOOL_NAME),

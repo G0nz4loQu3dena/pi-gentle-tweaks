@@ -56,7 +56,7 @@ const LIMITS = Object.freeze({
 	artboardSide: 20000,
 	sseClients: 16,
 });
-/** design/system.html, written by /gentle:design sync, is shown as the first board of every design. */
+/** design/system.html, written by /qs:design sync, is shown as the first board of every design. */
 const SYSTEM_FILE = "system.html";
 /** Root files whose changes reach the canvas as `{ slug: null, file }`. */
 const SYSTEM_FILES: ReadonlySet<string> = new Set([SYSTEM_FILE, "system.md"]);

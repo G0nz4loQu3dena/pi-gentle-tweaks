@@ -28,14 +28,14 @@ const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 const VERSION_ID = /^[0-9A-Za-z][0-9A-Za-z.-]*$/;
 const MAX_EXPANDED = 512 * 1024 * 1024;
 const INSTALL_TIMEOUT = 15 * 60 * 1000;
-// The gentle-stream commit the /gentle:music offer installs, as a GitHub
+// The gentle-stream commit the /qs:music offer installs, as a GitHub
 // archive (no git needed); `samples` adds pyfluidsynth for the sample voices.
 export const MUSIC_PLAYER_ARCHIVE = "https://github.com/Gentleman-Programming/gentle-stream/archive/381290451544ad2ca3348a68a81b3056bdac73b7.tar.gz";
 const MUSIC_PYTHON = "3.13";
 const MUSIC_MARKER = ".gentle-shell-music";
 // uv links its tool executables on POSIX (bin/gentle-stream -> tools/…): the
 // player counts when it resolves to a regular file inside <prefix>/music.
-// The /gentle:music extension asks the same question before running it.
+// The /qs:music extension asks the same question before running it.
 export function installedMusicPlayer(layout) {
 	try {
 		const real = realpathSync(layout.gentleStream);
@@ -98,7 +98,7 @@ export function prefixLayout({ platform, env = {}, home, root }) {
 		// The pinned Engram (ensureEngram), given to Gentle AI and gentle-engram (S9).
 		engramDir: path.join(runtime, `engram-${engramPinVersion}`),
 		engram: path.join(runtime, `engram-${engramPinVersion}`, windows ? "engram.exe" : "engram"),
-		// Only when /gentle:music's offer is accepted (installMusicPlayer): the
+		// Only when /qs:music's offer is accepted (installMusicPlayer): the
 		// pinned uv, and the Python and gentle-stream it installs under music/.
 		uvDir: path.join(runtime, `uv-${uvPinVersion}`),
 		uv: path.join(runtime, `uv-${uvPinVersion}`, windows ? "uv.exe" : "uv"),
@@ -502,7 +502,7 @@ export function musicEnvironment(layout, { env = {} } = {}) {
 	};
 }
 
-/** S5: the /gentle:music offer, after the user accepted it. Publishes the
+/** S5: the /qs:music offer, after the user accepted it. Publishes the
  * pinned uv (ensureUv), then `uv tool install`s the pinned gentle-stream
  * archive with its `samples` extra into <prefix>/music (musicEnvironment);
  * when that fails (pyfluidsynth, which needs the system FluidSynth library),

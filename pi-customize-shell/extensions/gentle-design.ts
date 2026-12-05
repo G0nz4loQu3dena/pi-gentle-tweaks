@@ -9,7 +9,7 @@ import type { DesignSessionContent } from "../lib/design-canvas-server.ts";
 import { DESIGN_COMMENTS_TOOL_NAME, DESIGN_HELP, DESIGN_PROMPT_HINT, DESIGN_SKILL_NAME, DESIGN_SYNC_REQUEST, DESIGN_TOOL_NAME, createDesignCanvas, designRunMessage, designUsage, hasSystemBoard, listDesigns, parseDesignArgs, planDesignImplement, runDesignCommentsTool, runDesignTool, sendDesignImplement, type DesignCanvasDeps, type DesignCommentsToolParams, type DesignToolParams } from "../lib/gentle-design.ts";
 import { DESKTOP_DESIGN_SERVICE_CHANNEL, DESKTOP_DESIGN_SERVICE_SCHEMA, type DesktopDesignService } from "../lib/desktop-rpc-design.ts";
 
-// Gentle Design: /gentle:design <brief> runs the bundled gentle-design skill,
+// Gentle Design: /qs:design <brief> runs the bundled gentle-design skill,
 // which writes self-contained HTML artboards under design/<slug>/ with
 // whatever model the session uses. open (and no arguments, when designs
 // exist) shows them on a loopback canvas whose comments come back to the
@@ -26,7 +26,7 @@ import { DESKTOP_DESIGN_SERVICE_CHANNEL, DESKTOP_DESIGN_SERVICE_SCHEMA, type Des
 // as sent and chosen; the tool's handoff action records in_progress and
 // implemented (with the running app's loopback previewUrl) for the canvas (S15).
 
-export const DESIGN_COMMAND_NAME = "gentle:design";
+export const DESIGN_COMMAND_NAME = "qs:design";
 
 const DesignCommentsParams = Type.Object({
 	action: Type.Union([Type.Literal("list"), Type.Literal("resolve")], { description: "list: open comments; resolve: mark comments resolved after applying them" }),
@@ -91,7 +91,7 @@ export default function gentleDesign(pi: ExtensionAPI, deps: GentleDesignDeps = 
 	// second server, port, or canvas store. The tokenized URL stays a capability
 	// here: it is returned only to an explicitly subscribing observer, and the
 	// Desktop bridge re-checks the interactive-host trust before it reaches the
-	// wire. Agent-driven canvas work (the gentle_design tool and /gentle:design)
+	// wire. Agent-driven canvas work (the gentle_design tool and /qs:design)
 	// emits through the same observers, so a connected Desktop app sees it too.
 	pi.events?.on(DESKTOP_DESIGN_SERVICE_CHANNEL, (payload: unknown) => {
 		if (!payload || typeof payload !== "object") return;
@@ -158,7 +158,7 @@ export default function gentleDesign(pi: ExtensionAPI, deps: GentleDesignDeps = 
 				return;
 			}
 			if (parsed.name === "sync") {
-				if (parsed.rest) ctx.ui.notify("/gentle:design sync takes no arguments.", "warning");
+				if (parsed.rest) ctx.ui.notify("/qs:design sync takes no arguments.", "warning");
 				else runSkill(DESIGN_SYNC_REQUEST, ctx);
 				return;
 			}

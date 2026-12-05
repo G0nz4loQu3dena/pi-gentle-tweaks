@@ -92,8 +92,8 @@ import { codemodeReaches, COORDINATION_TOOLS_ROUTE, hideBehindCodemode } from ".
 // and gentle-ai's delegation rules keep working unchanged.
 
 export const AGENTS_WIDGET_KEY = "gentle-agents";
-export const AGENTS_COMMAND_NAME = "gentle:agents";
-export const JOBS_COMMAND_NAME = "gentle:jobs";
+export const AGENTS_COMMAND_NAME = "qs:agents";
+export const JOBS_COMMAND_NAME = "qs:jobs";
 // How long session shutdown waits for stopped jobs to close their logs.
 const JOBS_SHUTDOWN_GRACE_MS = 2000;
 export const AGENTS_RESULT_TYPE = "gentle-agents.result";
@@ -804,7 +804,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 	let sessionRestoration: Promise<void> = Promise.resolve();
 	const tasksDir = historyDir(deps.home, agentHome);
 	let ui: ExtensionContext["ui"] | undefined;
-	// The session that owns the Agents widget, so a click on an agent row opens its /gentle:agents view.
+	// The session that owns the Agents widget, so a click on an agent row opens its /qs:agents view.
 	let widgetCtx: ExtensionContext | undefined;
 	// The catalog prices a fallback notice ("2.0x the price").
 	let modelRegistry: ExtensionContext["modelRegistry"] | undefined;
@@ -2564,7 +2564,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 	// One surface of the Agents card. The rail is natively scrollable, so it
 	// lists every task; the above-editor widget keeps its row budget. Only the
 	// header row is the clickable collapse control, exactly like Todos; a click
-	// on an agent row below it opens /gentle:agents.
+	// on an agent row below it opens /qs:agents.
 	const agentsCard = (tui: TUI, theme: Parameters<typeof renderAgentsCard>[1], rail: boolean): Component & { dispose(): void; digest(): string; surface?: "panel"; summary?(): ReturnType<typeof agentsSummary>; alert?(width: number): string[]; open?(): void } => {
 		let hovered = false;
 		let hoveredRow: number | undefined;
@@ -2628,7 +2628,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 			},
 		});
 		return {
-			// The mobile work row folds this section; a tap on it opens /gentle:agents.
+			// The mobile work row folds this section; a tap on it opens /qs:agents.
 			...(rail ? { open: () => { if (widgetCtx) void openOverlay(widgetCtx); } } : {}),
 			// The panel editor draws the alert above its rule while the IDE chrome
 			// hides the above-editor card (rail or mobile work row).

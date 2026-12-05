@@ -12,7 +12,7 @@ import { YOLO_STATUS_TEXT, yoloBannerContent } from "../lib/yolo-session-policy.
 import { sidebarState } from "../lib/shell-sidebar.ts";
 
 const ON_TEXT = "🚀 YOLO ON 🔥 — destructive confirmations remain";
-const USAGE = "Use /gentle:yolo enable|disable|status. State unchanged.";
+const USAGE = "Use /qs:yolo enable|disable|status. State unchanged.";
 const STALE_MENU = "YOLO unchanged — the session changed while the menu was open.";
 const MODE_CHOICES = [
 	"normal — standard permission prompts",
@@ -66,7 +66,7 @@ export function harness(overrides: NodeJS.ProcessEnv = {}) {
 	})(pi);
 	return { ctx, commands, tools, notices, statuses, widgets, confirmations: () => confirmations,
 		setSessionId: (id: string) => { sessionId = id; },
-		command: async (args: string) => { const cmd = commands.get("gentle:yolo"); assert.ok(cmd, "/gentle:yolo registered"); await cmd.handler(args, ctx); },
+		command: async (args: string) => { const cmd = commands.get("qs:yolo"); assert.ok(cmd, "/qs:yolo registered"); await cmd.handler(args, ctx); },
 		setSelect: (select: (title: string, options: string[]) => Promise<string | undefined>) => { Object.assign(ctx.ui, { select }); },
 		emit: async (name: string, event: unknown) => {
 			let result: unknown; for (const fn of handlers.get(name) ?? []) { const next = await fn(event, ctx); if (next !== undefined) result = next; } return result;
@@ -74,10 +74,10 @@ export function harness(overrides: NodeJS.ProcessEnv = {}) {
 	};
 }
 
-test("only /gentle:yolo is registered and the ON text carries the rocket and fire markers", () => {
+test("only /qs:yolo is registered and the ON text carries the rocket and fire markers", () => {
 	const h = harness();
 	assert.equal(h.commands.has("yolo"), false, "bare yolo command is not registered");
-	assert.ok(h.commands.has("gentle:yolo"));
+	assert.ok(h.commands.has("qs:yolo"));
 	assert.equal(YOLO_STATUS_TEXT, ON_TEXT);
 });
 
@@ -195,7 +195,7 @@ test("prompt preparation captures permission mode once per primary turn and neve
 	t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
 	for (const mode of ["normal", "auto", "yolo", "super-yolo"] as const) {
 		const h = harness();
-		await h.commands.get("gentle:mode")!.handler(mode, h.ctx);
+		await h.commands.get("qs:mode")!.handler(mode, h.ctx);
 		workspace = h.ctx.cwd;
 		const event = { prompt: "task", systemPromptOptions: { appendSystemPrompt: "base" } };
 		for (let turn = 0; turn < 2; turn++) {
@@ -317,7 +317,7 @@ test("YOLO never grants or revokes separate review standing permission and never
 test("tool input and task text cannot activate; scope/UI loss removes instruction and widget", async () => {
 	const h = harness();
 	await h.emit("tool_call", { toolName: "bash", input: { command: "echo harmless", yolo: "on" } });
-	const event = { prompt: "/gentle:yolo enable", systemPromptOptions: { appendSystemPrompt: "base" } };
+	const event = { prompt: "/qs:yolo enable", systemPromptOptions: { appendSystemPrompt: "base" } };
 	await h.emit("before_agent_start", event);
 	assert.doesNotMatch(event.systemPromptOptions.appendSystemPrompt, /YOLO session standing permission/);
 	await h.command("enable");

@@ -2,7 +2,7 @@
 // bridge (`lib/desktop-stats-service.ts`) and the owner seam inside
 // `extensions/gentle-stats.ts`.
 //
-// Nothing here reads a session file. The owner (`/gentle:stats`, with its one
+// Nothing here reads a session file. The owner (`/qs:stats`, with its one
 // size/mtime-cached loader) supplies the parsed session records; this module
 // runs the exact `aggregateStats` aggregation the stats panel runs and
 // projects its result into the safe, bounded Desktop shape. It is a

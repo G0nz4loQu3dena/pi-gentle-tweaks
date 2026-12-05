@@ -1305,7 +1305,7 @@ function isolatedTransport(t: test.TestContext) {
 		events,
 		start() { events.get("session_start")?.({}, ctx); },
 		async invoke(method: string, params: Record<string, unknown> = {}, requestId = `request-${method}`) {
-			await commands.get("gentle:desktop")!.handler(
+			await commands.get("qs:desktop")!.handler(
 				JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }),
 				ctx,
 			);

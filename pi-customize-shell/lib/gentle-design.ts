@@ -48,14 +48,14 @@ export function hasSystemBoard(cwd: string): boolean {
 }
 
 export const DESIGN_HELP =
-	"Design HTML artboards with any model: /gentle:design <brief> starts a design run; no arguments open the latest design (or the system board alone) on the local canvas. Subcommands: open [slug], stop, sync (write design/system.md and design/system.html from the project's design sources; the canvas shows that system board first), implement <slug>/<artboard> (hand an artboard off to the project's real stack, also from the canvas Implement button).";
+	"Design HTML artboards with any model: /qs:design <brief> starts a design run; no arguments open the latest design (or the system board alone) on the local canvas. Subcommands: open [slug], stop, sync (write design/system.md and design/system.html from the project's design sources; the canvas shows that system board first), implement <slug>/<artboard> (hand an artboard off to the project's real stack, also from the canvas Implement button).";
 
-/** What /gentle:design sync asks the skill to do; it rides designRunMessage like a brief. */
+/** What /qs:design sync asks the skill to do; it rides designRunMessage like a brief. */
 export const DESIGN_SYNC_REQUEST =
 	'sync the project design system: follow "Design system sync" to read the project\'s design sources and write design/system.md and design/system.html.';
 
 export function designUsage(designs: readonly DesignSummary[]): string {
-	const lines = ["Usage: /gentle:design <brief>", "Describe the goal, layout, content, and audience. Directions are written to design/<slug>/."];
+	const lines = ["Usage: /qs:design <brief>", "Describe the goal, layout, content, and audience. Directions are written to design/<slug>/."];
 	if (designs.length > 0) {
 		lines.push("", "Designs in this project:");
 		for (const design of designs) lines.push(`  ${design.title} (${design.slug})`);
@@ -216,7 +216,7 @@ function unknownTarget(cwd: string, reason: string): DesignRefusal {
 	const targets = implementTargets(cwd);
 	if (targets.length === 0) return { kind: "refuse", notice: { message: `${reason}\nNo designs in design/ yet.\n${designUsage([])}`, level: "warning" } };
 	const shown = targets.length > 30 ? [...targets.slice(0, 30), `… ${targets.length - 30} more`] : targets;
-	return { kind: "refuse", notice: { message: `${reason}\nUsage: /gentle:design implement <slug>/<artboard>. Available: ${shown.join(", ")}.`, level: "warning" } };
+	return { kind: "refuse", notice: { message: `${reason}\nUsage: /qs:design implement <slug>/<artboard>. Available: ${shown.join(", ")}.`, level: "warning" } };
 }
 
 type ResolvedTarget = { kind: "artboard"; slug: string; artboard: DesignArtboard; feature?: string; warnings: string[] };
@@ -399,7 +399,7 @@ export function createDesignCanvas(deliver: (message: DesignSessionContent) => D
 				designRoot: root,
 				onComment: async (comment) => { await deliver(designCommentContent(comment)); },
 				onComments: async (batch) => { await deliver(designCommentBatchContent(batch)); },
-				// The same plan as /gentle:design implement, so both send identical text; the server
+				// The same plan as /qs:design implement, so both send identical text; the server
 				// has already recorded the handoff, and this answers whether it was queued.
 				onImplement: async ({ slug, file }) => {
 					const plan = await planDesignImplement(cwd, `${slug}/${file}`);
@@ -694,7 +694,7 @@ async function handoffTool(cwd: string, params: DesignToolParams): Promise<Desig
 	return { texts: [lines.join("\n")], details: { target: `${slug}/${artboard.file}`, chosen, handoff } };
 }
 
-/** The gentle_design tool: the /gentle:design actions on the session's canvas, without sending a user message. */
+/** The gentle_design tool: the /qs:design actions on the session's canvas, without sending a user message. */
 export async function runDesignTool(cwd: string, params: DesignToolParams, canvas: DesignCanvas): Promise<DesignToolResult> {
 	if (params.action === "handoff") return handoffTool(cwd, params);
 	if (params.action === "list") return listDesignTool(cwd, canvas);

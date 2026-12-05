@@ -250,7 +250,7 @@ export interface StatusSectionsOptions {
 	hovered?: StatusSection | "open-changes";
 }
 
-/** The rail Status with its click targets: section headers collapse them and the Changes row opens /gentle:changes. */
+/** The rail Status with its click targets: section headers collapse them and the Changes row opens /qs:changes. */
 export function renderShellStatusSections(model: ShellBarModel, theme: ShellBarTheme, width: number, presentation?: Presentation, hints?: string, options: StatusSectionsOptions = {}): { lines: string[]; targets: StatusTarget[]; groups: Array<{ start: number; end: number }>; loose: number[] } {
 	const label = (text: string) => theme.fg(ROLE.LABEL, text);
 	const wrapped = (text: string, role: string) => wrapTextWithAnsi(text, Math.max(1, width - PANEL_ROW_INDENT)).map((line) => renderPanelRow(width, theme.fg(role, line)));
@@ -264,7 +264,7 @@ export function renderShellStatusSections(model: ShellBarModel, theme: ShellBarT
 	}
 	if (presentation?.visibility.changes !== false) {
 		const changes = model.changes;
-		const command = options.hovered === "open-changes" ? theme.fg(HOVER_ROLE, "/gentle:changes") : label("/gentle:changes");
+		const command = options.hovered === "open-changes" ? theme.fg(HOVER_ROLE, "/qs:changes") : label("/qs:changes");
 		sections.push({
 			key: "changes",
 			header: header("changes", "Changes", changes?.files ? `${changes.files} ${changes.files === 1 ? "file" : "files"}` : "clean"),
@@ -629,7 +629,7 @@ export function renderShellBelowInputFloat(model: ShellBarModel, theme: ShellBar
 	if (floatHeaderPaint(theme, targetWidth, () => "") === undefined) return undefined;
 	const chrome = renderShellHeaderChrome(buildShellHeaderModel(model, presentation.statusPlacement === "hidden"), theme, targetWidth, usageHint, presentation, paint);
 	// The row exists only while files are actually tracked; an unborn-only root
-	// is silence here (/gentle:changes explains the state on demand).
+	// is silence here (/qs:changes explains the state on demand).
 	const changesRow = Boolean(changes && changes.files.length > 0) && presentation.visibility.changes !== false
 		? floatHeaderRow(theme, targetWidth, (inner) => renderChangesWidget(changes, theme, inner)[0] ?? "")
 		: undefined;

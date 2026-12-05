@@ -28,7 +28,7 @@ export const isSessionScratchName = (path: string): boolean => SCRATCH_NAME.test
 /** Whether a path's last component is named as the runner names a subagent TMPDIR. */
 export const isSubagentScratchName = (path: string): boolean => SUBAGENT_SCRATCH_NAME.test(basename(path));
 export const SWEEP_GRACE_MS = 60 * 60 * 1000;
-/** `/gentle:scratch clean` keeps the live scratch's entries changed this long before it started. */
+/** `/qs:scratch clean` keeps the live scratch's entries changed this long before it started. */
 export const CLEAN_RECENT_MS = 60_000;
 
 // The TMPDIRs of this process's live and quarantined subagents. On globalThis

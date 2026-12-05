@@ -357,7 +357,7 @@ export function registerYoloSessionPolicy(pi: ExtensionAPI, env: NodeJS.ProcessE
 			});
 		} catch { /* obsolete trusted context: discovery expires closed */ }
 	});
-	pi.registerCommand("gentle:mode", {
+	pi.registerCommand("qs:mode", {
 		description: "Permissions: normal|auto|yolo|super-yolo|status; default normal|auto|yolo|super-yolo saves for new primary sessions.",
 		handler: async (args, ctx) => {
 			const words = args.trim().split(/\s+/);
@@ -372,10 +372,10 @@ export function registerYoloSessionPolicy(pi: ExtensionAPI, env: NodeJS.ProcessE
 				else notify(ctx, "Mode unchanged — interactive primary session required or the session changed.", true);
 				return;
 			}
-				notify(ctx, "Use /gentle:mode normal|auto|yolo|super-yolo|status or /gentle:mode default normal|auto|yolo|super-yolo. State unchanged.", true);
+				notify(ctx, "Use /qs:mode normal|auto|yolo|super-yolo|status or /qs:mode default normal|auto|yolo|super-yolo. State unchanged.", true);
 		},
 	});
-	pi.registerCommand("gentle:yolo", {
+	pi.registerCommand("qs:yolo", {
 		description: "Choose a session permission mode; enable|disable|status remain available as explicit shortcuts.",
 		handler: async (args, ctx) => {
 			const action = args.trim() || "status";
@@ -398,7 +398,7 @@ export function registerYoloSessionPolicy(pi: ExtensionAPI, env: NodeJS.ProcessE
 				return;
 			}
 			if (action !== "enable" && action !== "disable" && action !== "status") {
-				notify(ctx, "Use /gentle:yolo enable|disable|status. State unchanged.", true); return;
+				notify(ctx, "Use /qs:yolo enable|disable|status. State unchanged.", true); return;
 			}
 			if (action === "status") {
 				const state = await mode(ctx);

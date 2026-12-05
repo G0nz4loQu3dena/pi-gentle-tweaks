@@ -85,7 +85,7 @@ async function withDevOverride<T>(callback: (state: { devBinary: string; sha256:
 	}
 }
 
-test("gentle:doctor and gentle:status surface the active dev-binary override loudly", async () => {
+test("qs:doctor and qs:status surface the active dev-binary override loudly", async () => {
 	const previousAgentHome = process.env.GENTLE_PI_AGENT_HOME;
 	process.env.GENTLE_PI_AGENT_HOME = await mkdtemp(join(tmpdir(), "gentle-pi-dev-agent-home-"));
 	try {
@@ -94,7 +94,7 @@ test("gentle:doctor and gentle:status surface the active dev-binary override lou
 			createGentleAiExtension({ nativeReviewCli: null })(pi);
 			const cwd = await mkdtemp(join(tmpdir(), "gentle-pi-dev-cwd-"));
 			const expected = `Gentle AI dev binary override active (unpinned, field-test only): ${devBinary} 9.9.9-dev+surface sha256:${sha256.slice(0, 16)}`;
-			for (const command of ["gentle:doctor", "gentle:status"]) {
+			for (const command of ["qs:doctor", "qs:status"]) {
 				const notifications: Array<{ message: string; severity: string }> = [];
 				await commands.get(command)!.handler("", contextFor(cwd, notifications));
 				assert.equal(notifications.length, 1, command);
@@ -116,7 +116,7 @@ test("without an override the surfaces stay silent about dev binaries", async ()
 		const { pi, commands } = harness();
 		createGentleAiExtension({ nativeReviewCli: null })(pi);
 		const cwd = await mkdtemp(join(tmpdir(), "gentle-pi-dev-cwd-"));
-		for (const command of ["gentle:doctor", "gentle:status"]) {
+		for (const command of ["qs:doctor", "qs:status"]) {
 			const notifications: Array<{ message: string; severity: string }> = [];
 			await commands.get(command)!.handler("", contextFor(cwd, notifications));
 			assert.equal(notifications.length, 1, command);
@@ -139,7 +139,7 @@ test("an invalid override is surfaced as a failure, never silently ignored", asy
 		createGentleAiExtension({ nativeReviewCli: null })(pi);
 		const cwd = await mkdtemp(join(tmpdir(), "gentle-pi-dev-cwd-"));
 		const notifications: Array<{ message: string; severity: string }> = [];
-		await commands.get("gentle:doctor")!.handler("", contextFor(cwd, notifications));
+		await commands.get("qs:doctor")!.handler("", contextFor(cwd, notifications));
 		assert.equal(notifications.length, 1);
 		assert.match(notifications[0]!.message, /fail: Gentle AI dev binary override/);
 		assert.match(notifications[0]!.message, new RegExp(GENTLE_AI_DEV_BINARY_ENV));
@@ -150,7 +150,7 @@ test("an invalid override is surfaced as a failure, never silently ignored", asy
 	}
 });
 
-test("gentle:dev-binary registers, reports, and clears the persistent override", async () => {
+test("qs:dev-binary registers, reports, and clears the persistent override", async () => {
 	const home = await mkdtemp(join(tmpdir(), "gentle-pi-dev-surface-home-"));
 	const bin = await mkdtemp(join(tmpdir(), "gentle-pi-dev-surface-bin-"));
 	const devBinary = join(bin, "gentle-ai");
@@ -161,8 +161,8 @@ test("gentle:dev-binary registers, reports, and clears the persistent override",
 		const { pi, commands } = harness();
 		createGentleAiExtension({ nativeReviewCli: null })(pi);
 		const cwd = await mkdtemp(join(tmpdir(), "gentle-pi-dev-cwd-"));
-		const command = commands.get("gentle:dev-binary");
-		assert.ok(command, "gentle:dev-binary command is registered");
+		const command = commands.get("qs:dev-binary");
+		assert.ok(command, "qs:dev-binary command is registered");
 		const registrationPath = gentleAiDevBinaryRegistrationPath({ env: {}, home });
 
 		let notifications: Array<{ message: string; severity: string }> = [];

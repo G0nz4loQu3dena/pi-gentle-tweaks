@@ -1,4 +1,4 @@
-// Gentle Desktop profile-apply bridge: reaches the `/gentle:profiles` owner in
+// Gentle Desktop profile-apply bridge: reaches the `/qs:profiles` owner in
 // `extensions/gentle-ai.ts` through a versioned owner-service event/adapter,
 // like the usage and design seams. The owner runs the screen's own "Use in this
 // session" and "Make default" actions; this bridge only validates params and
@@ -45,7 +45,7 @@ export type DesktopProfileApplyResult =
 export interface DesktopProfilesService {
 	readonly schema: typeof DESKTOP_PROFILES_SERVICE_SCHEMA;
 	apply(request: DesktopProfileApplyRequest): Promise<DesktopProfileApplyResult>;
-	/** `/gentle:profiles clear` for this session; absent from an owner that predates it. */
+	/** `/qs:profiles clear` for this session; absent from an owner that predates it. */
 	clear?(): Promise<{ status: "cleared" | "unchanged" | "not_cleared" | "busy" }>;
 	dispose(): void;
 }

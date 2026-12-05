@@ -7,7 +7,7 @@ import type { Component } from "@earendil-works/pi-tui";
 import { isChildSession } from "../lib/child-session.ts";
 import { runningBundledPrefix } from "../lib/gentle-shell-bundled.ts";
 
-// Gentle Music: /gentle:music hands the whole terminal to gentle-stream's own
+// Gentle Music: /qs:music hands the whole terminal to gentle-stream's own
 // TUI, the way Pi's external editor (ctrl+g) does: stop Pi's TUI, run the
 // child with inherited stdio, then restart Pi and force a full repaint.
 // gentle-stream's `b` returns to Pi with the music still playing (a background
@@ -21,7 +21,7 @@ import { runningBundledPrefix } from "../lib/gentle-shell-bundled.ts";
 // a uv-managed Python 3.13 and gentle-stream, all under the prefix. Other
 // installs keep the manual hint.
 
-export const MUSIC_COMMAND_NAME = "gentle:music";
+export const MUSIC_COMMAND_NAME = "qs:music";
 export const GENTLE_STREAM_SPEC = "gentle-stream[samples] @ git+https://github.com/Gentleman-Programming/gentle-stream";
 export const MUSIC_CONTROL_COMMANDS = ["next", "pause", "play", "stop", "status"] as const;
 export type MusicControlCommand = (typeof MUSIC_CONTROL_COMMANDS)[number];
@@ -30,7 +30,7 @@ export const MUSIC_INSTALL_TITLE = "Install the music player?";
 export const MUSIC_INSTALL_OFFER = "Install the gentle-stream music player inside Gentle Shell? It downloads uv, Python 3.13 and the player (about 150 MB) into the Gentle Shell folder.";
 // gentle-stream needs POSIX (fcntl locks, an AF_UNIX control socket, process
 // groups), so a native Windows Pi can neither install nor run it; WSL is Linux.
-export const MUSIC_WINDOWS_UNSUPPORTED = "/gentle:music is not available on Windows yet: the gentle-stream player runs on macOS and Linux. It works when Gentle Shell runs inside WSL.";
+export const MUSIC_WINDOWS_UNSUPPORTED = "/qs:music is not available on Windows yet: the gentle-stream player runs on macOS and Linux. It works when Gentle Shell runs inside WSL.";
 const UV_INSTALL_URL = "https://docs.astral.sh/uv/getting-started/installation/";
 const CTL_TIMEOUT_MS = 30_000;
 const SHUTDOWN_TIMEOUT_MS = 2_000;
@@ -50,7 +50,7 @@ export interface GentleStreamCommand {
 
 export type MusicWhich = (name: string) => string | undefined;
 
-/** The slice of a spawned child /gentle:music reads; `node:child_process` satisfies it. */
+/** The slice of a spawned child /qs:music reads; `node:child_process` satisfies it. */
 export interface MusicChild {
 	on(event: "error", listener: (error: Error) => void): unknown;
 	on(event: "close", listener: (code: number | null, signal?: NodeJS.Signals | null) => void): unknown;
@@ -66,7 +66,7 @@ export interface MusicSignals {
 	off(signal: "SIGINT", listener: () => void): unknown;
 }
 
-/** Whether this Pi process used /gentle:music; shared across reloads so quitting still stops the music. */
+/** Whether this Pi process used /qs:music; shared across reloads so quitting still stops the music. */
 export interface MusicUsage {
 	used: boolean;
 }
@@ -132,7 +132,7 @@ export function resolveGentleStream(which: MusicWhich, bundledPlayer?: string): 
 }
 
 export function installHint(): string {
-	return `/gentle:music needs gentle-stream, and neither gentle-stream nor uv is on PATH. Install uv (${UV_INSTALL_URL}) and run /gentle:music again, or install gentle-stream with: uv tool install '${GENTLE_STREAM_SPEC}'`;
+	return `/qs:music needs gentle-stream, and neither gentle-stream nor uv is on PATH. Install uv (${UV_INSTALL_URL}) and run /qs:music again, or install gentle-stream with: uv tool install '${GENTLE_STREAM_SPEC}'`;
 }
 
 export type MusicRequest = { kind: "tui"; mood?: string } | { kind: "ctl"; command: MusicControlCommand };
@@ -292,7 +292,7 @@ export default function gentleMusic(pi: ExtensionAPI, deps: GentleMusicDeps = {}
 				: "♪ gentle-stream installed inside Gentle Shell without the sample voices (they need the system FluidSynth library).", "info");
 			return { command: result.gentleStream, prefix: [] };
 		} catch (error) {
-			ctx.ui.notify(`/gentle:music could not install gentle-stream: ${errorMessage(error)}`, "error");
+			ctx.ui.notify(`/qs:music could not install gentle-stream: ${errorMessage(error)}`, "error");
 			return undefined;
 		}
 	};
@@ -306,7 +306,7 @@ export default function gentleMusic(pi: ExtensionAPI, deps: GentleMusicDeps = {}
 			const placeholder: Component = { render: () => [], invalidate: () => {} };
 			return placeholder;
 		});
-		if ("error" in result) ctx.ui.notify(`/gentle:music could not start gentle-stream: ${errorMessage(result.error)}`, "error");
+		if ("error" in result) ctx.ui.notify(`/qs:music could not start gentle-stream: ${errorMessage(result.error)}`, "error");
 		else if (result.code !== 0) ctx.ui.notify(result.code === null ? `gentle-stream was stopped by ${result.signal ?? "a signal"}.` : `gentle-stream exited with code ${result.code}.`, "error");
 	};
 
@@ -339,7 +339,7 @@ export default function gentleMusic(pi: ExtensionAPI, deps: GentleMusicDeps = {}
 				return;
 			}
 			if (ctx.mode !== "tui") {
-				ctx.ui.notify("/gentle:music needs the interactive terminal.", "warning");
+				ctx.ui.notify("/qs:music needs the interactive terminal.", "warning");
 				return;
 			}
 			const found = await findPlayer();

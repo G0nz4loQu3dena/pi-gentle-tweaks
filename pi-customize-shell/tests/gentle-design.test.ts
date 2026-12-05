@@ -12,7 +12,7 @@ import { designImplementMessage, designImplementPartMessage, designVariantMessag
 import type { OpenInBrowserResult } from "../lib/design-open-browser.ts";
 import { __testing } from "../extensions/skill-registry.ts";
 
-// /gentle:design wiring: a brief starts one design run through the
+// /qs:design wiring: a brief starts one design run through the
 // gentle-design skill; open/no arguments show the canvas for a design in the
 // session cwd; stop and session shutdown close it; canvas comments reach the
 // session; sync runs the skill's design-system mode; implement hands an
@@ -104,10 +104,10 @@ function fakeCanvas(opened: OpenInBrowserResult = { opened: true }) {
 	return { startServer, openBrowser, starts, opens, shows, pages, closes: () => closes };
 }
 
-test("registers /gentle:design with help text naming the brief form and every subcommand", () => {
+test("registers /qs:design with help text naming the brief form and every subcommand", () => {
 	const { pi, command } = fakePi();
 	gentleDesign(pi);
-	assert.equal(DESIGN_COMMAND_NAME, "gentle:design");
+	assert.equal(DESIGN_COMMAND_NAME, "qs:design");
 	const description = command().description;
 	for (const word of ["<brief>", "open", "stop", "sync", "implement"]) assert.ok(description.includes(word), `help names ${word}`);
 });
@@ -149,7 +149,7 @@ test("no arguments and no designs prints usage only and sends nothing", async ()
 	await command().handler("", ctx);
 	assert.equal(sent.length, 0);
 	assert.equal(notices.length, 1);
-	assert.match(notices[0].message, /\/gentle:design <brief>/);
+	assert.match(notices[0].message, /\/qs:design <brief>/);
 	assert.doesNotMatch(notices[0].message, /Designs in this project/);
 });
 
@@ -160,7 +160,7 @@ test("a whitespace-only brief behaves like no arguments", async () => {
 	await command().handler(" \t\n ", ctx);
 	assert.equal(sent.length, 0);
 	assert.equal(notices.length, 1);
-	assert.match(notices[0].message, /\/gentle:design <brief>/);
+	assert.match(notices[0].message, /\/qs:design <brief>/);
 });
 
 test("open starts one canvas server on design/, opens the slug URL and notifies it; a second open reuses it", async () => {
@@ -317,7 +317,7 @@ test("open without designs warns with usage and starts nothing", async () => {
 	assert.equal(notices.length, 1);
 	assert.equal(notices[0].level, "warning");
 	assert.match(notices[0].message, /No designs in design\/ yet/);
-	assert.match(notices[0].message, /\/gentle:design <brief>/);
+	assert.match(notices[0].message, /\/qs:design <brief>/);
 });
 
 test("open <slug> without designs keeps the same no-designs warning as open", async () => {
@@ -885,7 +885,7 @@ test("sync with extra words warns and sends nothing", async () => {
 	const { ctx, notices } = fakeContext(scratchCwd());
 	await command().handler("sync only the buttons", ctx);
 	assert.equal(sent.length, 0);
-	assert.deepEqual(notices, [{ message: "/gentle:design sync takes no arguments.", level: "warning" }]);
+	assert.deepEqual(notices, [{ message: "/qs:design sync takes no arguments.", level: "warning" }]);
 });
 
 test("sync is queued as a follow-up while the agent is busy", async () => {
@@ -1000,7 +1000,7 @@ test("skills/design/SKILL.md is named gentle-design and documents the manifest f
 	}
 });
 
-// S11: the gentle_design tool reaches every /gentle:design action without the
+// S11: the gentle_design tool reaches every /qs:design action without the
 // command, and a system-prompt hint makes the gentle-design flow the default.
 
 function designTool(fake: ReturnType<typeof fakePi>) {
@@ -1144,7 +1144,7 @@ test("the gentle_design tool description says to call list before designing", ()
 	assert.match(fake.tool("gentle_design")!.description, /Call list before designing/);
 });
 
-test("gentle_design open starts the canvas once, returns its URL, and /gentle:design open reuses that server", async () => {
+test("gentle_design open starts the canvas once, returns its URL, and /qs:design open reuses that server", async () => {
 	const cwd = scratchCwd();
 	writeDesign(cwd, "pricing-page", "Pricing page", 2000);
 	writeDesign(cwd, "login", "Login screen", 1000);
@@ -1320,7 +1320,7 @@ test("the skill triggers on natural-language design requests and opens the canva
 	assert.ok(description.length <= 250, `description stays short (${description.length})`);
 	const steps = source.slice(source.indexOf("## Execution Steps"), source.indexOf("\n## ", source.indexOf("## Execution Steps") + 1));
 	assert.match(steps, /`gentle_design`[^\n]*"open"[^\n]*slug[^\n]*unless the user/);
-	assert.match(source, /`\/gentle:design`[^\n]*optional shortcuts/);
+	assert.match(source, /`\/qs:design`[^\n]*optional shortcuts/);
 });
 
 test("the artboard workflow loads gentle-ui-design before choosing directions and self-checks against it", () => {

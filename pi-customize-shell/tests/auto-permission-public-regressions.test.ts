@@ -25,7 +25,7 @@ function fixture(t:any,answer:(ctx:any,n:number)=>any=()=>verdict(),deadlineMs=1
  createGentleAiExtension({processEnv:{GENTLE_PI_CONFIG_HOME:home},nativeReviewCli:null,candidateViews:null,autoPermissionClassifier:engine,resolveTelemetryTriggerBinary:()=>{throw Error("No native execution authorized");}})(pi);choice(pi);questionnaire(pi);
  const emit=async(n:string,e:any)=>{let out:any;for(const fn of hooks.get(n)??[]){const next=await fn(e,ctx);if(next!==undefined)out=next;}return out;};
  return {root,home,manager,anchor,ctx,tools,calls,receipts,engine,emit,
- mode:(mode:string)=>commands.get("gentle:mode").handler(mode,ctx),
+ mode:(mode:string)=>commands.get("qs:mode").handler(mode,ctx),
  input:async(text:string)=>{await emit("input",{source:"interactive",text});manager.appendMessage({role:"user",content:text,timestamp:1});},
  call:(name:string,input:any)=>emit("tool_call",{toolName:name,input,toolCallId:"action"}),
  payload:()=>JSON.parse(calls.at(-1).context.messages[0].content)};

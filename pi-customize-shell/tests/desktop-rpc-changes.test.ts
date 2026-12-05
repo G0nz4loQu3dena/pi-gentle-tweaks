@@ -33,7 +33,7 @@ import { DESKTOP_RPC_SCHEMA, DESKTOP_RPC_WIDGET } from "../lib/desktop-rpc.ts";
 import { INTERACTIVE_HOST_ENV } from "../lib/rpc-host.ts";
 import { CHANGE_STATUS, changesModel, DIFF_MAX_BYTES, DIFF_TOO_LARGE, type GitRunner } from "../lib/shell-changes.ts";
 
-// #3322: `get_changes` and `get_change_diff` read the `/gentle:changes`
+// #3322: `get_changes` and `get_change_diff` read the `/qs:changes`
 // owner (the shell's WorktreeChangesTracker and the shared loadFileDiff
 // arguments). A diff is served only for a file in the owner's current change
 // set for that root; everything else is `not_found`.
@@ -240,7 +240,7 @@ function app(t: test.TestContext, root: string, options: Pick<Partial<ShellDeps>
 		root, ctx, lines, fire, listeners, gitCalls: () => gitCalls,
 		async call(method: string, params: Record<string, unknown> = {}) {
 			const before = lines.length;
-			await commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: `req-${++sequence}`, method, params }), ctx);
+			await commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: `req-${++sequence}`, method, params }), ctx);
 			const published = lines.slice(before).map((line) => JSON.parse(line));
 			assert.equal(published.length, 1, `${method} publishes exactly one line: its response, never an event`);
 			assert.equal(published[0].kind, "response");

@@ -73,7 +73,7 @@ function fixture(t: TestContext, deferredCounts = false, budget = 2, statusFails
 				onTerminalInput: (listener: typeof terminalInput) => { terminalInput = listener; return () => { terminalInput = undefined; }; } },
 		} as unknown as ExtensionContext;
 		const fire = async (key: string) => { entries = sessionEntries; for (const fn of handlers.get(key) ?? []) await fn({}, ctx); };
-		const widget = () => widgets.get("gentle-shell-changes")?.(tui, theme).render(160)[0]?.replace(/\s+\/gentle:changes$/, "");
+		const widget = () => widgets.get("gentle-shell-changes")?.(tui, theme).render(160)[0]?.replace(/\s+\/qs:changes$/, "");
 		return { fire, footer: () => footerFactory(tui, theme, footerData), widget, setIdle: (next: boolean) => { idle = next; },
 			input: () => terminalInput?.("x"), observing: () => Boolean(terminalInput) };
 	}

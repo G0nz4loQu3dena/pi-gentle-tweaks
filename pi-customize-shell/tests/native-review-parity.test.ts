@@ -416,7 +416,7 @@ test("review-mode gate retains every off-source continuation and fails closed on
 	assert.equal(failed.outcome, "native-operation-failed");
 });
 
-test("public gentle:review-mode handler reports current operations, global-off warnings, and unavailability", async () => {
+test("public qs:review-mode handler reports current operations, global-off warnings, and unavailability", async () => {
 	const calls: string[] = [];
 	const native = {
 		reviewMode: async ({ operation }: { operation: "status" | "enable" | "disable" }) => {
@@ -430,7 +430,7 @@ test("public gentle:review-mode handler reports current operations, global-off w
 		},
 	} as unknown as NativeReviewCli;
 	const runtime = parityRuntime(native);
-	const command = runtime.commands.get("gentle:review-mode");
+	const command = runtime.commands.get("qs:review-mode");
 	assert.ok(command);
 	const notices: Array<{ message: string; type?: string }> = [];
 	const ctx = context(process.cwd(), "review-mode-command", notices);
@@ -443,7 +443,7 @@ test("public gentle:review-mode handler reports current operations, global-off w
 	assert.equal(notices[2]?.type, "warning");
 	assert.match(notices[2]?.message ?? "", /gentle-ai review mode enable --scope=global/);
 
-	const unavailable = parityRuntime({} as NativeReviewCli).commands.get("gentle:review-mode");
+	const unavailable = parityRuntime({} as NativeReviewCli).commands.get("qs:review-mode");
 	assert.ok(unavailable);
 	const unavailableNotices: Array<{ message: string; type?: string }> = [];
 	await unavailable!.handler("status", context(process.cwd(), "review-mode-unavailable", unavailableNotices));
@@ -510,7 +510,7 @@ test("public consent relay allows any active session to resolve a live binding, 
 		scope: "clone",
 		status: { global: "", cloneLocal: "off", effective: "off", source: "clone_local" },
 	});
-	const disable = second.commands.get("gentle:review-mode");
+	const disable = second.commands.get("qs:review-mode");
 	assert.ok(disable);
 	await disable!.handler("disable", context(cwd, "session-b"));
 	const staleModeCleared = await answerConsent(second, cwd, nextCandidate.consent_binding, "declined", "session-b");

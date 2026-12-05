@@ -82,7 +82,7 @@ function fixture(t: test.TestContext) {
    manager.appendMessage({ role: "user", content: text, timestamp: 1 });
   },
   call: (toolName: string, input: any) => emit("tool_call", { toolName, input, toolCallId: "probe-call" }),
-  enable: () => commands.get("gentle:mode").handler("auto", ctx),
+  enable: () => commands.get("qs:mode").handler("auto", ctx),
   setDecision(value: string) { decision = value; }, setPending(value: boolean) { pending = value; },
   inspect(path: string) { inspectPath=path; },
   started: () => deadline(started, "one inference started"),
@@ -155,7 +155,7 @@ test("public shell hook blocks a stale mode lookup after Auto is reselected", as
 test("stable Normal and YOLO shell admission retains the non-classifier path", async t => {
  const f = fixture(t);
  for (const mode of ["normal", "yolo"]) {
-  await f.commands.get("gentle:mode").handler(mode, f.ctx);
+  await f.commands.get("qs:mode").handler(mode, f.ctx);
   assert.equal(await f.call("bash", { command: "pwd" }), undefined);
  }
  assert.equal(f.providerCalls.length, 0);
@@ -220,7 +220,7 @@ for (const reason of ["model", "model-in-place", "request", "tree", "branch-with
   if (reason === "tree") { f.manager.branch(f.anchor); await f.emit("session_tree", { newLeafId: f.anchor }); }
   if (reason === "branch-without-event") f.manager.branch(f.anchor);
   if (reason === "session") f.ctx.sessionManager = SessionManager.inMemory(f.root);
-  if (reason === "mode") await f.commands.get("gentle:mode").handler("normal", f.ctx);
+  if (reason === "mode") await f.commands.get("qs:mode").handler("normal", f.ctx);
   if (reason === "action") args.value = "different";
   f.providerCalls[0].resolve();
   const verdict = await result;
@@ -241,7 +241,7 @@ for (const reason of ["model", "model-in-place", "request", "tree", "branch-with
 
 test("saving a future default leaves the active Auto mode unchanged", async t => {
  const f = fixture(t); await f.enable(); await f.input("Perform the local fixture action only.");
- await f.commands.get("gentle:mode").handler("default yolo", f.ctx);
+ await f.commands.get("qs:mode").handler("default yolo", f.ctx);
  assert.equal(JSON.parse(readFileSync(join(f.home, "permission-mode.json"), "utf8")).mode, "yolo");
  // A policy refresh may revoke pending checks; it must not change this session's live override.
  assert.equal(await f.call("custom_fixture", { operation: "edit" }), undefined);

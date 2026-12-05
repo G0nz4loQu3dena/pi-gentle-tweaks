@@ -72,7 +72,7 @@ function notifyBindingChange(sessionId: string): void {
 
 /**
  * Observe every write to the binding store (bind, clear, recorded startup
- * without a profile), whoever made it: the `/gentle:profiles` screen, a resume,
+ * without a profile), whoever made it: the `/qs:profiles` screen, a resume,
  * or the Desktop. The observer receives the session id only and reads the
  * resulting state itself. Returns the unsubscribe function.
  */

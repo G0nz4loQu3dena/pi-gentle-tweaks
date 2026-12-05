@@ -38,7 +38,7 @@ test("S9: only human-typed input counts; extension-sent text, commands and empty
 	assert.equal(isHumanInput("interactive", HUMAN), true);
 	assert.equal(isHumanInput("rpc", HUMAN), true);
 	assert.equal(isHumanInput("extension", HUMAN), false, "bridge wakes and resumes arrive with the extension source");
-	assert.equal(isHumanInput("interactive", "/gentle:profiles"), false);
+	assert.equal(isHumanInput("interactive", "/qs:profiles"), false);
 	assert.equal(isHumanInput("interactive", "!git status"), false);
 	assert.equal(isHumanInput("interactive", "   "), false);
 });

@@ -89,14 +89,14 @@ export default function desktopRpc(pi: ExtensionAPI, options: DesktopRpcExtensio
 	// to the existing design owner; background jobs list/cancel/output delegate to the
 	// existing parent-session job registry and monitor controller; subagents
 	// list/cancel delegate to the existing parent-session TaskStore and
-	// AgentRunner; profile applies delegate to the existing `/gentle:profiles`
+	// AgentRunner; profile applies delegate to the existing `/qs:profiles`
 	// owner and its own apply actions; session sections delegate to the live
 	// feed projection (`extensions/gentle-desktop-feed.ts`); sessions list/switch
 	// delegate to Pi's own `SessionManager` and the command context's
 	// `switchSession`; changed files and per-file diffs delegate to the existing
-	// `/gentle:changes` tracker; review (RDD) mode reads and changes delegate to
-	// the `/gentle:review-mode` owner and its native CLI adapter; cross-session
-	// usage stats delegate to the existing `/gentle:stats` owner and its one
+	// `/qs:changes` tracker; review (RDD) mode reads and changes delegate to
+	// the `/qs:review-mode` owner and its native CLI adapter; cross-session
+	// usage stats delegate to the existing `/qs:stats` owner and its one
 	// cached loader; update status reads Gentle Shell's own channel and version
 	// resolution and Pi's own package update check, keeping refresh results in
 	// memory only; telemetry consent reads and writes delegate to the gentle-ai
@@ -257,7 +257,7 @@ export default function desktopRpc(pi: ExtensionAPI, options: DesktopRpcExtensio
 		// carrying only the changed sections, on the feed's own tiers.
 		sessions.wire((event, data) => router.emit(event, data));
 		void sessions.start();
-		// Changes made outside Desktop RPC (`/gentle:mode`, `/gentle:profiles`, an
+		// Changes made outside Desktop RPC (`/qs:mode`, `/qs:profiles`, an
 		// editor, another `pi` process) become `source: "external"` events. Both are
 		// best effort: the permission side follows the owner's observer, the config
 		// side watches the owner files' directories; a missing owner or a watcher that
@@ -267,7 +267,7 @@ export default function desktopRpc(pi: ExtensionAPI, options: DesktopRpcExtensio
 		void permissions.wire((event, data) => router.emit(event, data));
 		config.attach(ctx);
 		config.wire((event, data) => router.emit(event, data));
-		// Binding writes made outside Desktop RPC (the /gentle:profiles screen, a
+		// Binding writes made outside Desktop RPC (the /qs:profiles screen, a
 		// resume restoring the record) become `profile_binding_changed` events.
 		profileBinding.attach(ctx);
 		profileBinding.wire((event, data) => router.emit(event, data));

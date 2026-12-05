@@ -444,7 +444,7 @@ test("the Agents section orders rows by what needs you and aligns kind and time 
 		` | ◐ verify T2 editor rule | verify | ${verify}`,
 		" | ○ T5 mobile work row | worker | queued",
 		` | ✗ T6 customize presets | worker | failed ${formatElapsed(70_000)}`,
-		" | ✓ 1 done · /gentle:agents",
+		" | ✓ 1 done · /qs:agents",
 	]);
 	const kindColumn = rows.slice(1, 6).map((row) => [...row.matchAll(/(explore|worker|verify)(?= )/g)].at(-1)!.index);
 	assert.equal(new Set(kindColumn).size, 1, `agent kinds line up in one column: ${kindColumn}`);
@@ -570,9 +570,9 @@ test("agent widget routes row hover, reset, collapse and clicks through its publ
 	(component as Component & { dispose?(): void }).dispose?.();
 });
 
-test("an idle Agents section keeps one muted row pointing at /gentle:agents", () => {
+test("an idle Agents section keeps one muted row pointing at /qs:agents", () => {
 	const lines = renderAgentsSection([], plainTheme, 50, 0, { collapsed: false }).map((line) => line.trimEnd());
-	assert.deepEqual(lines.map((row) => row.replace(/\s{2,}/g, " | ")), ["▾ AGENTS | idle", " | none running · /gentle:agents"]);
+	assert.deepEqual(lines.map((row) => row.replace(/\s{2,}/g, " | ")), ["▾ AGENTS | idle", " | none running · /qs:agents"]);
 });
 
 test("a collapsed Agents section keeps the row that needs you most", () => {
@@ -590,7 +590,7 @@ test("more agents than the section's rows keep waiting and running rows and coun
 	assert.match(rows[1]!, /^\? Need you\?/);
 	assert.match(rows[2]!, /^◐ the running one/);
 	assert.equal(rows.length, 1 + 8, "eight rows, the last one counting the rest");
-	assert.match(rows.at(-1)!, /^… 7 more · \/gentle:agents$/);
+	assert.match(rows.at(-1)!, /^… 7 more · \/qs:agents$/);
 });
 
 test("the agents alert names the agent asking the user and its question, above the editor", () => {
@@ -605,8 +605,8 @@ test("the agents alert names the agent asking the user and its question, above t
 	assert.ok(lines[0]!.startsWith("\x1b[48;5;52m"), "the alert sits on the selection surface");
 	const row = stripAnsi(lines[0]!);
 	assert.equal(visibleWidth(row), 110);
-	assert.match(stripAnsi(renderAgentsAlert(waiting, painted, 60)[0]!), /…\s+\+1 more · \/gentle:agents $/, "a narrow row clips the question, never the way to the agents view");
-	assert.match(row, /^ \? explore asked: Which base branch should the chain use\? +\+1 more · \/gentle:agents $/);
+	assert.match(stripAnsi(renderAgentsAlert(waiting, painted, 60)[0]!), /…\s+\+1 more · \/qs:agents $/, "a narrow row clips the question, never the way to the agents view");
+	assert.match(row, /^ \? explore asked: Which base branch should the chain use\? +\+1 more · \/qs:agents $/);
 	assert.deepEqual(renderAgentsAlert([task({ id: "c" })], painted, 80), [], "nothing waits, nothing paints");
 });
 

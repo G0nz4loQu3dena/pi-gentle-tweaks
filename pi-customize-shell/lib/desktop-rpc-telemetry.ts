@@ -12,7 +12,7 @@ export const DESKTOP_TELEMETRY_METHODS = ["get_telemetry", "set_telemetry"] as c
 export const DESKTOP_TELEMETRY_EVENT = "telemetry_changed";
 export const DESKTOP_TELEMETRY_EVENTS = [DESKTOP_TELEMETRY_EVENT] as const;
 
-/** One deadline for every `gentle-ai telemetry` run (same as `/gentle:telemetry`). */
+/** One deadline for every `gentle-ai telemetry` run (same as `/qs:telemetry`). */
 export const TELEMETRY_RPC_TIMEOUT_MS = 5_000;
 
 export const INVALID_TELEMETRY_PARAMS = { code: "invalid_request", message: "Invalid telemetry parameters" } as const;

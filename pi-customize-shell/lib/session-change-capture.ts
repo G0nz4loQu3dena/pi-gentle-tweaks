@@ -19,7 +19,7 @@ const unknown = (): ChangeSnapshot => ({ kind: "unavailable", reason: "Tool snap
 
 /**
  * Observe explicit write/edit outcomes, never infer ownership from Git status or shell text.
- * The evidence feeds session statistics and names the roots /gentle:changes reads from Git.
+ * The evidence feeds session statistics and names the roots /qs:changes reads from Git.
  */
 export function installSessionChangeCapture(pi: ExtensionAPI, env: NodeJS.ProcessEnv = process.env, resolver: WorktreeResolver = resolveSessionWorktree): void {
 	const child = env.GENTLE_PI_AGENTS_CHILD === "1";

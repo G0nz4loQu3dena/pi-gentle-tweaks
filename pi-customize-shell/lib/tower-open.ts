@@ -1,4 +1,4 @@
-// Gentle Tower startup shared by `/gentle:tower` (inside a session) and
+// Gentle Tower startup shared by `/qs:tower` (inside a session) and
 // `gentle-shell tower` (standalone): same hub, same built web app, same
 // localhost-only server with a fresh token, same "new floor" launcher.
 

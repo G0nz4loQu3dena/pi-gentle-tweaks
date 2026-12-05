@@ -89,8 +89,8 @@ function desktopHost(t: test.TestContext, options: { owner?: boolean } = {}) {
 		start() { lifecycle.get("session_start")?.({}, ctx); },
 		shutdown() { lifecycle.get("session_shutdown")?.({}, ctx); },
 		async invoke(method: string, params: Record<string, unknown> = {}, requestId = `request-${method}`) {
-			assert.deepEqual([...commands.keys()].includes("gentle:desktop"), true);
-			await commands.get("gentle:desktop")!.handler(
+			assert.deepEqual([...commands.keys()].includes("qs:desktop"), true);
+			await commands.get("qs:desktop")!.handler(
 				JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }),
 				ctx,
 			);

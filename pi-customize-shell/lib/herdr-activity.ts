@@ -129,7 +129,7 @@ export function herdrDetected(env: NodeJS.ProcessEnv): boolean {
 	return env.HERDR_ENV === "1" && !!env.HERDR_PANE_ID?.trim() && !!env.HERDR_SOCKET_PATH?.trim();
 }
 
-/** Read-only /gentle:doctor guidance; empty outside Herdr. Never touches Herdr config. */
+/** Read-only /qs:doctor guidance; empty outside Herdr. Never touches Herdr config. */
 export function herdrSetupHint(
 	env: NodeJS.ProcessEnv,
 	session: { interactive: boolean; isSocket: (path: string) => boolean },

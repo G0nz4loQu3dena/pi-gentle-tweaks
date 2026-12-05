@@ -67,7 +67,7 @@ const OFFER_WORDINGS = [
 
 /** The one-row offer below the editor: the green offer text in the longest
  * wording that fits, then the [star] button right-aligned like the changes
- * row's /gentle:changes hint, with the shell's shared hover treatment.
+ * row's /qs:changes hint, with the shell's shared hover treatment.
  * Clicking it does exactly what Ctrl+G does. Mouse reports only arrive in
  * fullscreen; elsewhere the chords keep working. */
 function offerRow(theme: HoverTheme, tui: { requestRender(): void }, onStar: () => void): Component & { handleMouse(event: TuiMouseEvent): unknown; dispose(): void } {

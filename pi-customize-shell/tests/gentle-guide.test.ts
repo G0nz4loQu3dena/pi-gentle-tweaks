@@ -8,7 +8,7 @@ import { buildCommandPaletteGroups } from "../lib/command-palette-catalog.ts";
 import { stripAnsi } from "../lib/terminal-theme.ts";
 import { isolatedConfigEnv, keymapsConfigHome, removeIsolatedConfigHomes } from "./isolated-config-home.ts";
 
-// /gentle:guide: a driver.js-style tour. Each step is a popover next to the
+// /qs:guide: a driver.js-style tour. Each step is a popover next to the
 // part of the screen it describes; the agent drives it with the gentle_guide
 // tool and explains each step in the chat, or the user steps through it
 // locally with the arrow keys when no agent is available.
@@ -21,7 +21,7 @@ const ALL = new Set(GUIDE_STEPS.flatMap((step) => step.requires ? [step.requires
 function sample(): GuideStep[] {
 	return [
 		{ id: "welcome", title: "Welcome", body: "Hello there.", region: "center" },
-		{ id: "palette", title: "Command palette", body: "Every command, searchable.", region: "editor", command: "gentle:commands", keymap: "commands" },
+		{ id: "palette", title: "Command palette", body: "Every command, searchable.", region: "editor", command: "qs:commands", keymap: "commands" },
 		{ id: "end", title: "Done", body: "Bye.", region: "center" },
 	];
 }
@@ -31,7 +31,7 @@ test("the tour keeps only steps whose command or tool exists, and starts with a 
 	assert.equal(full[0]!.id, "welcome");
 	assert.equal(full.at(-1)!.id, "end");
 	assert.ok(full.length >= 12, "it covers what Gentle Shell can do");
-	const bare = guideSteps(new Set(["gentle:commands"]));
+	const bare = guideSteps(new Set(["qs:commands"]));
 	assert.deepEqual(bare.map((step) => step.id), ["welcome", "prompt", "palette", "end"]);
 	for (const step of GUIDE_STEPS) assert.ok(step.title && step.body, step.id);
 });
@@ -43,11 +43,11 @@ test("the popover shows the step, its counter, how to try it with its current ke
 	const text = popover.render(56).map(stripAnsi).join("\n");
 	assert.match(text, /Command palette\s+2\/3/);
 	assert.match(text, /Every command, searchable\./);
-	assert.match(text, /Try: \/gentle:commands · alt\+j/);
+	assert.match(text, /Try: \/qs:commands · alt\+j/);
 	assert.match(text, /→ next · ← back · esc end/);
 	for (const line of popover.render(56)) assert.ok(stripAnsi(line).length <= 56, line);
 	const agent = new GuidePopover({ tour, mode: "agent", theme: plainTheme, env: isolatedConfigEnv({}), done: () => {} });
-	assert.match(agent.render(56).map(stripAnsi).join("\n"), /Reply in the chat · \/gentle:guide stop ends/);
+	assert.match(agent.render(56).map(stripAnsi).join("\n"), /Reply in the chat · \/qs:guide stop ends/);
 });
 
 test("locally, arrows and enter move through the steps, and esc or the last step ends the tour", () => {
@@ -88,7 +88,7 @@ function harness(options: { model?: boolean; env?: NodeJS.ProcessEnv } = {}) {
 		registerCommand: (name: string, command: never) => commands.set(name, command),
 		registerTool: (tool: { name: string }) => tools.set(tool.name, tool as never),
 		on: (name: string, handler: never) => handlers.set(name, handler),
-		getCommands: () => [{ name: "gentle:commands" }, { name: "gentle:guide" }],
+		getCommands: () => [{ name: "qs:commands" }, { name: "qs:guide" }],
 		getAllTools: () => [],
 		sendMessage: (message: Record<string, unknown>, sendOptions: Record<string, unknown>) => messages.push({ message, options: sendOptions }),
 	} as unknown as ExtensionAPI;
@@ -117,9 +117,9 @@ function harness(options: { model?: boolean; env?: NodeJS.ProcessEnv } = {}) {
 	return { commands, tools, handlers, messages, overlays, notices, ctx, tui, call };
 }
 
-test("/gentle:guide asks the agent to drive the tour, which shows one step at a time beside the prompt", async () => {
+test("/qs:guide asks the agent to drive the tour, which shows one step at a time beside the prompt", async () => {
 	const h = harness();
-	await h.commands.get("gentle:guide")!.handler("", h.ctx);
+	await h.commands.get("qs:guide")!.handler("", h.ctx);
 	assert.deepEqual(h.messages, [{ message: { customType: "gentle-guide", content: GUIDE_AGENT_REQUEST, display: false }, options: { triggerTurn: true } }]);
 	assert.deepEqual(h.notices, ["Starting the guided tour with the agent…"]);
 	const started = await h.call({ action: "start" });
@@ -143,16 +143,16 @@ test("/gentle:guide asks the agent to drive the tour, which shows one step at a 
 	assert.equal(await h.call({ action: "next" }), 'No tour is running. Call gentle_guide with action "start".');
 });
 
-test("/gentle:guide stop and session shutdown close the popover; starting again replaces it", async () => {
+test("/qs:guide stop and session shutdown close the popover; starting again replaces it", async () => {
 	const h = harness();
 	await h.call({ action: "start" });
 	await h.call({ action: "start" });
 	assert.equal(h.overlays.length, 2);
 	await h.overlays[0]!.settled;
-	await h.commands.get("gentle:guide")!.handler("stop", h.ctx);
+	await h.commands.get("qs:guide")!.handler("stop", h.ctx);
 	await h.overlays[1]!.settled;
 	assert.equal(h.notices.at(-1), "Guided tour ended.");
-	await h.commands.get("gentle:guide")!.handler("stop", h.ctx);
+	await h.commands.get("qs:guide")!.handler("stop", h.ctx);
 	assert.equal(h.notices.at(-1), "No guided tour is running.");
 	await h.call({ action: "start" });
 	h.handlers.get("session_shutdown")!({});
@@ -162,7 +162,7 @@ test("/gentle:guide stop and session shutdown close the popover; starting again 
 test("without a model, or with local, the tour runs locally with the arrow keys", async () => {
 	for (const [model, args] of [[false, ""], [true, "local"]] as const) {
 		const h = harness({ model });
-		const run = h.commands.get("gentle:guide")!.handler(args, h.ctx);
+		const run = h.commands.get("qs:guide")!.handler(args, h.ctx);
 		await new Promise((resolve) => setImmediate(resolve));
 		assert.equal(h.messages.length, 0, "no agent turn");
 		assert.equal(h.overlays[0]!.options().nonCapturing, false, "the popover owns the keys");
@@ -172,7 +172,7 @@ test("without a model, or with local, the tour runs locally with the arrow keys"
 		}
 		await run;
 		assert.equal(h.overlays.length, 3, "welcome, then the prompt below, then back to the center");
-		assert.equal(h.notices.at(-1), "Tour finished. Run /gentle:guide any time to see it again.");
+		assert.equal(h.notices.at(-1), "Tour finished. Run /qs:guide any time to see it again.");
 	}
 });
 
@@ -197,12 +197,12 @@ test("without a terminal the agent still walks the steps in text, and no popover
 });
 
 test("the palette lists the guided tour", () => {
-	const groups = buildCommandPaletteGroups([{ name: "gentle:guide", description: "Tour" }], {});
+	const groups = buildCommandPaletteGroups([{ name: "qs:guide", description: "Tour" }], {});
 	assert.deepEqual(groups.flatMap((group) => group.items.map((item) => [group.title, item.label])), [["Session", "Guided tour of Gentle Shell"]]);
 });
 
 test("a usage error lists the accepted arguments", async () => {
 	const h = harness();
-	await h.commands.get("gentle:guide")!.handler("bogus", h.ctx);
-	assert.equal(h.notices.at(-1), "Usage: /gentle:guide [local|stop]");
+	await h.commands.get("qs:guide")!.handler("bogus", h.ctx);
+	assert.equal(h.notices.at(-1), "Usage: /qs:guide [local|stop]");
 });

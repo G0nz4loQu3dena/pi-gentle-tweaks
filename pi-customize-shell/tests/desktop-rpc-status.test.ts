@@ -21,7 +21,7 @@ import { DesktopStatusBridge } from "../lib/desktop-status-service.ts";
 import { INTERACTIVE_HOST_ENV } from "../lib/rpc-host.ts";
 import { GENTLE_AI_DEV_BINARY_ENV } from "../lib/gentle-ai-binary.ts";
 
-// get_status: the facts `/gentle:status` prints, read through the owner's
+// get_status: the facts `/qs:status` prints, read through the owner's
 // versioned service in `extensions/gentle-ai.ts`, without paths, command hints,
 // or display text.
 
@@ -90,7 +90,7 @@ test("the Desktop transport advertises get_status once and no new event", async 
 	const widgets: string[] = [];
 	const host = { mode: "rpc", cwd: "/x", sessionManager: { getCwd: () => "/x", getSessionId: () => "s", getEntries: () => [] }, ui: { setWidget(_k: string, lines: string[]) { widgets.push(...lines); } } };
 	for (const handler of handlers.get("session_start") ?? []) handler({}, host);
-	await commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "cap", method: "capabilities", params: {} }), host);
+	await commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "cap", method: "capabilities", params: {} }), host);
 	const data = JSON.parse(widgets.at(-1)!).data;
 	assert.equal(data.methods.filter((method: string) => method === "get_status").length, 1);
 	assert.deepEqual(data.events, ["config_changed", "permission_mode_changed", "rate_limit", "design_canvas", "jobs_update", "profile_applied", "agents_update", "review_mode_changed", "profile_binding_changed", "telemetry_changed"]);
@@ -109,7 +109,7 @@ test("get_status recomputes severity and drops anything the contract does not na
 		...CLEAN,
 		severity: "info",
 		devBinary: { state: "active", sha256Prefix: "0123456789abcdef", path: "C:\\Users\\x\\gentle-ai.exe" },
-		assets: { ...CLEAN.assets, review: { stale: 2, userOverrides: 0, activeAgentOverrides: 0, hint: "/gentle:install-review --force" } },
+		assets: { ...CLEAN.assets, review: { stale: 2, userOverrides: 0, activeAgentOverrides: 0, hint: "/qs:install-review --force" } },
 		modelConfig: { global: "present", routing: "invalid", path: "/home/x/.pi/models.json" },
 	};
 	const outcome = await bridgeOver(fakeOwner(() => ({ kind: "status", status: status as never })).pi).handle("get_status", {});
@@ -159,7 +159,7 @@ test("a reset during the read drops its answer", async () => {
 
 // ---- The real owner ----
 
-test("the real gentle-ai owner answers the same facts /gentle:status prints, path-free", async (t) => {
+test("the real gentle-ai owner answers the same facts /qs:status prints, path-free", async (t) => {
 	const root = mkdtempSync(join(tmpdir(), "desktop-rpc-status-"));
 	const configHome = join(root, "config");
 	const agentHome = join(root, "agent");
@@ -187,7 +187,7 @@ test("the real gentle-ai owner answers the same facts /gentle:status prints, pat
 	const outcome = await bridge.handle("get_status", {});
 	assert.ok(outcome?.ok, JSON.stringify(outcome));
 	const data = outcome.data as unknown as DesktopPackageStatus;
-	assert.equal(data.persona, "neutral", "the project persona file wins, as in /gentle:status");
+	assert.equal(data.persona, "neutral", "the project persona file wins, as in /qs:status");
 	assert.deepEqual(data.devBinary, { state: "inactive", sha256Prefix: null });
 	assert.deepEqual(data.modelConfig, { global: "missing", routing: "missing" });
 	assert.ok(data.assets.delegation.stale > 0, "an empty agent home has every managed delegation asset missing");

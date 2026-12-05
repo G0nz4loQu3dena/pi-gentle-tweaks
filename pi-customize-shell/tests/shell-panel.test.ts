@@ -120,7 +120,7 @@ test("the rail Status draws Changes, Review and Integrations with the agent prof
 	const rows = lines.map((line) => line.trimEnd());
 	assert.deepEqual(rows, [
 		edge("▾ CHANGES", "22 files", 48),
-		edge("  +802 −352", "/gentle:changes", 48),
+		edge("  +802 −352", "/qs:changes", 48),
 		"",
 		edge("▾ REVIEW", "needs you", 48),
 		"  Needs your consent",
@@ -140,7 +140,7 @@ test("the rail Status keeps an empty Changes row, hides Review without evidence 
 	const base = { cwd: "/p", branch: null, dirty: undefined, sessionName: undefined, modelId: "m", effort: undefined, contextPercent: null, contextWindow: 0, costTotal: 0, subscription: false, usage: undefined, statuses: [] };
 	const visibility = { changes: true, rdd: true, agents: true, todo: true, usageCost: true, modelDetails: true, contextWarning: true, stats: false };
 	const rows = renderShellSidebarBar(base, plain as never, 40, { density: "compact", visibility }).map((line) => line.trimEnd());
-	assert.deepEqual(rows, [edge("▾ CHANGES", "clean", 40), edge("  no captured changes", "/gentle:changes", 40), edge("▾ INTEGRATIONS", "none", 40), "  no status reported"]);
+	assert.deepEqual(rows, [edge("▾ CHANGES", "clean", 40), edge("  no captured changes", "/qs:changes", 40), edge("▾ INTEGRATIONS", "none", 40), "  no status reported"]);
 	const hidden = renderShellSidebarBar(base, plain as never, 40, { density: "compact", visibility: { ...visibility, changes: false } }).map((line) => line.trimEnd());
 	assert.doesNotMatch(hidden.join("\n"), /CHANGES/);
 });
@@ -227,7 +227,7 @@ test("Integrations explains the permission mode without repeating it", () => {
 
 // Mobile (design/shell-rework/05-mobile.html, 07-many-agents-mobile.html): below
 // the rail breakpoint live work folds into one row above the editor, and
-// /gentle:panel opens the rail's sections as a full-width sheet.
+// /qs:panel opens the rail's sections as a full-width sheet.
 test("the work row shows the current todo, or the agents while they run, with the todo count", () => {
 	const todo = todoWorkSummary(state([["Done", "done"], ["Run the full suite", "in_progress"], ["Next", "pending"]]), plain);
 	assert.deepEqual(todo, { left: "◐ Run the full suite", right: "1/3", rightLabel: "todos" });
@@ -302,7 +302,7 @@ test("a long branch gives way before the context and cost in a phone-width statu
 	assert.match(row, /^ feat\/shell\S*… │ 💥 SUPER-YOLO /, "the branch is clipped and the permission mode stays");
 });
 
-test("the rail Status sections are click targets: headers collapse them and the Changes row opens /gentle:changes", () => {
+test("the rail Status sections are click targets: headers collapse them and the Changes row opens /qs:changes", () => {
 	const model = { ...chromeModel, changes: { files: 2, added: 7, deleted: 3 }, review: undefined };
 	const open = renderShellStatusSections(model, plain as never, 48, undefined, undefined, {});
 	const at = (pattern: RegExp) => open.lines.findIndex((line) => pattern.test(stripAnsi(line)));
@@ -317,7 +317,7 @@ test("the rail Status sections are click targets: headers collapse them and the 
 	const hovered = renderShellStatusSections(model, theme as never, 120, undefined, undefined, { hovered: "changes" }).lines.join("\n");
 	assert.match(hovered, /<warning>▾<\/warning> <warning>\*CHANGES\*<\/warning>/, "a hovered header paints the shared hover role");
 	const hoveredOpen = renderShellStatusSections(model, theme as never, 120, undefined, undefined, { hovered: "open-changes" }).lines.join("\n");
-	assert.match(hoveredOpen, /<warning>\/gentle:changes<\/warning>/, "a hovered Changes row paints its command in the hover role");
+	assert.match(hoveredOpen, /<warning>\/qs:changes<\/warning>/, "a hovered Changes row paints its command in the hover role");
 	assert.deepEqual(renderShellSidebarBar(model, plain as never, 48), open.lines, "renderShellSidebarBar stays the lines of the same render");
 });
 

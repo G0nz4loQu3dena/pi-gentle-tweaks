@@ -409,7 +409,7 @@ function packageAssetAudit(owner: PackageAssetOwner): { stale: number; overrides
 	return { stale, overrides };
 }
 
-/** The counts behind `/gentle:status`'s asset lines, shared with the Desktop status read. */
+/** The counts behind `/qs:status`'s asset lines, shared with the Desktop status read. */
 function packageAssetCounts(cwd: string, owner: PackageAssetOwner): { stale: number; overrides: number; local: number } {
 	return { ...packageAssetAudit(owner), local: localAgentOverrideCount(cwd, owner) };
 }
@@ -420,7 +420,7 @@ function packageAssetDiagnosticLines(cwd: string): string[] {
 		const { stale, overrides, local } = packageAssetCounts(cwd, owner);
 		const lines = [`${stale > 0 ? "warn" : "pass"}: Global ${label} assets stale: ${stale} file(s)`];
 		if (stale > 0) {
-			lines[0] += ` — run /gentle:install-${owner} --force to refresh managed assets`;
+			lines[0] += ` — run /qs:install-${owner} --force to refresh managed assets`;
 		}
 		if (overrides > 0) {
 			lines.push(`info: Global ${label} user overrides: ${overrides} file(s); preserved, not package drift`);
@@ -1369,7 +1369,7 @@ function homeRootedRepository(cwd: string): string | undefined {
  * Best-effort native RDD mode status read for prompt rendering, memoized per
  * cwd for `RDD_STATUS_MEMO_TTL_MS`. Reuses the `reviewMode` STATUS reader
  * (`gentle-ai review mode status --json`, decoded to
- * `NativeReviewModeStatus`) that the `/gentle:review-mode` command also
+ * `NativeReviewModeStatus`) that the `/qs:review-mode` command also
  * calls. Never throws and never hangs past `signal`'s deadline when one is
  * given: an absent binary, a timed-out/aborted process, or a native CLI
  * failure resolves to `undefined` unless the last known status was on.
@@ -3341,7 +3341,7 @@ function legacyProjectModelConfigPath(cwd: string): string {
 
 // bootstrapProfilesFile can activate a profile from a read-only
 // effective-config snapshot without ever writing the global file (e.g.
-// opening /gentle:profiles for the first time). A pinned or active profile is
+// opening /qs:profiles for the first time). A pinned or active profile is
 // a complete routing snapshot (see withOmittedAgentsClearedAsync): omitted
 // agents must inherit. Before the global file exists there is nothing for the
 // "use only the global file" guarantee to read, and falling back to the raw
@@ -4571,7 +4571,7 @@ const ORCHESTRATOR_MODE_EXPLAINER = "◎ inline · ⇄ writer · w switches";
 const ORCHESTRATOR_EXPLAINER_WITH_CONTROLLED = `${ORCHESTRATOR_MODE_EXPLAINER} · c controlled`;
 
 /**
- * `/gentle:profiles` — grouped agents and selected routing detail, profiles as
+ * `/qs:profiles` — grouped agents and selected routing detail, profiles as
  * tabs (◉ this session, ★ default for new sessions, ⌂ this repo). Three buttons
  * decide where routing applies. Model, effort and fallback views replace the
  * body; profile menus and unsaved-change confirmation remain modal.
@@ -6244,7 +6244,7 @@ async function showRoutingTablePanel(
 }
 
 /**
- * Bare `/gentle:profiles` opens the models screen on the profile this
+ * Bare `/qs:profiles` opens the models screen on the profile this
  * repository resolves, after the routing preflight: legacy project overrides
  * migrate and a pinned repository is named before any edit. An unreadable
  * saved routing file does not block the screen; Make default discloses it.
@@ -6270,7 +6270,7 @@ async function openModelsScreen(ctx: ExtensionContext, live: LiveSession): Promi
 	await openProfilesPanelLoop(ctx, live, opensOnLaunch ? launchName : target?.name, authorityAvailable);
 }
 
-/** `/gentle:profiles export-routing`: write the saved global routing to models.export.json. */
+/** `/qs:profiles export-routing`: write the saved global routing to models.export.json. */
 async function exportRoutingCommand(ctx: ExtensionContext): Promise<void> {
 	try {
 		const count = await exportSavedModelConfig(ctx);
@@ -6280,7 +6280,7 @@ async function exportRoutingCommand(ctx: ExtensionContext): Promise<void> {
 	}
 }
 
-/** `/gentle:profiles restore-routing`: replace the saved global routing with models.export.json, then apply it. */
+/** `/qs:profiles restore-routing`: replace the saved global routing with models.export.json, then apply it. */
 async function restoreModelExport(ctx: ExtensionContext): Promise<void> {
 	const restored = await readModelExport(ctx);
 	if (!restored) {
@@ -6315,7 +6315,7 @@ async function restoreModelExport(ctx: ExtensionContext): Promise<void> {
 	}
 }
 
-/** The profile bare `/gentle:profiles` preselects in the unified panel, and why it is that one. */
+/** The profile bare `/qs:profiles` preselects in the unified panel, and why it is that one. */
 interface CurrentProfileTarget {
 	name: string;
 	source: "pinned" | "active";
@@ -6445,7 +6445,7 @@ function profilePinScopeNote(cwd: string): string | undefined {
 	const resolution = resolveProfilePin({ cwd, configHome: gentleAiConfigHome() });
 	if (!resolution) return undefined;
 	return sanitizeTerminalText(
-		`This repository pins profile "${resolution.profile}" (${resolution.source} pin at ${resolution.path}), so its subagent launches resolve that profile instead of the global routing. Change or remove it in /gentle:profiles (profile menu ▾ › Use in this repo), or with /gentle:profiles publish <name> for the committed declaration.`,
+		`This repository pins profile "${resolution.profile}" (${resolution.source} pin at ${resolution.path}), so its subagent launches resolve that profile instead of the global routing. Change or remove it in /qs:profiles (profile menu ▾ › Use in this repo), or with /qs:profiles publish <name> for the committed declaration.`,
 	);
 }
 
@@ -7021,7 +7021,7 @@ async function runProfilesPanelAction(
 				ctx.ui.notify(
 					`el Gentleman renamed profile "${result.name}" to "${name}".` +
 						(follow.followed.length > 0 ? `\nUpdated the clone pin: ${follow.followed.map((entry) => sanitizeTerminalText(entry)).join(", ")}.` : "") +
-						(follow.stillDeclared.length > 0 ? `\nThe committed repository declaration ${follow.stillDeclared.map((entry) => sanitizeTerminalText(entry)).join(", ")} still names "${result.name}"; run /gentle:profiles publish ${name} to republish it.` : ""),
+						(follow.stillDeclared.length > 0 ? `\nThe committed repository declaration ${follow.stillDeclared.map((entry) => sanitizeTerminalText(entry)).join(", ")} still names "${result.name}"; run /qs:profiles publish ${name} to republish it.` : ""),
 					"info",
 				);
 				report.status = `Profile "${result.name}" renamed to "${name}".`;
@@ -7053,7 +7053,7 @@ async function runProfilesPanelAction(
 			}
 			if (namedLayers.length > 0) {
 				ctx.ui.notify(
-					`Profile "${result.name}" is pinned for this repository (${namedLayers.join(" and ")}). Remove the pin first (profile menu ▾ › Stop using in this repo for the clone pin, /gentle:profiles publish <name> for the declaration), then delete it.`,
+					`Profile "${result.name}" is pinned for this repository (${namedLayers.join(" and ")}). Remove the pin first (profile menu ▾ › Stop using in this repo for the clone pin, /qs:profiles publish <name> for the declaration), then delete it.`,
 					"warning",
 				);
 				return file;
@@ -7128,7 +7128,7 @@ async function runProfilesPanelAction(
 					].join("\n")
 					: [
 						`el Gentleman declared profile "${result.name}" for this worktree in ${sanitizeTerminalText(pinPath)}.`,
-						`Subagent launches resolve it at launch. Commit the file to share the routing; a local pin takes precedence over it. Run /gentle:profiles publish ${result.name} again to remove the declaration.`,
+						`Subagent launches resolve it at launch. Commit the file to share the routing; a local pin takes precedence over it. Run /qs:profiles publish ${result.name} again to remove the declaration.`,
 					].join("\n") + sharingNote,
 				"info",
 			);
@@ -7196,11 +7196,11 @@ async function runProfilesPanelAction(
 	}
 }
 
-/** `/gentle:profiles`: seed or open the store, then loop the panel over one action at a time until it closes. */
-const PROFILES_COMMAND_USAGE = "Usage: /gentle:profiles [export <name> | import | publish <name> | export-routing | restore-routing | clear]";
+/** `/qs:profiles`: seed or open the store, then loop the panel over one action at a time until it closes. */
+const PROFILES_COMMAND_USAGE = "Usage: /qs:profiles [export <name> | import | publish <name> | export-routing | restore-routing | clear]";
 
 /**
- * `/gentle:profiles` opens the models screen. File operations live in
+ * `/qs:profiles` opens the models screen. File operations live in
  * subcommands rather than on the screen: `clear` ends this session's profile
  * selection, `export <name>` and `import` move a
  * profile through `profiles.export.json`, `publish <name>` toggles the
@@ -7261,7 +7261,7 @@ async function loadProfilesStore(ctx: ExtensionContext): Promise<{ path: string;
 	const read = readProfilesFileResult(path);
 	if (read.status === "invalid") {
 		ctx.ui.notify(
-			`el Gentleman cannot open agent profiles because ${path} is invalid JSON or not a profiles file. Fix or remove the file, then run /gentle:profiles again.`,
+			`el Gentleman cannot open agent profiles because ${path} is invalid JSON or not a profiles file. Fix or remove the file, then run /qs:profiles again.`,
 			"warning",
 		);
 		return undefined;
@@ -7339,7 +7339,7 @@ async function applyDesktopProfile(context: ExtensionContext, live: LiveSession,
 /**
  * The models screen loop: shows one profile's table, runs what the user chose,
  * and reopens with fresh store, binding, and pin state; a tab switch stays on
- * the open screen instead. Bare `/gentle:profiles` passes the profile this
+ * the open screen instead. Bare `/qs:profiles` passes the profile this
  * repository resolves so it is the tab on screen. Every
  * outcome is reported on the screen's feedback line, because notifications stay
  * hidden behind the fullscreen overlay until it closes.
@@ -7434,7 +7434,7 @@ async function openProfilesPanelLoop(
 				draftOverride = undefined;
 			}
 			if (selectedName === undefined) {
-				ctx.ui.notify("el Gentleman has no profiles left. Run /gentle:profiles again to seed one from the routing in effect.", "info");
+				ctx.ui.notify("el Gentleman has no profiles left. Run /qs:profiles again to seed one from the routing in effect.", "info");
 				return;
 			}
 			const shown = selectedName;
@@ -7632,7 +7632,7 @@ function startupStateText(startup: SessionProfileStartupState): string {
 }
 
 /**
- * Desktop `clear_profile_binding`: the same owner action as `/gentle:profiles
+ * Desktop `clear_profile_binding`: the same owner action as `/qs:profiles
  * clear`, behind the apply gate, with its notices recorded instead of shown.
  * The outcome is read from the binding store, not from notice text: any
  * owner warning is `not_cleared` (even when the store moved, as after a failed
@@ -7659,7 +7659,7 @@ async function clearDesktopSessionProfile(context: ExtensionContext): Promise<{ 
 }
 
 /**
- * `/gentle:profiles clear`: go back to the startup state when it is known
+ * `/qs:profiles clear`: go back to the startup state when it is known
  * (gentle-shell#2742, section 3), else append a legacy clear record, and publish
  * only the returned state. Never-bound, already-cleared and startup sessions
  * write nothing; an unreadable record is the recovery case and is replaced.
@@ -7785,7 +7785,7 @@ function notifySessionProfileProblem(ctx: ExtensionContext): void {
 	const where = `${sanitizeTerminalText(file)} entry ${state.entryIndex ?? "?"}${state.lineNumber === undefined ? "" : ` (line ${state.lineNumber})`}`;
 	const kind = state.status === "invalid" ? "invalid" : "from a newer version";
 	ctx.ui.notify(
-		`el Gentleman: the session profile record at ${where} is ${kind}. Subagent launches are blocked until it is replaced. Select a profile with Enter or run /gentle:profiles clear.`,
+		`el Gentleman: the session profile record at ${where} is ${kind}. Subagent launches are blocked until it is replaced. Select a profile with Enter or run /qs:profiles clear.`,
 		"warning",
 	);
 }
@@ -8395,9 +8395,9 @@ const REVIEW_MODE_DISABLED_OUTCOME = "review-mode-disabled";
 // still names `global`, the only scope that can turn reviews on explicitly.
 // Leaving this undefined would hand that state a dead end.
 function reviewModeContinuation(source: NativeReviewModeSource): string | undefined {
-	if (source === NATIVE_REVIEW_MODE_SOURCE.CLONE_LOCAL) return "Run `gentle-ai review mode enable --scope=global` if global RDD is still off, then run /gentle:review-mode enable to clear this clone-local override.";
-	if (source === NATIVE_REVIEW_MODE_SOURCE.GLOBAL) return "Run `gentle-ai review mode enable --scope=global` to turn reviews back on; /gentle:review-mode enable only clears the clone-local setting, which cannot override a global off.";
-	return "RDD is on by default, but this install could not resolve the review mode and failed closed to off. Run `gentle-ai review mode status` to see why, or `gentle-ai review mode enable --scope=global` to turn reviews on explicitly. /gentle:review-mode enable only clears a clone-local override and cannot enable global RDD.";
+	if (source === NATIVE_REVIEW_MODE_SOURCE.CLONE_LOCAL) return "Run `gentle-ai review mode enable --scope=global` if global RDD is still off, then run /qs:review-mode enable to clear this clone-local override.";
+	if (source === NATIVE_REVIEW_MODE_SOURCE.GLOBAL) return "Run `gentle-ai review mode enable --scope=global` to turn reviews back on; /qs:review-mode enable only clears the clone-local setting, which cannot override a global off.";
+	return "RDD is on by default, but this install could not resolve the review mode and failed closed to off. Run `gentle-ai review mode status` to see why, or `gentle-ai review mode enable --scope=global` to turn reviews on explicitly. /qs:review-mode enable only clears a clone-local override and cannot enable global RDD.";
 }
 
 // Names the situation before the mechanism, then the mechanism, mirroring
@@ -12438,7 +12438,7 @@ export interface GentleAiRuntimeDependencies {
 	// and the real detached child_process spawn run.
 	resolveTelemetryTriggerBinary?: () => string;
 	telemetryTriggerSpawn?: TelemetryTriggerSpawn;
-	// Test-only seam for the foreground `/gentle:telemetry` slash command's
+	// Test-only seam for the foreground `/qs:telemetry` slash command's
 	// bounded exec; production leaves this undefined and uses the real node
 	// exec-file adapter shared with the rest of the extension.
 	telemetryExecFileAdapter?: ExecFileAdapter;
@@ -13264,7 +13264,7 @@ function createGentleAiExtensionForTesting(
 			const modelResult = await applySavedModelConfig(ctx);
 			if (ctx.hasUI && modelResult.invalidPath) {
 				ctx.ui.notify(
-					`el Gentleman skipped model config because ${modelResult.invalidPath} is invalid JSON or not an object. Fix or remove the file, then run /gentle:profiles again.`,
+					`el Gentleman skipped model config because ${modelResult.invalidPath} is invalid JSON or not an object. Fix or remove the file, then run /qs:profiles again.`,
 					"warning",
 				);
 				return;
@@ -13751,7 +13751,7 @@ function createGentleAiExtensionForTesting(
 
 	for (const owner of ["delegation", "review"] as const) {
 		const label = owner;
-		pi.registerCommand(`gentle:install-${owner}`, {
+		pi.registerCommand(`qs:install-${owner}`, {
 			description: `Repair or refresh only global Gentle AI ${label} assets.`,
 			handler: async (args, ctx) => {
 				const force = args.includes("--force");
@@ -13764,7 +13764,7 @@ function createGentleAiExtensionForTesting(
 		});
 	}
 
-	pi.registerCommand("gentle:profiles", {
+	pi.registerCommand("qs:profiles", {
 		description: "Open the models screen (profiles as tabs). Subcommands: export <name>, import, publish <name>, export-routing, restore-routing, clear.",
 		handler: async (args, ctx) => {
 			await handleProfilesCommand(ctx, pi, typeof args === "string" ? args : "");
@@ -13794,7 +13794,7 @@ function createGentleAiExtensionForTesting(
 		}
 	});
 
-	pi.registerCommand("gentle:persona", {
+	pi.registerCommand("qs:persona", {
 		description: "Switch el Gentleman persona between gentleman and neutral.",
 		handler: async (_args, ctx) => {
 			await handlePersonaCommand(ctx);
@@ -13836,7 +13836,7 @@ function createGentleAiExtensionForTesting(
 		};
 	};
 
-	pi.registerCommand("gentle:dev-binary", {
+	pi.registerCommand("qs:dev-binary", {
 		description: "Register, inspect, or clear the persistent Gentle AI dev-binary override (status | <absolute path> | off). Unpinned, field-test only.",
 		handler: async (args, ctx) => {
 			const argument = args.trim();
@@ -13861,7 +13861,7 @@ function createGentleAiExtensionForTesting(
 		},
 	});
 
-	pi.registerCommand("gentle:doctor", {
+	pi.registerCommand("qs:doctor", {
 		description: "Run read-only Gentle AI diagnostics for this Pi workspace.",
 		handler: async (_args, ctx) => {
 			const assetLines = packageAssetDiagnosticLines(ctx.cwd);
@@ -13880,7 +13880,7 @@ function createGentleAiExtensionForTesting(
 				"pass: Sensitive-path guard active for read/write/edit tools",
 				`${engramActive ? "pass" : "warn"}: Engram memory tools ${engramActive ? "active" : "not active in this session"}`,
 				...(devBinary.state === "active" ? [`warn: ${devBinary.line}`] : []),
-				...(devBinary.state === "invalid" ? [`fail: ${devBinary.line}`, "remedy: fix the dev binary override or clear it with /gentle:dev-binary off (or unset GENTLE_PI_GENTLE_AI_DEV_BINARY)"] : []),
+				...(devBinary.state === "invalid" ? [`fail: ${devBinary.line}`, "remedy: fix the dev binary override or clear it with /qs:dev-binary off (or unset GENTLE_PI_GENTLE_AI_DEV_BINARY)"] : []),
 			];
 			if (modelConfig.status === "invalid") {
 				lines.push(`remedy: fix or remove ${modelConfig.path}`);
@@ -13896,12 +13896,12 @@ function createGentleAiExtensionForTesting(
 		},
 	});
 
-	pi.registerCommand("gentle:review-session-permission", {
+	pi.registerCommand("qs:review-session-permission", {
 		description: "Show or revoke the process-memory review permission for this exact Pi session and Git repository (status|revoke).",
 		handler: async (args, ctx) => {
 			const subAction = args.trim().length === 0 ? "status" : args.trim();
 			if (subAction !== "status" && subAction !== "revoke") {
-				ctx.ui.notify(`Unknown /gentle:review-session-permission sub-action "${subAction}". Use status or revoke.`, "warning");
+				ctx.ui.notify(`Unknown /qs:review-session-permission sub-action "${subAction}". Use status or revoke.`, "warning");
 				return;
 			}
 			if (subAction === "revoke") {
@@ -13915,12 +13915,12 @@ function createGentleAiExtensionForTesting(
 				return;
 			}
 			ctx.ui.notify(hasReviewSessionPermission(identity)
-				? "Reviews are allowed for this Pi session and Git repository. Use /gentle:review-session-permission revoke to ask again."
+				? "Reviews are allowed for this Pi session and Git repository. Use /qs:review-session-permission revoke to ask again."
 				: "Reviews are not pre-authorized for this Pi session; each medium- or high-risk candidate asks normally.", "info");
 		},
 	});
 
-	pi.registerCommand("gentle:status-timing", {
+	pi.registerCommand("qs:status-timing", {
 		description: "Arm session-only timing for the next authorized STATUS-bearing tool call, clear it, or show the last summary (enable|disable|show). Never invokes or retries STATUS.",
 		handler: async (args, ctx) => { statusTiming.command(args, ctx); },
 	});
@@ -14058,23 +14058,23 @@ function createGentleAiExtensionForTesting(
 		(payload as { respond: (value: RddModeControl) => void }).respond(control);
 	});
 
-	pi.registerCommand("gentle:rdd", {
+	pi.registerCommand("qs:rdd", {
 		description: "Open the interactive RDD selector for this repository or an explicitly named machine-wide change.",
 		handler: async (args, ctx) => {
 			if (args.trim()) {
-				ctx.ui.notify("Use /gentle:rdd without arguments to open the interactive selector. RDD unchanged.", "warning");
+				ctx.ui.notify("Use /qs:rdd without arguments to open the interactive selector. RDD unchanged.", "warning");
 				return;
 			}
 			await openRddSelector(ctx);
 		},
 	});
 
-	pi.registerCommand("gentle:review-mode", {
+	pi.registerCommand("qs:review-mode", {
 		description: "Show or set the Gentle AI receipt-driven development kill switch (status|enable|disable). Every sub-action is user-initiated only; Pi automation never toggles it.",
 		handler: async (args, ctx) => {
 			const subAction = args.trim().length === 0 ? NATIVE_REVIEW_MODE_OPERATION.STATUS : args.trim();
 			if (subAction !== NATIVE_REVIEW_MODE_OPERATION.STATUS && subAction !== NATIVE_REVIEW_MODE_OPERATION.ENABLE && subAction !== NATIVE_REVIEW_MODE_OPERATION.DISABLE) {
-				ctx.ui.notify(`Unknown /gentle:review-mode sub-action "${subAction}". Use status, disable, or enable.`, "warning");
+				ctx.ui.notify(`Unknown /qs:review-mode sub-action "${subAction}". Use status, disable, or enable.`, "warning");
 				return;
 			}
 			if (nativeReviewCli?.reviewMode === undefined) {
@@ -14094,7 +14094,7 @@ function createGentleAiExtensionForTesting(
 				// that, and name the global-scope command that resolves it.
 				const requested = subAction === NATIVE_REVIEW_MODE_OPERATION.ENABLE ? "on" : subAction === NATIVE_REVIEW_MODE_OPERATION.DISABLE ? "off" : result.status.effective;
 				if (result.status.effective !== requested) {
-					ctx.ui.notify(`${report}\nThat did not turn reviews back on: /gentle:review-mode enable only clears a clone-local override, which cannot override a global off. Run \`gentle-ai review mode enable --scope=global\` to turn them back on.`, "warning");
+					ctx.ui.notify(`${report}\nThat did not turn reviews back on: /qs:review-mode enable only clears a clone-local override, which cannot override a global off. Run \`gentle-ai review mode enable --scope=global\` to turn them back on.`, "warning");
 					return;
 				}
 				ctx.ui.notify(report, "info");
@@ -14111,7 +14111,7 @@ function createGentleAiExtensionForTesting(
 	// Desktop's get_review_mode/set_review_mode (#3324) reach this same switch
 	// through a versioned, adapter-shaped seam: every read and write goes
 	// through executeReviewMode and the native adapter, exactly like
-	// /gentle:review-mode. The Desktop bridge owns the confirmation step; this
+	// /qs:review-mode. The Desktop bridge owns the confirmation step; this
 	// owner only reads (bounded, fail closed) and writes then re-reads. Raw
 	// native errors never leave: they are classified as unavailable (gentle-ai
 	// missing or the command unsupported), unknown, or failed. Subagent
@@ -14172,7 +14172,7 @@ function createGentleAiExtensionForTesting(
 	});
 
 	// Desktop get/set_background_subagents: the same resolution and the same
-	// global writer as `/gentle:background-subagents`. The bridge asks the user
+	// global writer as `/qs:background-subagents`. The bridge asks the user
 	// to confirm before it calls `write`, so the switch stays user-initiated.
 	if (typeof pi.events?.on === "function") pi.events.on(DESKTOP_BACKGROUND_SUBAGENTS_SERVICE_CHANNEL, (payload: unknown) => {
 		if (!payload || typeof payload !== "object") return;
@@ -14218,7 +14218,7 @@ function createGentleAiExtensionForTesting(
 		}
 	});
 
-	// Desktop `get_status`: the facts `/gentle:status` prints, structured and
+	// Desktop `get_status`: the facts `/qs:status` prints, structured and
 	// path-free. The dev-binary override is resolved but never run (no version
 	// spawn), and its path, the routing file path, and the `--force` hints stay
 	// in the terminal answer.
@@ -14265,12 +14265,12 @@ function createGentleAiExtensionForTesting(
 	// switches, and rate limiting); this command only runs the corresponding
 	// `gentle-ai telemetry <op> --json` in the foreground and relays its
 	// output, so a Pi user never has to leave Pi to check or change it.
-	pi.registerCommand("gentle:telemetry", {
+	pi.registerCommand("qs:telemetry", {
 		description: "Show or change the local Gentle AI telemetry trigger (status|enable|disable|preview); gentle-ai owns the data and the opt-out.",
 		handler: async (args, ctx) => {
 			const subAction = args.trim().length === 0 ? "status" : args.trim();
 			if (subAction !== "status" && subAction !== "enable" && subAction !== "disable" && subAction !== "preview") {
-				ctx.ui.notify(`Unknown /gentle:telemetry sub-action "${subAction}". Use status, enable, disable, or preview.`, "warning");
+				ctx.ui.notify(`Unknown /qs:telemetry sub-action "${subAction}". Use status, enable, disable, or preview.`, "warning");
 				return;
 			}
 			let executable: string;
@@ -14311,11 +14311,11 @@ function createGentleAiExtensionForTesting(
 		},
 	});
 
-	// Mirrors gentle:review-mode: a user-owned switch, never an automated one.
+	// Mirrors qs:review-mode: a user-owned switch, never an automated one.
 	// It matters more here than there, because this policy governs whether
 	// background subagents may be launched at all, so nothing in Pi may write
 	// it. The only writer is this handler, reached only by explicit invocation.
-	pi.registerCommand("gentle:background-subagents", {
+	pi.registerCommand("qs:background-subagents", {
 		description: "Show or set the managed background-subagents policy; no argument opens a selectable menu (status|enable|disable). Every sub-action is user-initiated only; Pi automation never toggles it.",
 		// No argument opens a selectable menu when an interactive UI is present;
 		// headless callers and fakes without ui.select keep the status fallback.
@@ -14327,7 +14327,7 @@ function createGentleAiExtensionForTesting(
 				subAction = selected;
 			}
 			if (subAction !== "status" && subAction !== "enable" && subAction !== "disable") {
-				ctx.ui.notify(`Unknown /gentle:background-subagents sub-action "${subAction}". Use status, enable, or disable.`, "warning");
+				ctx.ui.notify(`Unknown /qs:background-subagents sub-action "${subAction}". Use status, enable, or disable.`, "warning");
 				return;
 			}
 			try {
@@ -14343,7 +14343,7 @@ function createGentleAiExtensionForTesting(
 		},
 	});
 
-	pi.registerCommand("gentle:status", {
+	pi.registerCommand("qs:status", {
 		description: "Show Gentle AI package status for this project.",
 		handler: async (_args, ctx) => {
 			const assetLines = packageAssetDiagnosticLines(ctx.cwd);

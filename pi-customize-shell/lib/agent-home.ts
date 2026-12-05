@@ -12,7 +12,7 @@ export function resolveGentlePiAgentHome(env: NodeJS.ProcessEnv = process.env): 
 
 // The Gentle AI config directory outside `~/.pi/agent`: everything the extension
 // commands own lives here. It is defined once because the launch-time profile pin
-// resolver reads the same profiles store the `/gentle:profiles` panel writes, and
+// resolver reads the same profiles store the `/qs:profiles` panel writes, and
 // two spellings of the override would silently read two different stores.
 // A bundled Gentle Shell keeps it inside its prefix (S9, bundledGentlePiConfigHome),
 // the standalone launcher's isolated home next to its agent dir (#2201). The rule

@@ -1,4 +1,4 @@
-// The persona switch (`/gentle:persona`): one global file in the Gentle config
+// The persona switch (`/qs:persona`): one global file in the Gentle config
 // home and an optional project override at `.pi/gentle-ai/persona.json`. This
 // module is the single owner of reading and writing both; `extensions/gentle-ai.ts`
 // and the Desktop `persona` config store use it.

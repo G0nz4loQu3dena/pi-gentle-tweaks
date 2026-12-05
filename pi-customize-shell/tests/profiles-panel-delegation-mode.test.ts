@@ -13,7 +13,7 @@ import { resetSessionProfileBindingsForTesting } from "../lib/session-profile-bi
 import { stripAnsi } from "../lib/terminal-theme.ts";
 
 // ---------------------------------------------------------------------------
-// /gentle:profiles exposes the per-profile orchestrator mode (full delegation
+// /qs:profiles exposes the per-profile orchestrator mode (full delegation
 // mode S5) through a panel draft: `w` toggles the shown profile, every commit
 // path (save, use-session) carries it, and the loop persists it with the
 // routing in one atomic write.

@@ -94,7 +94,7 @@ test("S10: scratch outside the worktree is removed after use", () => {
 	// Session scratch and artifact ledger: the runtime owns the parent session's
 	// TMPDIR (subagent TMPDIRs nest under it) and records clones and worktrees,
 	// so the writer rule points at the command instead of a model cleanup step.
-	containsAll(writer, ["The runtime owns session scratch", "`/gentle:scratch` lists or cleans recorded clones and worktrees"], "writer runtime-owned cleanup");
+	containsAll(writer, ["The runtime owns session scratch", "`/qs:scratch` lists or cleans recorded clones and worktrees"], "writer runtime-owned cleanup");
 	// The verifier's mktemp copy lives in its own TMPDIR, which the runner removes.
 	const verification = read("assets/orchestrator-verification.md");
 	containsAll(verification, ["the runtime removes each subagent's own TMPDIR, which holds that copy"], "verification runtime cleanup");

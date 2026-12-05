@@ -13,7 +13,7 @@ import { resetSessionProfileBindingsForTesting } from "../lib/session-profile-bi
 import { stripAnsi } from "../lib/terminal-theme.ts";
 
 // ---------------------------------------------------------------------------
-// controlled-engineering S4: `/gentle:profiles` toggles Controlled Engineering
+// controlled-engineering S4: `/qs:profiles` toggles Controlled Engineering
 // on the shown profile and saves it with the profile, the same way as the
 // orchestrator mode: `c` drafts it, save and use-session carry it, and the
 // loop persists it beside the routing in one write.

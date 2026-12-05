@@ -20,7 +20,7 @@
 // submitted (steering while the agent works, as Enter does in the TUI), never
 // while a question, prompt or consent is open, and only for plain text, prompt
 // templates and skills: pi's built-in commands, extension commands (TUI code
-// with their own authority, /gentle:mode among them) and `!` shell lines stay
+// with their own authority, /qs:mode among them) and `!` shell lines stay
 // in that session's terminal. `answer_question { via: "session" }` answers an
 // ask tool question through the tool's own handle (lib/desktop-feed-answers.ts)
 // under the same rules as the key path.
@@ -36,7 +36,7 @@
 //
 // S12: `refresh_usage` is the TUI usage panel's `r` (the usage owner's forced
 // refresh, as desktop RPC `refresh_subscription_usage`), and `apply_profile` is
-// /gentle:profiles' "Use in this session" (its own apply, as desktop RPC
+// /qs:profiles' "Use in this session" (its own apply, as desktop RPC
 // `apply_profile` with mode `session`; never the global default). A profile
 // changes which models the agent and its subagents run, so, like an escalation,
 // it is refused when its file was written while the session could act.
@@ -312,7 +312,7 @@ export interface DesktopActionOwners {
 	answerQuestion?(toolCallId: string, answer: { option?: number; text?: string }): boolean;
 	/** The usage owner's forced refresh (the TUI panel's r), for the whole scope or one provider (S12). */
 	refreshUsage?(provider: string | undefined): Promise<DesktopRpcOutcome | undefined>;
-	/** /gentle:profiles' "Use in this session" through its own apply (S12). */
+	/** /qs:profiles' "Use in this session" through its own apply (S12). */
 	applyProfile?(name: string, confirmation: string | undefined): Promise<DesktopRpcOutcome | undefined>;
 }
 
@@ -461,7 +461,7 @@ export async function runDesktopAction(action: DesktopAction, owners: DesktopAct
 				if (!owners.refreshUsage) return NO_OWNER;
 				return fromOwner(await owners.refreshUsage(action.args.provider as string | undefined));
 			case "apply_profile":
-				// Same as /gentle:profiles in the TUI: allowed while the session works; the owner decides.
+				// Same as /qs:profiles in the TUI: allowed while the session works; the owner decides.
 				if (!owners.applyProfile) return NO_OWNER;
 				return fromOwner(await owners.applyProfile(action.args.name as string, action.args.confirmation as string | undefined));
 		}

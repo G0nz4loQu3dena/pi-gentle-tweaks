@@ -5,7 +5,7 @@
 // (`resolveSessionProfile`), so the answer always agrees with what a launch
 // would do, including a binding chosen in the terminal or restored on resume.
 // The event follows every write to the binding store
-// (`observeSessionProfileBindings`). The clear is the `/gentle:profiles clear`
+// (`observeSessionProfileBindings`). The clear is the `/qs:profiles clear`
 // owner action, reached through the profiles owner service.
 //
 // Publishing a profile to the repository is not here: that is the repository

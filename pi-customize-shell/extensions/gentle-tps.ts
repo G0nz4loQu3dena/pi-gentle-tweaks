@@ -46,7 +46,7 @@ export default function (pi: ExtensionAPI) {
 		const elapsedSeconds = elapsedMs / 1000;
 		const tokensPerSecond = output / elapsedSeconds;
 		const message = `TPS ${tokensPerSecond.toFixed(1)} tok/s. out ${output.toLocaleString()}, in ${input.toLocaleString()}, cache r/w ${cacheRead.toLocaleString()}/${cacheWrite.toLocaleString()}, total ${totalTokens.toLocaleString()}, ${elapsedSeconds.toFixed(1)}s`;
-		// Reread on every run: a /gentle:customize toggle applies from the next run
+		// Reread on every run: a /qs:customize toggle applies from the next run
 		// without a reload. Fail open: missing, malformed or unreadable policy keeps
 		// the notification (today's behavior).
 		if (!resolveTpsSettings().settings.enabled) return;

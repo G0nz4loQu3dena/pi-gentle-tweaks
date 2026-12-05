@@ -23,46 +23,46 @@
  * shows the Terminal afterwards); this list never changes it.
  */
 const RPC_CAPABLE_EXTENSION_COMMANDS: ReadonlySet<string> = new Set([
-	// extensions/gentle-ai.ts `gentle:install-${owner}`: installs assets, then notify.
-	"gentle:install-delegation",
-	"gentle:install-review",
-	// extensions/gentle-ai.ts "gentle:persona" -> handlePersonaCommand: ui.select, then notify.
-	"gentle:persona",
-	// extensions/gentle-ai.ts "gentle:dev-binary": status | <path> | off, notify only.
-	"gentle:dev-binary",
-	// extensions/gentle-ai.ts "gentle:status-timing" -> lib/status-timing-diagnostics.ts `command`: notify only.
-	"gentle:status-timing",
-	// extensions/gentle-ai.ts "gentle:rdd" -> openRddSelector: bindRddOwner accepts mode "tui" or "rpc"; ui.select, then notify.
-	"gentle:rdd",
-	// extensions/gentle-ai.ts "gentle:review-mode": status | enable | disable, notify only.
-	"gentle:review-mode",
-	// extensions/gentle-ai.ts "gentle:telemetry": status (default) | enable | disable | preview, runs `gentle-ai telemetry <sub> --json`, notify only.
-	"gentle:telemetry",
-	// extensions/gentle-ai.ts "gentle:background-subagents": ui.select when hasUI (true in RPC), then notify.
-	"gentle:background-subagents",
-	// extensions/gentle-ai.ts "gentle:status": notify only.
-	"gentle:status",
-	// extensions/gentle-design.ts DESIGN_COMMAND_NAME ("gentle:design"): opens the browser canvas,
+	// extensions/gentle-ai.ts `qs:install-${owner}`: installs assets, then notify.
+	"qs:install-delegation",
+	"qs:install-review",
+	// extensions/gentle-ai.ts "qs:persona" -> handlePersonaCommand: ui.select, then notify.
+	"qs:persona",
+	// extensions/gentle-ai.ts "qs:dev-binary": status | <path> | off, notify only.
+	"qs:dev-binary",
+	// extensions/gentle-ai.ts "qs:status-timing" -> lib/status-timing-diagnostics.ts `command`: notify only.
+	"qs:status-timing",
+	// extensions/gentle-ai.ts "qs:rdd" -> openRddSelector: bindRddOwner accepts mode "tui" or "rpc"; ui.select, then notify.
+	"qs:rdd",
+	// extensions/gentle-ai.ts "qs:review-mode": status | enable | disable, notify only.
+	"qs:review-mode",
+	// extensions/gentle-ai.ts "qs:telemetry": status (default) | enable | disable | preview, runs `gentle-ai telemetry <sub> --json`, notify only.
+	"qs:telemetry",
+	// extensions/gentle-ai.ts "qs:background-subagents": ui.select when hasUI (true in RPC), then notify.
+	"qs:background-subagents",
+	// extensions/gentle-ai.ts "qs:status": notify only.
+	"qs:status",
+	// extensions/gentle-design.ts DESIGN_COMMAND_NAME ("qs:design"): opens the browser canvas,
 	// sends the design skill as a user message, or notifies; no TUI component.
-	"gentle:design",
-	// extensions/gentle-shell.ts "gentle:vim": ui.select when hasUI, writes the policy, notify.
-	"gentle:vim",
-	// extensions/gentle-shell.ts "gentle:animations": ui.select when hasUI, writes the policy, notify.
-	"gentle:animations",
-	// extensions/gentle-shell.ts DOUBLE_ESC_CANCEL_COMMAND_NAME ("gentle:double-esc-cancel"): notify only.
-	"gentle:double-esc-cancel",
-	// extensions/gentle-tower.ts "gentle:tower": starts the tower, opens the browser, notify.
-	"gentle:tower",
-	// extensions/session-scratch.ts "gentle:scratch": list | clean; clean asks ui.confirm when hasUI, then notify.
-	"gentle:scratch",
+	"qs:design",
+	// extensions/gentle-shell.ts "qs:vim": ui.select when hasUI, writes the policy, notify.
+	"qs:vim",
+	// extensions/gentle-shell.ts "qs:animations": ui.select when hasUI, writes the policy, notify.
+	"qs:animations",
+	// extensions/gentle-shell.ts DOUBLE_ESC_CANCEL_COMMAND_NAME ("qs:double-esc-cancel"): notify only.
+	"qs:double-esc-cancel",
+	// extensions/gentle-tower.ts "qs:tower": starts the tower, opens the browser, notify.
+	"qs:tower",
+	// extensions/session-scratch.ts "qs:scratch": list | clean; clean asks ui.confirm when hasUI, then notify.
+	"qs:scratch",
 	// extensions/skill-registry.ts "skill-registry:refresh": regenerates the registry, notify only.
 	"skill-registry:refresh",
 	// extensions/startup-banner.ts registerBannerCommand / registerToggleCommand / registerColorCommand:
 	// ui.select (or a direct toggle), writes the banner config, notify.
-	"gentle:banner",
-	"gentle:toggle-rose",
-	"gentle:toggle-text-logo",
-	"gentle:banner-color",
+	"qs:banner",
+	"qs:toggle-rose",
+	"qs:toggle-text-logo",
+	"qs:banner-color",
 ]);
 
 /** Whether a registry extension command is declared to work from an RPC client (undeclared: false). */

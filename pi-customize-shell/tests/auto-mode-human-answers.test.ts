@@ -39,7 +39,7 @@ for (const toolName of ["ask_user_choice", "ask_user_question"] as const) {
    for(const hook of hooks.get(name)??[]){const next=await hook(event,ctx);if(next!==undefined)output=next;}
    return output;
   };
-  await commands.get("gentle:mode").handler("auto",ctx);
+  await commands.get("qs:mode").handler("auto",ctx);
   await emit("input",{source:"interactive",text:"Inspect only; ask before editing."});
   manager.appendMessage({role:"user",content:"Inspect only; ask before editing.",timestamp:1});
   const action={toolName:"write",toolCallId:"edit",input:{path:join(root,"source.ts"),content:"x"}};

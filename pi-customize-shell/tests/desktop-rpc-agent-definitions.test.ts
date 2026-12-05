@@ -75,7 +75,7 @@ function harness(t: test.TestContext, location: AgentDefinitionsLocationFactory)
 	return {
 		widgets,
 		invoke(requestId: string, params: Record<string, unknown>, method = "list_agent_definitions") {
-			return commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
+			return commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
 		},
 		last() { return JSON.parse(widgets.at(-1)!); },
 	};
@@ -129,7 +129,7 @@ test("list_agent_definitions answers the discovered agents, subagent defaults, a
 	assert.equal(raw.includes("extreme"), false, "no problem text crosses");
 });
 
-test("list_agent_definitions covers the /gentle:profiles roots: built-in package agents, ~/.agents, and <cwd>/.agents, each with its source", async (t) => {
+test("list_agent_definitions covers the /qs:profiles roots: built-in package agents, ~/.agents, and <cwd>/.agents, each with its source", async (t) => {
 	const f = fixture(t);
 	const builtinDir = join(f.root, "package", "agents");
 	for (const dir of [builtinDir, join(f.root, ".agents"), join(f.cwd, ".agents")]) mkdirSync(dir, { recursive: true });

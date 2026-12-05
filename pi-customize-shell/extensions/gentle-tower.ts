@@ -278,7 +278,7 @@ export function createTowerPublisher(pi: ExtensionAPI, options: TowerPublisherOp
 		void opened?.then((s) => s.close()).catch(() => undefined);
 	});
 
-	pi.registerCommand("gentle:tower", {
+	pi.registerCommand("qs:tower", {
 		description: "Open the Gentle Tower: every Gentle Shell session as a floor, in your browser",
 		handler: async (_args, c) => {
 			// Same startup as `gentle-shell tower`: hub, web app, token, presence, new floors.

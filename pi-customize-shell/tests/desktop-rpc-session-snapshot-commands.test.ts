@@ -32,16 +32,16 @@ function input(commands: DesktopFeedInput["commands"]): DesktopFeedInput {
 
 test("S4: the commands section projects `rpc` and keeps `terminal` for every item", () => {
 	const snapshot = buildDesktopFeedSnapshot(input([
-		{ name: "gentle:status", description: "notify only", source: "extension" },
-		{ name: "gentle:panel", description: "ui.custom sheet", source: "extension" },
+		{ name: "qs:status", description: "notify only", source: "extension" },
+		{ name: "qs:panel", description: "ui.custom sheet", source: "extension" },
 		{ name: "third-party:thing", description: "undeclared", source: "extension" },
 		{ name: "review", description: "template", source: "prompt" },
 	]));
 	const { commands } = projectDesktopSessionSections(snapshot, ["commands"]);
 	assert.deepEqual(commands, snapshot.commands, "no separate whitelist drops a field");
 	assert.deepEqual(commands!.items.slice(DESKTOP_FEED_BUILTIN_COMMANDS.length), [
-		{ name: "gentle:status", description: "notify only", args: null, terminal: true, rpc: true, source: "extension" },
-		{ name: "gentle:panel", description: "ui.custom sheet", args: null, terminal: true, rpc: false, source: "extension" },
+		{ name: "qs:status", description: "notify only", args: null, terminal: true, rpc: true, source: "extension" },
+		{ name: "qs:panel", description: "ui.custom sheet", args: null, terminal: true, rpc: false, source: "extension" },
 		{ name: "third-party:thing", description: "undeclared", args: null, terminal: true, rpc: false, source: "extension" },
 		{ name: "review", description: "template", args: null, terminal: false, rpc: true, source: "prompt" },
 	]);

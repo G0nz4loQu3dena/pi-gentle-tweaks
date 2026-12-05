@@ -449,13 +449,13 @@ function desktopHost(
 			lifecycle.get("session_shutdown")?.({}, ctx);
 		},
 		async invoke(method: string, params: Record<string, unknown> = {}, requestId = `request-${method}`) {
-			await commands.get("gentle:desktop")!.handler(
+			await commands.get("qs:desktop")!.handler(
 				JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }),
 				ctx,
 			);
 		},
 		async mode(args: string) {
-			await commands.get("gentle:mode")!.handler(args, ctx);
+			await commands.get("qs:mode")!.handler(args, ctx);
 		},
 		lines(): any[] {
 			return widgets.map((line) => JSON.parse(line));
@@ -654,7 +654,7 @@ test("non-interactive hosts create no watchers and subscribe to no owner", async
 
 // ---- Permission mode changes made outside Desktop RPC ----
 
-test("a /gentle:mode change emits permission_mode_changed with source external", async (t) => {
+test("a /qs:mode change emits permission_mode_changed with source external", async (t) => {
 	const app = desktopHost(t);
 	app.start();
 	await settle();

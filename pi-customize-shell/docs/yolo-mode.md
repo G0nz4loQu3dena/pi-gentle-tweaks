@@ -2,22 +2,22 @@
 
 > 🚀 **Full speed, destructive actions still ask.** YOLO lets the agent implement, commit, push and open PRs within the already authorized task without asking each time, which suits long autonomous runs. Destructive operations still require fresh confirmation; the one exception is recursive removal of the session's own temp scratch (see [Temp scratch removal](#temp-scratch-removal)).
 
-Use `/gentle:yolo` in the interactive primary Pi TUI to choose Normal, Auto, YOLO or Super Yolo for the current session. Select YOLO to stop repeated permission questions for ordinary work **within your already authorized task**. YOLO is **OFF** unless you select it or save YOLO as the user-global default. [Permission modes and global defaults](permission-modes.md) are managed separately from the live-session selection. The active status and a separate editor widget both say **🚀 YOLO ON 🔥 — destructive confirmations remain**, even when Gentle Shell hides its status layout.
+Use `/qs:yolo` in the interactive primary Pi TUI to choose Normal, Auto, YOLO or Super Yolo for the current session. Select YOLO to stop repeated permission questions for ordinary work **within your already authorized task**. YOLO is **OFF** unless you select it or save YOLO as the user-global default. [Permission modes and global defaults](permission-modes.md) are managed separately from the live-session selection. The active status and a separate editor widget both say **🚀 YOLO ON 🔥 — destructive confirmations remain**, even when Gentle Shell hides its status layout.
 
 | Command | Effect |
 | --- | --- |
-| `/gentle:yolo enable` | Select YOLO for this live session and workspace/clone. |
-| `/gentle:yolo disable` | Select Normal immediately and clear the YOLO indicators; saved defaults stay unchanged. |
-| `/gentle:yolo status` | Show YOLO or Super Yolo when active, otherwise **YOLO OFF**, without activating. |
-| `/gentle:yolo` | Choose `normal`, `auto`, `yolo` or `super-yolo` for this session. The menu shows the current mode and a short description of each choice. Cancelling changes nothing; without an interactive primary TUI it reports status instead. |
+| `/qs:yolo enable` | Select YOLO for this live session and workspace/clone. |
+| `/qs:yolo disable` | Select Normal immediately and clear the YOLO indicators; saved defaults stay unchanged. |
+| `/qs:yolo status` | Show YOLO or Super Yolo when active, otherwise **YOLO OFF**, without activating. |
+| `/qs:yolo` | Choose `normal`, `auto`, `yolo` or `super-yolo` for this session. The menu shows the current mode and a short description of each choice. Cancelling changes nothing; without an interactive primary TUI it reports status instead. |
 
 Invalid arguments leave state unchanged.
 
-The Session command palette also includes YOLO. Interactive selection requires an eligible primary TUI, live session identity and identifiable workspace. Outside Git, the canonical workspace directory supplies identity. There is no model-callable activation tool. `/gentle:mode default yolo` optionally saves a trusted user-global default for new primary sessions; `/gentle:mode default normal` removes that elevated default. Neither command changes the current mode.
+The Session command palette also includes YOLO. Interactive selection requires an eligible primary TUI, live session identity and identifiable workspace. Outside Git, the canonical workspace directory supplies identity. There is no model-callable activation tool. `/qs:mode default yolo` optionally saves a trusted user-global default for new primary sessions; `/qs:mode default normal` removes that elevated default. Neither command changes the current mode.
 
 ## Super Yolo
 
-**💥 Super Yolo removes every permission prompt; the only line left is private material.** Select it with `/gentle:yolo` or `/gentle:mode super-yolo`, or save it for new sessions with `/gentle:mode default super-yolo`.
+**💥 Super Yolo removes every permission prompt; the only line left is private material.** Select it with `/qs:yolo` or `/qs:mode super-yolo`, or save it for new sessions with `/qs:mode default super-yolo`.
 
 While it is active:
 
@@ -28,15 +28,15 @@ While it is active:
 - The **sensitive-path guard stays on**: the `read`, `grep`, `find`, `ls`, `write` and `edit` tools refuse `.env` files, `.ssh`, keychains, `*.pem/*.key/*.p12/*.pfx`, `auth.json`, `secrets/` directories and cloud credential files in every mode, Super Yolo included. Also denied: `.npmrc`, `.git-credentials`, `.docker/config.json`, `.kube/config`, `.pypirc`, `.gnupg/`, `.config/gcloud/`, `mcp-auth.json`, `id_rsa`/`id_dsa`/`id_ed25519`/`id_ed25519_sk`/`id_ecdsa` (with any extension, including `id_rsa.md`, except names ending `.pub`), `*.keystore`, `*.jks` and `*.p8`. Public `.pub` names remain allowed unless another rule applies, such as the `.ssh/` directory denial. Requested paths and canonical symlink targets (including existing parents of missing files) are checked; resolution failures deny with a distinct could-not-resolve reason. Canonical in-workspace targets are matched relative to the canonical cwd, without weakening lexical denials. Desktop-folder denials remain. See the [full private-path list](permission-modes.md#private-paths-in-every-mode). A shell command is judged as a whole line, and a sensitive path in it is blocked when the line contains a command that shows, copies, sends, opens, deletes or prints the environment (`cat`, `grep`, `cp`, `tar`, `scp`, `curl`, `git`, `vim`, `rm`, `printenv`, `env`, `xargs` and similar), `cd`/`pushd`, or `.`/`source` (env files excepted); when the path is under `.ssh` and the line contains a program that creates files there (`install`, `touch`, `mkdir`, `ssh-keygen`, `ssh-copy-id`); or when the path is a script rather than a path (`bash -c "true;cat key"`), the first word of a command, or a redirection target (`< .env`, `> .env`). Any other command may hand the file to a program, as in `docker compose --env-file .env.local up` or `ssh -i ~/.ssh/id_ed25519 host`, but a line that uses a secret file and also holds a reader (`docker compose --env-file .env.local logs app | tail -50`) is blocked as a whole: run the parts separately. The identity word of `ssh -i key host …` is exempt from the `.ssh` writer rule only, so `ssh -i key host npm install` passes. `printenv` and `env` are blocked, but not every way of printing the environment is: `export -p`, `declare`, `set` and `echo "$VAR"` after sourcing an env file pass. Other limits: the guard does not see a program not on the list that prints or sends a file, a write into `.ssh` through `docker run -v` or an unlisted program, a reader whose name is assembled at run time (`x=cat; $x .env`), an interpreter that receives the key as an argument, or what a program prints.
 - Code-level catastrophic denies remain: `rm -rf /`, `rm -rf ~`, `--no-preserve-root`, `git reset --hard`, forced clean and force push are blocked without a dialog.
 - `ask_user` tools, provider consent, maintenance/recovery authorization and opaque-token decisions are never automatically answered.
-- `/gentle:yolo status` identifies Super Yolo while it is active, and `/gentle:yolo disable` returns to Normal. Children never inherit Super Yolo; their bounded delegation and child guards are unchanged.
+- `/qs:yolo status` identifies Super Yolo while it is active, and `/qs:yolo disable` returns to Normal. Children never inherit Super Yolo; their bounded delegation and child guards are unchanged.
 
 Super Yolo is deliberate maximum autonomy for a workspace you accept the consequences of. The shell recognition remains lexical, not a sandbox: unrecognized script forms, custom tools and prompt injection can still reach destructive effects, and OS-level isolation remains your real containment boundary.
 
 ## Configuration menu path
 
-1. Open `/gentle:customize` → **Editor**.
+1. Open `/qs:customize` → **Editor**.
 2. Select **YOLO: OFF · session only**, immediately after the Vim enable/disable rows.
-3. Press **Enter** or **Space** to toggle the same permission as `/gentle:yolo`. The row updates to **YOLO: ON · session only**; slash changes and revocation also update an open menu.
+3. Press **Enter** or **Space** to toggle the same permission as `/qs:yolo`. The row updates to **YOLO: ON · session only**; slash changes and revocation also update an open menu.
 
 Navigation, the read-only preview and Escape never grant permission. The preview reminds you that ordinary scoped commits/push/PR are covered, destructive confirmations remain, review consent is unchanged and reload resets the live grant. **UNAVAILABLE** means the live primary owner or eligible session/workspace cannot be used; selecting it cannot activate YOLO.
 
@@ -73,7 +73,7 @@ Anything else keeps asking, including another user's directory, a directory not 
 
 Live permission is held in the extension instance, bound to the exact live SessionManager, session ID and canonical Git common-directory identity, or canonical workspace directory outside Git. Sibling worktrees in one clone may retain it; an unrelated workspace or session identity cannot. Scope loss revokes rather than hiding permission until you return.
 
-Shutdown, **reload** and session replacement revoke live grants and callbacks. New primary session instances may apply a saved global YOLO default; they never restore a grant from transcript entries. An explicit Normal selection wins over that default in the current session. To keep both this session and future sessions in Normal, use `/gentle:yolo disable` and `/gentle:mode default normal`.
+Shutdown, **reload** and session replacement revoke live grants and callbacks. New primary session instances may apply a saved global YOLO default; they never restore a grant from transcript entries. An explicit Normal selection wins over that default in the current session. To keep both this session and future sessions in Normal, use `/qs:yolo disable` and `/qs:mode default normal`.
 
 This is permission guidance and shell-guard defense in depth, **not a sandbox or an all-tools safety guarantee**. Detection only covers recognized command forms; scripts, custom tools and prompt injection can bypass semantic guidance. Tools and extensions retain the operating-system permissions of the process. Trusted SDK callers can invoke command handlers and supply interactive contexts; the human command path is not an OS security boundary against those callers. Use OS/container isolation and narrowly scoped credentials when you need an actual containment boundary.
 

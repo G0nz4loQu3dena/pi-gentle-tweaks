@@ -58,7 +58,7 @@ initTheme("dark");
 
 const resolveWorktree = (path: string) => ({ root: path.startsWith("/repo") || path === "." ? "/repo" : path, commonDir: "/clone/git" });
 // Without GENTLE_PI_CONFIG_HOME the extension reads ~/.pi/gentle-ai, so a
-// developer's persisted preferences (for example /gentle:vim on) would leak into
+// developer's persisted preferences (for example /qs:vim on) would leak into
 // tests. Each instance gets a fresh empty config home unless the test owns one.
 const isolatedConfigHomes: string[] = [];
 after(() => { for (const home of isolatedConfigHomes) rmSync(home, { recursive: true, force: true }); });
@@ -118,12 +118,12 @@ const renderers = new Map<string, MessageRenderer>();
 const FAKE_SOURCE_INFO: SourceInfo = { path: "extensions/gentle-shell.ts", source: "gentle-shell", scope: "project", origin: "top-level" };
 
 const DEFAULT_COMMANDS: SlashCommandInfo[] = [
-	{ name: "gentle:profiles", description: "Configure models", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
-	{ name: "gentle:changes", description: "Browse changes", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
-	{ name: "gentle:status", description: "Show Gentle AI status", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
+	{ name: "qs:profiles", description: "Configure models", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
+	{ name: "qs:changes", description: "Browse changes", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
+	{ name: "qs:status", description: "Show Gentle AI status", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
 	{ name: "skill-registry:refresh", description: "Regenerate the skill registry", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
-	{ name: "gentle:commands", description: "Open the command palette", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
-	{ name: "gentle:not-in-catalog", description: "Not a curated command", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
+	{ name: "qs:commands", description: "Open the command palette", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
+	{ name: "qs:not-in-catalog", description: "Not a curated command", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
 	{ name: "skill:foo", description: "A skill", source: "skill", sourceInfo: FAKE_SOURCE_INFO },
 ];
 
@@ -2475,16 +2475,16 @@ test("visual customization and Vim register once and remain independently discov
 		register(name, registration);
 	}) as typeof pi.registerCommand;
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
-	for (const name of ["gentle:customize", "gentle:vim"]) {
+	for (const name of ["qs:customize", "qs:vim"]) {
 		assert.equal(registrations.filter((registered) => registered === name).length, 1, `${name} must register once`);
 		assert.ok(commands.has(name));
 	}
 	const groups = buildCommandPaletteGroups([...commands].map(([name, value]) => ({ name, description: value.description })), {});
 	const configuration = groups.find((group) => group.title === "Configuration")!;
-	assert.deepEqual(configuration.items.filter((item) => ["gentle:customize", "gentle:vim"].includes(item.command)).map((item) => item.command), ["gentle:customize", "gentle:vim"]);
+	assert.deepEqual(configuration.items.filter((item) => ["qs:customize", "qs:vim"].includes(item.command)).map((item) => item.command), ["qs:customize", "qs:vim"]);
 	const { ctx, ui, overlayReady } = fakeContext();
-	await commands.get("gentle:vim")!.handler("enable", ctx);
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	await commands.get("qs:vim")!.handler("enable", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(ui.overlayView!.render(90).some((row) => /Animations\s+● quality/.test(row)));
 	ui.overlayView!.handleInput("\x1b");
@@ -2492,12 +2492,12 @@ test("visual customization and Vim register once and remain independently discov
 	assert.equal(JSON.parse(readFileSync(join(home, "vim.json"), "utf8")).policy, "on");
 });
 
-test("/gentle:customize forwards a mouse click through its command overlay", async (t) => {
+test("/qs:customize forwards a mouse click through its command overlay", async (t) => {
 	const home = scopedDoubleEscCancelConfigHome(t);
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	const view = ui.overlayView as unknown as { render(width: number): string[]; handleMouse(event: TuiMouseEvent): { handled?: boolean } | undefined; handleInput(data: string): void };
 	try {
@@ -2512,7 +2512,7 @@ test("/gentle:customize forwards a mouse click through its command overlay", asy
 	} finally { view.handleInput("\x1b"); await pending; }
 });
 
-test("/gentle:customize has a Keymaps category that saves a key and reloads on request", async () => {
+test("/qs:customize has a Keymaps category that saves a key and reloads on request", async () => {
 	const home = mkdtempSync(join(tmpdir(), "gentle-shell-keymaps-"));
 	isolatedConfigHomes.push(home);
 	const { pi, commands } = fakePi();
@@ -2520,7 +2520,7 @@ test("/gentle:customize has a Keymaps category that saves a key and reloads on r
 	const { ctx, ui, overlayReady } = fakeContext();
 	let reloads = 0;
 	(ctx as unknown as { reload(): Promise<void> }).reload = async () => { reloads += 1; };
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	const view = ui.overlayView as unknown as { render(width: number): string[]; handleInput(data: string): void; focus(label: string): boolean };
 	assert.ok(view.focus("Command palette: alt+k"));
@@ -2545,7 +2545,7 @@ test(`actual Pi ${INSTALLED_PI} enables a live prompt and enters NORMAL without 
  const { ctx, ui } = fakeContext();
  const editor = installedPrompt(ctx, ui, handlers);
  editor.setText("hello");
- await commands.get("gentle:vim")!.handler("enable", ctx);
+ await commands.get("qs:vim")!.handler("enable", ctx);
  editor.handleInput("\x1b");
  assert.equal(editor.getText(), "hello");
  assert.match(editor.render(60).join("\n"), /NORMAL/);
@@ -2565,7 +2565,7 @@ test("vim command distinguishes persisted preference from rejected live editor a
  const editor = installedPrompt(ctx, ui, handlers);
  try {
   editor.setText("draft");
-  await commands.get("gentle:vim")!.handler("enable", ctx);
+  await commands.get("qs:vim")!.handler("enable", ctx);
   assert.equal(JSON.parse(readFileSync(join(configHome, "vim.json"), "utf8")).policy, "on");
   assert.match(ui.notices.at(-1)!, /vim: on.*ordinary editing remains active/i);
   assert.doesNotMatch(ui.notices.at(-1)!, /applies now/i);
@@ -2574,7 +2574,7 @@ test("vim command distinguishes persisted preference from rejected live editor a
   // Split bracketed paste must not leak its framing bytes or run modal commands.
   for (const part of ["\x1b[200~", "z", "\x1b[20", "1~"]) editor.handleInput(part);
   assert.equal(editor.getExpandedText(), "drafthz");
-  await commands.get("gentle:vim")!.handler("status", ctx);
+  await commands.get("qs:vim")!.handler("status", ctx);
   assert.match(ui.notices.at(-1)!, /vim: on.*ordinary editing remains active/i);
   editor.dispose();
   const next = installedPrompt(ctx, ui, handlers);
@@ -2582,7 +2582,7 @@ test("vim command distinguishes persisted preference from rejected live editor a
    assert.doesNotMatch(next.render(40).join("\n"), /NORMAL|INSERT/);
    next.handleInput("h");
    assert.equal(next.getText(), "h");
-   await commands.get("gentle:vim")!.handler("disable", ctx);
+   await commands.get("qs:vim")!.handler("disable", ctx);
    assert.match(ui.notices.at(-1)!, /vim: off.*ordinary editing/i);
   } finally { next.dispose(); }
  } finally { editor.dispose(); }
@@ -2594,11 +2594,11 @@ test("compatible vim command reports live activation and disable returns ordinar
  const { ctx, ui } = fakeContext();
  const editor = installedPrompt(ctx, ui, handlers);
  try {
-  await commands.get("gentle:vim")!.handler("enable", ctx);
+  await commands.get("qs:vim")!.handler("enable", ctx);
   assert.match(ui.notices.at(-1)!, /Prompt applies now/);
   editor.handleInput("\x1b");
   assert.match(editor.render(40).join("\n"), /NORMAL/);
-  await commands.get("gentle:vim")!.handler("disable", ctx);
+  await commands.get("qs:vim")!.handler("disable", ctx);
   assert.doesNotMatch(editor.render(40).join("\n"), /NORMAL|INSERT/);
   editor.handleInput("h");
   assert.equal(editor.getText(), "h");
@@ -2616,7 +2616,7 @@ test("vim NORMAL slash uses Pi's command and skill completion without displacing
 		fg: (_color, text) => text, bold: (text) => text, requestRender() {}, pending: () => false,
 		now: () => 0, doubleEscCancelEnabled: () => false, dispatchQueuedText() {}, tuiVersion: () => INSTALLED_PI,
 	});
-	const entries = ["gentle:vim", "gentle:profiles", "skill:example"];
+	const entries = ["qs:vim", "qs:profiles", "skill:example"];
 	const requests: string[] = [];
 	editor.setAutocompleteProvider({
 		async getSuggestions(lines: string[], line: number, col: number) {
@@ -2650,9 +2650,9 @@ test("vim NORMAL slash uses Pi's command and skill completion without displacing
 		assert.match(editor.render(40).join("\n"), /NORMAL/);
 		editor.setText("");
 		editor.handleInput("/");
-		for (const char of "gentle:") editor.handleInput(char);
+		for (const char of "qs:") editor.handleInput(char);
 		await new Promise<void>((resolve) => setImmediate(resolve));
-		assert.equal(requests.at(-1), "/gentle:");
+		assert.equal(requests.at(-1), "/qs:");
 		assert.ok(editor.isShowingAutocomplete(), "Pi filters command entries");
 		editor.handleInput("\x1b");
 		editor.handleInput("\x1b");
@@ -2711,7 +2711,7 @@ test("vim NORMAL blocks Kitty and emoji text, handles encoded motions and ignore
  gentleShell(pi, { GENTLE_PI_CONFIG_HOME: mkdtempSync(join(tmpdir(), "gentle-vim-keys-")) });
  const { ctx, ui } = fakeContext();
  const editor = installedPrompt(ctx, ui, handlers, { matches: (data: string, binding: string) => binding === "app.interrupt" && data === "\x1b" });
- await commands.get("gentle:vim")!.handler("enable", ctx);
+ await commands.get("qs:vim")!.handler("enable", ctx);
  editor.setText("ab\n雪🙂");
  editor.handleInput("\x1b");
  editor.handleInput("\x1b[120u");
@@ -2866,7 +2866,7 @@ test("vim NORMAL rejects encoded insertions and paste without losing Unicode mul
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: mkdtempSync(join(tmpdir(), "gentle-vim-safety-")) });
 	const { ctx, ui } = fakeContext();
 	const editor = installedPrompt(ctx, ui, handlers);
-	await commands.get("gentle:vim")!.handler("enable", ctx);
+	await commands.get("qs:vim")!.handler("enable", ctx);
 	editor.setText("雪🙂\nhello");
 	editor.handleInput("\x1b");
 	for (const input of ["\x1b[13u", "\x1b[9u", "\x1b[200~", "pasted", "\x1b[201~", "\x1b[27;5;120~", "\x1b[27;1;120~", "\x1b[105;2u", "\x1b[105;1:2u"]) {
@@ -3178,9 +3178,9 @@ test("vim status preserves NORMAL and frame remains width-safe in every state", 
  gentleShell(pi, { GENTLE_PI_CONFIG_HOME: mkdtempSync(join(tmpdir(), "gentle-vim-frame-")) });
  const { ctx, ui } = fakeContext();
  const editor = installedPrompt(ctx, ui, handlers);
- await commands.get("gentle:vim")!.handler("enable", ctx);
+ await commands.get("qs:vim")!.handler("enable", ctx);
  editor.handleInput("\x1b");
- await commands.get("gentle:vim")!.handler("status", ctx);
+ await commands.get("qs:vim")!.handler("status", ctx);
  for (const state of ["idle", "working", "queued"]) {
   editor.setWorking(state !== "idle");
   if (state === "queued") ctx.hasPendingMessages = () => true;
@@ -3198,7 +3198,7 @@ test("vim NORMAL Escape retains working cancellation and idle draft clearing", a
  gentleShell(pi, { GENTLE_PI_CONFIG_HOME: mkdtempSync(join(tmpdir(), "gentle-vim-esc-")) });
  const { ctx, ui } = fakeContext();
  const editor = installedPrompt(ctx, ui, handlers, { matches: (data: string, binding: string) => binding === "app.interrupt" && data === "\x1b" });
- await commands.get("gentle:vim")!.handler("enable", ctx);
+ await commands.get("qs:vim")!.handler("enable", ctx);
  let aborted = 0;
  editor.onEscape = () => { aborted++; };
  editor.setWorking(true);
@@ -3222,18 +3222,18 @@ test("vim live disable restores ordinary input, re-enable starts INSERT, and inv
 	const { ctx, ui } = fakeContext();
 	const editor = installedPrompt(ctx, ui, handlers);
 	try {
-		await commands.get("gentle:vim")!.handler("enable", ctx);
+		await commands.get("qs:vim")!.handler("enable", ctx);
 		editor.setText("draft");
 		editor.handleInput("\x1b");
 		editor.handleInput("z");
 		assert.equal(editor.getText(), "draft");
-		await commands.get("gentle:vim")!.handler("disable", ctx);
+		await commands.get("qs:vim")!.handler("disable", ctx);
 		editor.handleInput("z");
 		assert.equal(editor.getText(), "draftz");
-		await commands.get("gentle:vim")!.handler("enable", ctx);
+		await commands.get("qs:vim")!.handler("enable", ctx);
 		assert.match(editor.render(40).join("\n"), /INSERT/);
 		writeFileSync(join(home, "vim.json"), '{"schema":"gentle-pi.vim/v1","policy":"invalid"}');
-		await commands.get("gentle:vim")!.handler("status", ctx);
+		await commands.get("qs:vim")!.handler("status", ctx);
 		assert.match(ui.notices.at(-1)!, /vim: off.*falling back to off/);
 		assert.doesNotMatch(editor.render(40).join("\n"), /INSERT|NORMAL/);
 	} finally { editor.dispose(); }
@@ -3249,7 +3249,7 @@ test("vim selector exposes enable, disable and status; status and cancellation d
  const { ctx, ui } = fakeContext({ select: async (_title, options) => { choices.push(options); return selected; } });
  const editor = installedPrompt(ctx, ui, handlers);
  try {
-  const command = commands.get("gentle:vim")!;
+  const command = commands.get("qs:vim")!;
   await command.handler("", { ...ctx, hasUI: false });
   assert.match(ui.notices.at(-1)!, /vim: off/);
   assert.equal(existsSync(join(home, "vim.json")), false);
@@ -3284,7 +3284,7 @@ test("animations command reports without writing and switches the live animation
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
 	const { ctx, ui } = fakeContext();
 	const editor = installedPrompt(ctx, ui, handlers);
-	const command = commands.get("gentle:animations");
+	const command = commands.get("qs:animations");
 	assert.ok(command);
 	await command.handler("", ctx);
 	assert.match(ui.notices.at(-1)!, /animations: quality/);
@@ -3340,7 +3340,7 @@ test("potato repaints start/settle and shows queued state on the host's next ren
 	for (const handler of handlers.get("agent_settled") ?? []) handler({}, ctx);
 	assert.ok(renders.mock.callCount() > before);
 	assert.doesNotMatch(stripAnsi(editor.render(60)[0]), /working|queued/);
-	await commands.get("gentle:animations")!.handler("status", ctx);
+	await commands.get("qs:animations")!.handler("status", ctx);
 	assert.match(ui.notices.at(-1)!, /animations: potato/);
 	for (const handler of handlers.get("session_shutdown") ?? []) handler({}, ctx);
 	assert.equal(intervals.mock.callCount(), 1);
@@ -3353,12 +3353,12 @@ test("animations status attributes malformed files and reports a failed write", 
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
 	const { ctx, ui } = fakeContext();
-	await commands.get("gentle:animations")!.handler("", ctx);
+	await commands.get("qs:animations")!.handler("", ctx);
 	assert.match(ui.notices.at(-1)!, /animations: quality.*global file.*malformed/);
 	assert.equal(readFileSync(path, "utf8"), "broken");
 	rmSync(path);
 	mkdirSync(path);
-	await commands.get("gentle:animations")!.handler("potato", ctx);
+	await commands.get("qs:animations")!.handler("potato", ctx);
 	assert.match(ui.notices.at(-1)!, /EISDIR|ENOTEMPTY|EPERM/);
 });
 
@@ -3376,7 +3376,7 @@ test("animations with no argument opens a selectable menu and applies the chosen
 			return "potato";
 		},
 	});
-	await commands.get("gentle:animations")!.handler("", chosen.ctx);
+	await commands.get("qs:animations")!.handler("", chosen.ctx);
 	assert.equal(JSON.parse(readFileSync(path, "utf8")).policy, "potato");
 	assert.match(chosen.ui.notices.at(-1)!, /animations: potato/);
 
@@ -3385,7 +3385,7 @@ test("animations with no argument opens a selectable menu and applies the chosen
 	const { pi: dismissPi, commands: dismissCommands } = fakePi();
 	gentleShell(dismissPi, { GENTLE_PI_CONFIG_HOME: dismissHome });
 	const dismissed = fakeContext({ select: async () => undefined });
-	await dismissCommands.get("gentle:animations")!.handler("", dismissed.ctx);
+	await dismissCommands.get("qs:animations")!.handler("", dismissed.ctx);
 	assert.equal(dismissed.ui.notices.length, 0);
 	assert.equal(existsSync(join(dismissHome, "animations.json")), false);
 });
@@ -3600,7 +3600,7 @@ test("customize Notifications applies audio controls directly in the same overla
 		write: () => { writes++; return join(home, "notifications.json"); } });
 	owner.attach(ctx); t.after(() => owner.retire());
 	let settled = false;
-	const pending = commands.get("gentle:customize")!.handler("", ctx).then(() => { settled = true; });
+	const pending = commands.get("qs:customize")!.handler("", ctx).then(() => { settled = true; });
 	await overlayReady;
 	try {
 		assert.ok(findCustomizeRow(ui, "Audio notifications: off"), "global switch is a direct row");
@@ -3646,7 +3646,7 @@ test("customize Editor rows preview global preference without applying until Ent
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Vim: enable"));
 	assert.match(ui.overlayView!.render(90).join("\n"), /Preview · Vim[\s\S]*preference: off.*effective: no active prompt/i);
@@ -3667,7 +3667,7 @@ test("customize History rows persist prompt history capture and keep stored hist
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Prompt history capture: enable"));
 	assert.match(ui.overlayView!.render(90).join("\n"), /History · 1\/1/);
@@ -3691,7 +3691,7 @@ test("customize Notifications rows persist the TPS usage notification toggle", a
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	// Missing policy file: enabled is the default, so OFF is offered and nothing is written yet.
 	assert.ok(findCustomizeRow(ui, "TPS usage notification: OFF"));
@@ -3713,7 +3713,7 @@ test("customize Layout offers explicit task summary choices without saving on na
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	try {
 		assert.ok(findCustomizeRow(ui, "Task summary: on (current)"));
@@ -3742,7 +3742,7 @@ test("customize task summary persists only enabled then emits once per choice fo
 		saved.push(resolveHerdrTaskSummarySettings(options).settings.enabled);
 	});
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	try {
 		for (const enabled of [false, true]) {
@@ -3769,7 +3769,7 @@ for (const [kind, bytes] of [["malformed", "{"], ["unreadable oversized", " ".re
 		const notices: Array<{ message: string; type: unknown }> = [];
 		const notify = ctx.ui.notify.bind(ctx.ui);
 		ctx.ui.notify = (message, type) => { notices.push({ message, type }); notify(message, type); };
-		const pending = commands.get("gentle:customize")!.handler("", ctx);
+		const pending = commands.get("qs:customize")!.handler("", ctx);
 		await overlayReady;
 		try {
 			// Re-read at activation: a file can become invalid while the card is open.
@@ -3788,7 +3788,7 @@ test("customize task summary leaves the previous Layout controls working indepen
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	try {
 		assert.ok(findCustomizeRow(ui, "Task summary: off"));
@@ -3810,7 +3810,7 @@ test("customize Cards rows persist the card style and switch live conversation c
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	assert.equal(cardStyle(), CARD_STYLE.FLOAT, "no preference file means float");
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Card style: float (current)"));
 	assert.match(ui.overlayView!.render(90).join("\n"), /Cards · 1\/2/, "Card style and Card content are one line each");
@@ -3846,7 +3846,7 @@ test("customize Cards rows persist the card content level and switch the live qu
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	assert.equal(cardContent(), CARD_CONTENT.MINIMAL, "no preference file means minimal, the default");
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Card content: minimal (current)"));
 	assert.ok(findCustomizeRow(ui, "Card content: default"));
@@ -3922,7 +3922,7 @@ test("T3 live style Cards action refreshes cached TODO and Status in both direct
 	const neon = { ...frame };
 	paint();
 	assert.equal(todoRenders, 1, "unchanged frame uses cached TODO");
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	let overlayRenders = 0;
 	t.mock.method(fakeTui, "requestRender", () => { overlayRenders++; });
@@ -3969,7 +3969,7 @@ test("T3 live style failed persistence leaves live style and sidebar revision un
 	const factory = ui.footerFactory as (tui: unknown, theme: ShellBarTheme, data: unknown) => { dispose(): void };
 	const footer = factory(tui, plainTheme, { getGitBranch: () => "main", getExtensionStatuses: () => new Map(), getAvailableProviderCount: () => 1, onBranchChange: () => () => {} });
 	t.after(() => footer.dispose());
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	writeFileSync(join(home, "card-style.json"), "{");
 	const cache = Symbol.for("gentle-pi.experimental-sidebar.cache");
@@ -4021,7 +4021,7 @@ test("customize Cards rows refuse to overwrite a malformed preference", async (t
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Card style: float"));
 	assert.match(ui.overlayView!.render(90).join("\n"), /malformed or unreadable file/i);
@@ -4039,7 +4039,7 @@ test("customize History rows show when GENTLE_PI_HISTORY_CAPTURE overrides the s
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home, GENTLE_PI_HISTORY_CAPTURE: " Off " });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Prompt history capture: enable (current) · env override"));
 	assert.match(ui.overlayView!.render(90).join("\n"), /preference: on · effective: off · GENTLE_PI_HISTORY_CAPTURE overrides/i);
@@ -4060,7 +4060,7 @@ test("customize History rows refuse to overwrite a malformed preference and repo
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Prompt history capture: enable"));
 	assert.match(ui.overlayView!.render(90).join("\n"), /preference: off · effective: off · malformed or unreadable file/i);
@@ -4078,7 +4078,7 @@ test("external Vim preference change while customize is open never implies a com
 	const { ctx, ui, overlayReady } = fakeContext();
 	const editor = installedPrompt(ctx, ui, handlers);
 	try {
-		const pending = commands.get("gentle:customize")!.handler("", ctx);
+		const pending = commands.get("qs:customize")!.handler("", ctx);
 		await overlayReady;
 		assert.ok(findCustomizeRow(ui, "Vim: enable"));
 		writeVimPolicy("on", { gentlePiConfigHome: home }); // Another session changes the global preference.
@@ -4086,7 +4086,7 @@ test("external Vim preference change while customize is open never implies a com
 		const preview = ui.overlayView!.render(90).join("\n");
 		assert.match(preview, /preference: on.*effective: off/i);
 		assert.doesNotMatch(preview, /compatibility rejected|unsupported/i);
-		await commands.get("gentle:vim")!.handler("status", ctx);
+		await commands.get("qs:vim")!.handler("status", ctx);
 		assert.equal(editor.effectiveVimPolicy, "on");
 		assert.doesNotMatch(ui.notices.at(-1)!, /compatibility rejected|unsupported/i);
 		ui.overlayView!.handleInput("\x1b"); await pending;
@@ -4101,7 +4101,7 @@ test("customize updates live Vim prompt and reports unsupported effective state 
 		const { ctx, ui, overlayReady } = fakeContext();
 		const editor = installedPrompt(ctx, ui, handlers);
 		try {
-			const pending = commands.get("gentle:customize")!.handler("", ctx); await overlayReady;
+			const pending = commands.get("qs:customize")!.handler("", ctx); await overlayReady;
 			await customizeAction(ui, "Vim: enable");
 			await new Promise<void>(resolve => setImmediate(resolve));
 			assert.equal(editor.effectiveVimPolicy, version === "unsupported" ? "off" : "on");
@@ -4120,7 +4120,7 @@ test("customize Vim reports a persistence error without changing the live prompt
 	const { pi, handlers, commands } = fakePi(); gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
 	const editor = installedPrompt(ctx, ui, handlers);
-	const pending = commands.get("gentle:customize")!.handler("", ctx); await overlayReady;
+	const pending = commands.get("qs:customize")!.handler("", ctx); await overlayReady;
 	chmodSync(home, 0o500);
 	try {
 		await customizeAction(ui, "Vim: enable");
@@ -4140,7 +4140,7 @@ test("customize Vim refuses malformed or unreadable policy without false success
 	writeFileSync(path, "invalid");
 	const { pi, commands } = fakePi(); gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx); await overlayReady;
+	const pending = commands.get("qs:customize")!.handler("", ctx); await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Vim: enable"));
 	assert.match(ui.overlayView!.render(90).join("\n"), /malformed or unreadable/i);
 	await customizeAction(ui, "Vim: enable");
@@ -4160,7 +4160,7 @@ test("customize command updates displayed settings and applies layout immediatel
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.match(ui.overlayView!.render(90).join("\n"), /Animations\s+● quality/);
 	await customizeAction(ui, "Animations: performance");
@@ -4192,7 +4192,7 @@ test("below-input header remains a fullscreen widget without the rail and follow
 	try {
 		const widget = ui.widgets.get("gentle-shell-below-input-header") as (tui: unknown, theme: ShellBarTheme) => { render(width: number): string[] };
 		assert.deepEqual(widget(tui, plainTheme).render(180), []);
-		const pending = commands.get("gentle:customize")!.handler("", ctx);
+		const pending = commands.get("qs:customize")!.handler("", ctx);
 		await overlayReady;
 		await customizeAction(ui, "Header placement: below-input");
 		assert.match(widget(tui, plainTheme).render(180).join("\n"), /Gentle Shell/);
@@ -4219,7 +4219,7 @@ test("narrow fullscreen with a below-input header shows only the bottom bar, car
 		const topBottom = footer.render(100);
 		assert.equal(topBottom.length, 1, "top placement keeps the compact bar contract");
 		assert.match(topBottom[0]!, /gentle shell/);
-		const pending = commands.get("gentle:customize")!.handler("", ctx);
+		const pending = commands.get("qs:customize")!.handler("", ctx);
 		await overlayReady;
 		await customizeAction(ui, "Header placement: below-input");
 		assert.deepEqual(widget(tui, plainTheme).render(100), [], "no second status row below the input at narrow width");
@@ -4357,7 +4357,7 @@ test("T4d unified float footer uses one live owner and restores legacy Changes o
 		assert.deepEqual(header.render(240), []);
 		tui.mode = "fullscreen";
 		const previousView = ui.overlayView;
-		const pending = commands.get("gentle:customize")!.handler("", ctx);
+		const pending = commands.get("qs:customize")!.handler("", ctx);
 		await overlayReady;
 		for (let attempt = 0; attempt < 100 && ui.overlayView === previousView; attempt++) await new Promise<void>((resolve) => setTimeout(resolve, 5));
 		await customizeAction(ui, "Status placement: hidden");
@@ -4396,7 +4396,7 @@ test("customize previews installed source palette without selecting until Enter"
 	themeApi.getTheme = (name) => name === "dark" ? { name, sourcePath: source } : original(name);
 	const applied: string[] = [];
 	themeApi.setTheme = (name) => { applied.push(name); return { success: true }; };
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Theme: dark"), "missing Theme: dark");
 	const lines = ui.overlayView!.render(90).join("\n");
@@ -4418,7 +4418,7 @@ test("customize preserves invalid visual settings and reports failed theme selec
 	const { ctx, ui, overlayReady } = fakeContext();
 	const api = ctx.ui as unknown as { getTheme(name: string): unknown; setTheme(name: string): unknown };
 	api.getTheme = () => undefined;
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	await customizeAction(ui, "Status placement: hidden");
 	assert.equal(readFileSync(path, "utf8"), "invalid");
@@ -4436,7 +4436,7 @@ test("customize never overwrites malformed banner through toggle, color or reset
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	for (const action of ["Banner rose", "Banner color: cyan", "Reset visual, banner and animation defaults"]) {
 		await customizeAction(ui, action);
@@ -4454,7 +4454,7 @@ test("customize refuses an unreadable banner path before modifying visual settin
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	await customizeAction(ui, "Banner color: cyan");
 	assert.match(ui.notices.at(-1)!, /unreadable banner/i);
@@ -4473,7 +4473,7 @@ test("customize reports a partial reset and identifies committed stores on anima
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	await customizeAction(ui, "Reset visual, banner and animation defaults");
 	assert.equal(resolveVisualSettings(options).settings.statusPlacement, "auto");
@@ -4492,7 +4492,7 @@ test("named profile applies installed theme, banner, animation and visual settin
 	const { ctx, ui, overlayReady } = fakeContext();
 	const applied: string[] = [];
 	(ctx.ui as unknown as { setTheme(name: string): { success: boolean } }).setTheme = (name) => { applied.push(name); return { success: true }; };
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	const view = ui.overlayView!;
 	view.handleInput("p");
@@ -4518,7 +4518,7 @@ test("saving a profile refuses an active theme that is not installed or resolvab
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
 	(ctx.ui as unknown as { theme: { name: string } }).theme = { name: "phantom" };
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	const view = ui.overlayView!;
 	view.handleInput("p");
@@ -4542,7 +4542,7 @@ test("saving a profile refuses a malformed or unreadable animation policy store"
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
 	(ctx.ui as unknown as { theme: { name: string } }).theme = { name: "dark" };
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	const view = ui.overlayView!;
 	view.handleInput("p");
@@ -4565,7 +4565,7 @@ test("profile save, replace, delete and reset succeed through the modal and pers
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
 	(ctx.ui as unknown as { theme: { name: string } }).theme = { name: "dark" };
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	const view = ui.overlayView!;
 	view.handleInput("p");
@@ -4622,7 +4622,7 @@ test("named profile reports PARTIAL when animation store fails, and never activa
 	const { ctx, ui, overlayReady } = fakeContext();
 	const applied: string[] = [];
 	(ctx.ui as unknown as { setTheme(name: string): { success: boolean } }).setTheme = (name) => { applied.push(name); return { success: true }; };
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	const view = ui.overlayView!;
 	view.handleInput("p");
@@ -4649,14 +4649,14 @@ test("customize degrades unavailable theme APIs and refuses noninteractive UI", 
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
 	(ctx.ui as unknown as { getAllThemes(): unknown }).getAllThemes = () => { throw new Error("theme lookup failed"); };
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	assert.ok(findCustomizeRow(ui, "Themes unavailable; use Pi /settings"), "missing Themes unavailable message");
 	ui.overlayView!.handleInput("\x1b");
 	await pending;
 	const { ctx: rpc, ui: rpcUi } = fakeContext();
 	(rpc as unknown as { mode: string }).mode = "rpc";
-	await commands.get("gentle:customize")!.handler("", rpc);
+	await commands.get("qs:customize")!.handler("", rpc);
 	assert.equal(rpcUi.overlayView, undefined);
 	assert.match(rpcUi.notices.at(-1)!, /interactive terminal/);
 });
@@ -4785,7 +4785,7 @@ test("vim INSERT Esc only enters NORMAL; NORMAL Esc hands off queued text after 
 	const { ctx, ui } = fakeContext();
 	const editor = installedPrompt(ctx, ui, handlers, escapeKeybindings);
 	try {
-		await commands.get("gentle:vim")!.handler("enable", ctx);
+		await commands.get("qs:vim")!.handler("enable", ctx);
 		editor.setText("draft reply");
 		let aborts = 0;
 		editor.onEscape = () => { aborts++; editor.setText(`follow up\n\n${editor.getText()}`); };
@@ -5217,36 +5217,36 @@ test("idle draft: a bash-mode draft with leading whitespace still bypasses the i
 });
 
 // ---------------------------------------------------------------------------
-// /gentle:double-esc-cancel (issue #1163). Unlike /gentle:background-subagents,
+// /qs:double-esc-cancel (issue #1163). Unlike /qs:background-subagents,
 // no argument toggles the effective policy rather than merely reporting it.
 // ---------------------------------------------------------------------------
 
-test("gentle:double-esc-cancel is registered and declares user-initiated sub-actions with a toggling no-argument form", () => {
+test("qs:double-esc-cancel is registered and declares user-initiated sub-actions with a toggling no-argument form", () => {
 	const { pi, commands } = fakePi();
 	gentleShell(pi, {});
-	const command = commands.get("gentle:double-esc-cancel");
-	assert.ok(command, "gentle:double-esc-cancel must be registered");
+	const command = commands.get("qs:double-esc-cancel");
+	assert.ok(command, "qs:double-esc-cancel must be registered");
 	assert.match(command!.description ?? "", /status\|enable\|disable/);
 	assert.match(command!.description ?? "", /no argument toggles/);
 });
 
-test("gentle:double-esc-cancel status reports off by default and writes nothing", async (t) => {
+test("qs:double-esc-cancel status reports off by default and writes nothing", async (t) => {
 	const configHome = scopedDoubleEscCancelConfigHome(t);
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
 	const { ctx, ui } = fakeContext();
-	await commands.get("gentle:double-esc-cancel")!.handler("status", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("status", ctx);
 	assert.equal(ui.notices.length, 1);
 	assert.match(ui.notices[0]!, /^double-esc-cancel: off \(decided by built-in default\)/);
 	assert.equal(existsSync(join(configHome, "double-esc-cancel.json")), false);
 });
 
-test("gentle:double-esc-cancel enable writes the global file, reports it, and takes effect immediately", async (t) => {
+test("qs:double-esc-cancel enable writes the global file, reports it, and takes effect immediately", async (t) => {
 	const configHome = scopedDoubleEscCancelConfigHome(t);
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
 	const { ctx, ui } = fakeContext();
-	await commands.get("gentle:double-esc-cancel")!.handler("enable", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("enable", ctx);
 	assert.match(ui.notices[0]!, /^double-esc-cancel: on \(decided by global file/);
 	assert.match(ui.notices[0]!, /Wrote on to the global file/);
 	assert.deepEqual(
@@ -5255,13 +5255,13 @@ test("gentle:double-esc-cancel enable writes the global file, reports it, and ta
 	);
 });
 
-test("gentle:double-esc-cancel disable writes off", async (t) => {
+test("qs:double-esc-cancel disable writes off", async (t) => {
 	const configHome = scopedDoubleEscCancelConfigHome(t);
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
 	const { ctx, ui } = fakeContext();
-	await commands.get("gentle:double-esc-cancel")!.handler("enable", ctx);
-	await commands.get("gentle:double-esc-cancel")!.handler("disable", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("enable", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("disable", ctx);
 	assert.match(ui.notices[1]!, /^double-esc-cancel: off \(decided by global file/);
 	assert.deepEqual(
 		JSON.parse(readFileSync(join(configHome, "double-esc-cancel.json"), "utf8")),
@@ -5269,39 +5269,39 @@ test("gentle:double-esc-cancel disable writes off", async (t) => {
 	);
 });
 
-test("gentle:double-esc-cancel with no argument toggles the effective policy each time", async (t) => {
+test("qs:double-esc-cancel with no argument toggles the effective policy each time", async (t) => {
 	const configHome = scopedDoubleEscCancelConfigHome(t);
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
 	const { ctx, ui } = fakeContext();
-	await commands.get("gentle:double-esc-cancel")!.handler("", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("", ctx);
 	assert.match(ui.notices[0]!, /^double-esc-cancel: on /, "off -> on on the first toggle");
-	await commands.get("gentle:double-esc-cancel")!.handler("", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("", ctx);
 	assert.match(ui.notices[1]!, /^double-esc-cancel: off /, "on -> off on the second toggle");
 });
 
-test("gentle:double-esc-cancel reports a malformed global file as fail-closed, not as an ordinary off", async (t) => {
+test("qs:double-esc-cancel reports a malformed global file as fail-closed, not as an ordinary off", async (t) => {
 	const configHome = scopedDoubleEscCancelConfigHome(t);
 	mkdirSync(configHome, { recursive: true });
 	writeFileSync(join(configHome, "double-esc-cancel.json"), "{malformed");
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
 	const { ctx, ui } = fakeContext();
-	await commands.get("gentle:double-esc-cancel")!.handler("status", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("status", ctx);
 	assert.match(ui.notices[0]!, /present but malformed/);
 });
 
-test("gentle:double-esc-cancel an unknown sub-action warns and changes nothing", async (t) => {
+test("qs:double-esc-cancel an unknown sub-action warns and changes nothing", async (t) => {
 	const configHome = scopedDoubleEscCancelConfigHome(t);
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
 	const { ctx, ui } = fakeContext();
-	await commands.get("gentle:double-esc-cancel")!.handler("toggle", ctx);
-	assert.match(ui.notices[0]!, /Unknown \/gentle:double-esc-cancel sub-action "toggle"/);
+	await commands.get("qs:double-esc-cancel")!.handler("toggle", ctx);
+	assert.match(ui.notices[0]!, /Unknown \/qs:double-esc-cancel sub-action "toggle"/);
 	assert.equal(existsSync(join(configHome, "double-esc-cancel.json")), false);
 });
 
-test("gentle:double-esc-cancel enable updates the in-memory policy so an already-installed prompt picks it up without re-reading the file", async (t) => {
+test("qs:double-esc-cancel enable updates the in-memory policy so an already-installed prompt picks it up without re-reading the file", async (t) => {
 	const configHome = scopedDoubleEscCancelConfigHome(t);
 	const { pi, handlers, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
@@ -5312,14 +5312,14 @@ test("gentle:double-esc-cancel enable updates the in-memory policy so an already
 	for (const handler of handlers.get("agent_start") ?? []) handler({}, ctx);
 	editor.handleInput("\x1b");
 	assert.equal(aborted, 1, "off by default: the first Esc still aborts");
-	await commands.get("gentle:double-esc-cancel")!.handler("enable", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("enable", ctx);
 	editor.handleInput("\x1b");
 	assert.equal(aborted, 1, "now on: the same prompt instance must swallow the first Esc instead of aborting");
 	assert.match(stripAnsi(editor.render(60).join("\n")), /esc again to cancel/);
 	editor.dispose();
 });
 
-test("gentle:double-esc-cancel re-syncs the keypress gate from the global file so status, toggle direction, and Esc behavior agree", async (t) => {
+test("qs:double-esc-cancel re-syncs the keypress gate from the global file so status, toggle direction, and Esc behavior agree", async (t) => {
 	const configHome = scopedDoubleEscCancelConfigHome(t);
 	const { pi, handlers, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: configHome });
@@ -5331,13 +5331,13 @@ test("gentle:double-esc-cancel re-syncs the keypress gate from the global file s
 	// Another session (or a hand edit) turns the preference on underneath this one.
 	mkdirSync(configHome, { recursive: true });
 	writeFileSync(join(configHome, "double-esc-cancel.json"), JSON.stringify({ schema: "gentle-pi.double-esc-cancel/v1", policy: "on" }));
-	await commands.get("gentle:double-esc-cancel")!.handler("status", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("status", ctx);
 	assert.match(ui.notices[0]!, /^double-esc-cancel: on \(decided by global file/);
 	editor.handleInput("\x1b");
 	assert.equal(aborted, 0, "status reported on, so the gate must swallow the first Esc rather than abort");
 	assert.match(stripAnsi(editor.render(60).join("\n")), /esc again to cancel/);
 	// The no-argument toggle flips relative to that same on-disk value: on -> off.
-	await commands.get("gentle:double-esc-cancel")!.handler("", ctx);
+	await commands.get("qs:double-esc-cancel")!.handler("", ctx);
 	assert.match(ui.notices[1]!, /^double-esc-cancel: off /);
 	assert.deepEqual(JSON.parse(readFileSync(join(configHome, "double-esc-cancel.json"), "utf8")), { schema: "gentle-pi.double-esc-cancel/v1", policy: "off" });
 	editor.dispose();
@@ -5458,7 +5458,7 @@ test("explicit registration validates the clone, and a clean registered root sho
 	await assert.rejects(register.execute("foreign", { path: "/foreign" }, undefined, undefined, ctx), /subagent_run with repository_root/);
 	assert.equal(ctx.sessionManager, manager);
 	assert.equal(ctx.sessionManager.getEntries().length, 1);
-	await commands.get("gentle:changes")!.handler("", ctx);
+	await commands.get("qs:changes")!.handler("", ctx);
 	assert.match(ui.notices.join("\n"), /No uncommitted changes/);
 	assert.equal(ui.overlay, undefined);
 	await fire(handlers, "session_shutdown", ctx);
@@ -5470,7 +5470,7 @@ test("a registered worktree opens Changes as its own group", async () => {
  const {ctx,ui,overlayReady}=fakeContext();
  await fire(handlers,"session_start",ctx);
  await tools.get("session_worktree_register")!.execute("r",{path:"/linked"},undefined,undefined,ctx);
- const opened=commands.get("gentle:changes")!.handler("",ctx);
+ const opened=commands.get("qs:changes")!.handler("",ctx);
  await overlayReady;
  try {
   const rendered=ui.overlayView!.render(140).join("\n");
@@ -5480,14 +5480,14 @@ test("a registered worktree opens Changes as its own group", async () => {
  } finally { ui.closeOverlay?.(); await opened; await fire(handlers,"session_shutdown",ctx); }
 });
 
-// /gentle:changes opens like Gentle Agents: a full-terminal overlay whose
+// /qs:changes opens like Gentle Agents: a full-terminal overlay whose
 // native fullscreen wrapper still routes mouse events to the changes view.
 test("Changes opens full screen and the wrapper keeps mouse hit-testing aligned", async () => {
  const {pi,handlers,commands}=fakePi([{numstat:"",porcelain:" M file.ts\0?? dirty.ts\0"}]);
  gentleShell(pi,{});
  const {ctx,ui,overlayReady}=fakeContext();
  await fire(handlers,"session_start",ctx);
- const opened=commands.get("gentle:changes")!.handler("",ctx);
+ const opened=commands.get("qs:changes")!.handler("",ctx);
  await overlayReady;
  const overlay=ui.overlayView as unknown as { render(width: number): string[]; handleInput(data: string): void; handleMouse(event: unknown): unknown };
  const at=(type: string, x: number, y: number) => ({ type, button: type === "move" ? "none" : "left", x, y, screenX: x, screenY: y, width: 140, height: 40, shift: false, alt: false, ctrl: false });
@@ -5502,7 +5502,7 @@ test("Changes opens full screen and the wrapper keeps mouse hit-testing aligned"
   overlay.handleInput("F");
   assert.match(overlay.render(140)[1]!, /^│ M file\.ts +│$/, "F switches to diff-only inside the fullscreen overlay");
  } finally { ui.closeOverlay?.(); await opened; }
- const reopened=commands.get("gentle:changes")!.handler("",ctx);
+ const reopened=commands.get("qs:changes")!.handler("",ctx);
  for (let attempt=0; attempt<100 && ui.overlayView===overlay; attempt++) await new Promise((resolve)=>setTimeout(resolve,5));
  try {
   assert.match(ui.overlayView!.render(140)[1]!, /main · repo/, "diff-only mode is not persisted across openings");
@@ -5588,7 +5588,7 @@ test("registered canonical root governs real Git discovery, status and diff desp
 	const bounded = shellGitRunner(selected, poisoned, execFile, DIFF_MAX_BYTES);
 	assert.equal((await bounded(["diff", "HEAD", "--", "tracked.txt"])).truncated, true, "the diff runner stops at its bound instead of buffering everything");
 	assert.ok(await loadFileDiff(bounded, { path: "tracked.txt", added: 70_001, deleted: 1, status: CHANGE_STATUS.MODIFIED }) === DIFF_TOO_LARGE);
-	const opened = h.commands.get("gentle:changes")!.handler("", ctx);
+	const opened = h.commands.get("qs:changes")!.handler("", ctx);
 	await overlayReady;
 	const trees = (ui.overlayView as unknown as { children: Array<{ trees: Array<{ root: string; model: { files: Array<{ path: string }> } }> }> }).children[0]!.trees;
 	assert.deepEqual(trees.map((tree) => [tree.root, tree.model.files.map((file) => file.path)]), [[selected, ["selected-only.txt", "tracked.txt"]]], "inherited routing never lists the foreign repository");
@@ -5950,7 +5950,7 @@ test("opening Changes does not wait for the quiet timer and its inventory covers
 	await fire(handlers, "session_start", ctx);
 	renderFooter(ui);
 	assert.equal(git.length, 0);
-	const opened = commands.get("gentle:changes")!.handler("", ctx);
+	const opened = commands.get("qs:changes")!.handler("", ctx);
 	await overlayReady;
 	try {
 		ui.overlayView!.handleInput("\r");
@@ -6184,7 +6184,7 @@ test("gentleShell shows the unsupported note for a provider with no built-in or 
 	const { ctx, ui } = fakeContext({ token: undefined });
 	(ctx as unknown as { model: { provider: string } }).model.provider = "acme-cloud";
 	await fire(handlers, "session_start", ctx);
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	const plain = ui.overlayView!.render(90).map(stripAnsi);
 	assert.match(plain[1], /✿ acme-cloud · no subscription usage for this provider/);
@@ -6253,7 +6253,7 @@ test("a registered source's rejecting fetch never crashes the shell or poisons t
 	// The panel still explains itself with the generic failure note (the fetch
 	// ran and answered nothing), never a crash, even through the awaited
 	// refresh openUsage runs on open.
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	const plain = ui.overlayView!.render(90).map(stripAnsi);
 	assert.match(plain[1], /✿ acme-cloud · fetch failed · r to retry/);
@@ -6304,7 +6304,7 @@ test("gentleShell leaves a generic failure note when a registered source resolve
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	assert.doesNotMatch(renderFooter(ui), /acme-cloud/, "a malformed result must never be recorded");
 
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	const plain = ui.overlayView!.render(90).map(stripAnsi);
 	assert.match(plain[1], /✿ acme-cloud · fetch failed · r to retry/);
@@ -6420,7 +6420,7 @@ test("gentleShell files header usage under the provider that served the response
 	}
 	assert.match(renderFooter(ui), /claude 5h ▰▰▱▱▱▱▱▱ 25% · week 90%/);
 
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	const plain = ui.overlayView!.render(90).map(stripAnsi).join("\n");
 	assert.match(plain, /✿ claude-bridge ·/);
@@ -6463,12 +6463,12 @@ test("gentleShell ignores incomplete Codex headers and retains the last real quo
 	}
 });
 
-test("gentleShell registers /gentle:usage and opens the subscriptions overlay", async () => {
+test("gentleShell registers /qs:usage and opens the subscriptions overlay", async () => {
 	const { pi, handlers, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_SHELL_CHANGES_WATCH_MS: "off" }, { fetch: fakeFetch().fetchFn, now: () => 1_788_600_000_000 });
 	const { ctx, ui } = fakeContext({ token: JWT });
 	await fire(handlers, "session_start", ctx);
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	const plain = ui.overlayView!.render(90).map(stripAnsi);
 	assert.match(plain[0], /Subscriptions/);
@@ -6484,7 +6484,7 @@ test("usageShortcut defaults to alt+u and can be overridden or disabled", () => 
 	assert.equal(usageShortcut({ GENTLE_PI_SHELL_USAGE_KEY: "" }), undefined);
 });
 
-test("gentleShell binds the usage shortcut to the same handler as /gentle:usage", async () => {
+test("gentleShell binds the usage shortcut to the same handler as /qs:usage", async () => {
 	const { pi, handlers, shortcuts } = fakePi();
 	gentleShell(pi, { GENTLE_PI_SHELL_CHANGES_WATCH_MS: "off" }, { fetch: fakeFetch().fetchFn, now: () => 1_788_600_000_000 });
 	const { ctx, ui } = fakeContext({ token: JWT });
@@ -6579,13 +6579,13 @@ test("gentleShell keeps a dev-binary override visible above the editor for the w
 	assert.deepEqual(factory(fakeTui, plainTheme).render(0), [""], "zero width keeps only the spacer");
 });
 
-test("gentle:commands registers alt+k by default", () => {
+test("qs:commands registers alt+k by default", () => {
 	const { pi, shortcuts } = fakePi();
 	gentleShell(pi, {});
 	assert.ok(shortcuts.has("alt+k"));
 });
 
-test("gentle:commands honors GENTLE_PI_COMMANDS_KEY", () => {
+test("qs:commands honors GENTLE_PI_COMMANDS_KEY", () => {
 	const { pi, shortcuts } = fakePi();
 	gentleShell(pi, { GENTLE_PI_COMMANDS_KEY: "ctrl+p" });
 	assert.ok(shortcuts.has("ctrl+p"));
@@ -6602,17 +6602,17 @@ test("GENTLE_PI_COMMANDS_KEY=off registers no command-palette shortcut", () => {
 test("saved keymaps replace the shell shortcuts, bind palette commands, and the environment still wins", async () => {
 	const home = mkdtempSync(join(tmpdir(), "gentle-shell-keymaps-"));
 	isolatedConfigHomes.push(home);
-	writeFileSync(join(home, "keymaps.json"), JSON.stringify({ schema: 1, bindings: { commands: "alt+j", changes: null, usage: "alt+y", preset: "alt+p", "jobs.collapse": "alt+b", "command:gentle:profiles": "alt+o", "command:gentle:design": "alt+d" } }));
+	writeFileSync(join(home, "keymaps.json"), JSON.stringify({ schema: 1, bindings: { commands: "alt+j", changes: null, usage: "alt+y", preset: "alt+p", "jobs.collapse": "alt+b", "command:qs:profiles": "alt+o", "command:qs:design": "alt+d" } }));
 	const { pi, shortcuts, sentMessages } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	for (const key of ["alt+j", "alt+y", "alt+p", "alt+b", "alt+o", "alt+d"]) assert.ok(shortcuts.has(key), key);
 	for (const key of ["alt+k", "alt+g", "alt+u", "alt+l", "ctrl+shift+j"]) assert.equal(shortcuts.has(key), false, key);
 	const { ctx, ui } = fakeContext();
 	await shortcuts.get("alt+o")!.handler(ctx);
-	assert.deepEqual(sentMessages.at(-1), { content: "/gentle:profiles", options: { expandPromptTemplates: true } });
+	assert.deepEqual(sentMessages.at(-1), { content: "/qs:profiles", options: { expandPromptTemplates: true } });
 	await shortcuts.get("alt+d")!.handler(ctx);
 	assert.equal(sentMessages.length, 1, "a key bound to a command that is not registered runs nothing");
-	assert.deepEqual(ui.notices.at(-1), "alt+d runs /gentle:design, which is not available in this session.");
+	assert.deepEqual(ui.notices.at(-1), "alt+d runs /qs:design, which is not available in this session.");
 	const envWins = fakePi();
 	gentleShell(envWins.pi, { GENTLE_PI_CONFIG_HOME: home, GENTLE_PI_COMMANDS_KEY: "ctrl+p" });
 	assert.ok(envWins.shortcuts.has("ctrl+p"));
@@ -6633,11 +6633,11 @@ test("a malformed keymaps.json keeps every default key and is reported once at s
 	assert.equal(readFileSync(join(home, "keymaps.json"), "utf8"), "{");
 });
 
-test("/gentle:commands shows only curated, registered commands, grouped, by their labels", async () => {
+test("/qs:commands shows only curated, registered commands, grouped, by their labels", async () => {
 	const { pi, commands } = fakePi();
 	gentleShell(pi, {});
 	const { ctx, ui, overlayReady } = fakeContext();
-	const opened = commands.get("gentle:commands")!.handler("", ctx);
+	const opened = commands.get("qs:commands")!.handler("", ctx);
 	await overlayReady;
 	const lines = ui.overlayView!.render(100);
 	const rendered = lines.join("\n");
@@ -6650,8 +6650,8 @@ test("/gentle:commands shows only curated, registered commands, grouped, by thei
 	assert.match(rendered, /Browse changes/);
 	assert.match(rendered, /Gentle AI status/);
 	assert.match(rendered, /Refresh skill registry/);
-	assert.doesNotMatch(rendered, /gentle:profiles|gentle:changes|gentle:status|skill-registry:refresh/, "raw command names must not leak; only labels are shown");
-	assert.doesNotMatch(rendered, /gentle:not-in-catalog/);
+	assert.doesNotMatch(rendered, /qs:profiles|qs:changes|qs:status|skill-registry:refresh/, "raw command names must not leak; only labels are shown");
+	assert.doesNotMatch(rendered, /qs:not-in-catalog/);
 	assert.doesNotMatch(rendered, /skill:foo/);
 	const changesLine = lines.find((line) => line.includes("Browse changes"));
 	assert.match(changesLine ?? "", /alt\+g/, "expected the configured alt+g shortcut hint next to Browse changes");
@@ -6664,9 +6664,9 @@ test("the palette shows saved keys, marks ones waiting for a reload, and assigns
 	isolatedConfigHomes.push(home);
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
-	writeFileSync(join(home, "keymaps.json"), JSON.stringify({ schema: 1, bindings: { "command:gentle:profiles": "alt+o" } }));
+	writeFileSync(join(home, "keymaps.json"), JSON.stringify({ schema: 1, bindings: { "command:qs:profiles": "alt+o" } }));
 	const { ctx, ui, overlayReady } = fakeContext();
-	const opened = commands.get("gentle:commands")!.handler("", ctx);
+	const opened = commands.get("qs:commands")!.handler("", ctx);
 	await overlayReady;
 	const lines = ui.overlayView!.render(100);
 	assert.match(lines.find((line) => line.includes("Models and profiles")) ?? "", /alt\+o \(reload\)/);
@@ -6675,8 +6675,8 @@ test("the palette shows saved keys, marks ones waiting for a reload, and assigns
 	ui.overlayView!.handleInput("\t");
 	ui.overlayView!.handleInput("\x1bx");
 	await opened;
-	assert.deepEqual(JSON.parse(readFileSync(join(home, "keymaps.json"), "utf8")).bindings, { "command:gentle:profiles": "alt+o", "command:gentle:status": "alt+x" });
-	assert.equal(ui.notices.at(-1), "/gentle:status: alt+x. Run /reload to apply it.");
+	assert.deepEqual(JSON.parse(readFileSync(join(home, "keymaps.json"), "utf8")).bindings, { "command:qs:profiles": "alt+o", "command:qs:status": "alt+x" });
+	assert.equal(ui.notices.at(-1), "/qs:status: alt+x. Run /reload to apply it.");
 });
 
 test("assigning a typing key from the palette is refused and saves nothing", async () => {
@@ -6685,7 +6685,7 @@ test("assigning a typing key from the palette is refused and saves nothing", asy
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const opened = commands.get("gentle:commands")!.handler("", ctx);
+	const opened = commands.get("qs:commands")!.handler("", ctx);
 	await overlayReady;
 	ui.overlayView!.handleInput("\t");
 	ui.overlayView!.handleInput("a");
@@ -6698,7 +6698,7 @@ test("selecting a command from the palette by its label sends the underlying com
 	const { pi, commands, sentMessages } = fakePi();
 	gentleShell(pi, {});
 	const { ctx, ui, overlayReady } = fakeContext();
-	const opened = commands.get("gentle:commands")!.handler("", ctx);
+	const opened = commands.get("qs:commands")!.handler("", ctx);
 	await overlayReady;
 	// "mod" only matches the "Models and profiles" label (it contains "mod"
 	// via "Models"); nothing else in the fixture does.
@@ -6706,37 +6706,37 @@ test("selecting a command from the palette by its label sends the underlying com
 	assert.match(ui.overlayView!.render(100).join("\n"), /Models and profiles/);
 	ui.overlayView!.handleInput("\r");
 	await opened;
-	assert.deepEqual(sentMessages, [{ content: "/gentle:profiles", options: { expandPromptTemplates: true } }]);
+	assert.deepEqual(sentMessages, [{ content: "/qs:profiles", options: { expandPromptTemplates: true } }]);
 });
 
 test("escaping the palette sends no message", async () => {
 	const { pi, commands, sentMessages } = fakePi();
 	gentleShell(pi, {});
 	const { ctx, ui, overlayReady } = fakeContext();
-	const opened = commands.get("gentle:commands")!.handler("", ctx);
+	const opened = commands.get("qs:commands")!.handler("", ctx);
 	await overlayReady;
 	ui.overlayView!.handleInput("\x1b");
 	await opened;
 	assert.deepEqual(sentMessages, []);
 });
 
-test("/gentle:commands notifies when nothing in the catalog is registered", async () => {
+test("/qs:commands notifies when nothing in the catalog is registered", async () => {
 	const { pi, commands } = fakePi(undefined, [
 		{ name: "skill:foo", description: "A skill", source: "skill", sourceInfo: FAKE_SOURCE_INFO },
-		{ name: "gentle:not-in-catalog", description: "Not curated", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
+		{ name: "qs:not-in-catalog", description: "Not curated", source: "extension", sourceInfo: FAKE_SOURCE_INFO },
 	]);
 	gentleShell(pi, {});
 	const { ctx, ui } = fakeContext();
-	await commands.get("gentle:commands")!.handler("", ctx);
+	await commands.get("qs:commands")!.handler("", ctx);
 	assert.match(ui.notices.join("\n"), /No Gentle commands are registered\./);
 	assert.equal(ui.overlay, undefined);
 });
 
-test("/gentle:commands does nothing in a headless context", async () => {
+test("/qs:commands does nothing in a headless context", async () => {
 	const { pi, commands, sentMessages } = fakePi();
 	gentleShell(pi, {});
 	const { ctx, ui } = fakeContext({ hasUI: false });
-	await commands.get("gentle:commands")!.handler("", ctx);
+	await commands.get("qs:commands")!.handler("", ctx);
 	assert.equal(ui.overlay, undefined);
 	assert.deepEqual(sentMessages, []);
 });
@@ -6758,7 +6758,7 @@ test("resolving the overlay through closeOverlay sends nothing and does not thro
 	const { pi, commands, sentMessages } = fakePi();
 	gentleShell(pi, {});
 	const { ctx, ui, overlayReady } = fakeContext();
-	const opened = commands.get("gentle:commands")!.handler("", ctx);
+	const opened = commands.get("qs:commands")!.handler("", ctx);
 	await overlayReady;
 	ui.closeOverlay?.();
 	await opened;
@@ -6864,7 +6864,7 @@ test("the subscriptions panel shows targeted providers with no data and a generi
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home, GENTLE_PI_SHELL_CHANGES_WATCH_MS: "off" }, { fetch: fakeFetch(NAN_QUOTA_PAYLOAD, false).fetchFn, now: () => 1_788_600_000_000 });
 	const { ctx, ui } = fakeContext({ token: JWT });
 	await fire(handlers, "session_start", ctx);
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	const plain = ui.overlayView!.render(90).map(stripAnsi);
 	assert.match(plain.find((line) => line.includes("nan")) ?? "", /nan · fetch failed · r to retry/, "a targeted provider whose fetch answered nothing says so, generically");
@@ -6913,7 +6913,7 @@ test("a stalled provider times out without hanging the overlay, and a late answe
 
 	// The stalled fetch is still pending, yet the panel opens right away and
 	// shows whatever the store already holds.
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.ok(ui.overlayView, "the overlay must open while a provider is still stalled");
 	assert.match(ui.overlayView!.render(90).map(stripAnsi).find((line) => /^│ nan · updated just now/.test(line)) ?? "", /nan/, "the healthy provider's snapshot lands while the other provider is stalled");
@@ -6974,7 +6974,7 @@ test("a settled provider repaints the overlay before the stalled provider's wind
 		frames += 1;
 	};
 	try {
-		const opened = commands.get("gentle:usage")!.handler("", ctx);
+		const opened = commands.get("qs:usage")!.handler("", ctx);
 		await settle();
 		// Both providers are pending; releasing only the healthy one must repaint
 		// the overlay at once, with the refresh still in flight.
@@ -7083,7 +7083,7 @@ test("the panel keeps a headers-only subagent provider pending instead of a fals
 	await fire(handlers, "session_start", ctx);
 	await settle();
 	assert.deepEqual(calls.map((call) => call.url), [CODEX_USAGE_URL], "anthropic has no usage endpoint to fetch; only the session's own provider is fetched");
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	const plain = ui.overlayView!.render(90).map(stripAnsi);
 	assert.match(plain.find((line) => line.includes("anthropic")) ?? "", /anthropic · usage arrives with the first response/);
@@ -7100,7 +7100,7 @@ test("after a profile switch the panel stops presenting the old profile's provid
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home, GENTLE_PI_SHELL_CHANGES_WATCH_MS: "off" }, { fetch: fakeFetch(NAN_QUOTA_PAYLOAD).fetchFn, now: () => 1_788_600_000_000 });
 	const { ctx, ui } = fakeContext({ token: JWT });
 	await fire(handlers, "session_start", ctx);
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.ok(ui.overlayView!.render(90).map(stripAnsi).some((line) => /^│ nan ·/.test(line)), "the team profile's nan route is current scope");
 	ui.closeOverlay?.();
@@ -7110,7 +7110,7 @@ test("after a profile switch the panel stops presenting the old profile's provid
 	// slice 3b-ii): a new global default would leave its frozen routing in place.
 	bindSessionProfile("shell-session", "solo", {});
 	t.after(() => resetSessionProfileBindingsForTesting());
-	const reopened = commands.get("gentle:usage")!.handler("", ctx);
+	const reopened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.equal(ui.overlayView!.render(90).map(stripAnsi).some((line) => line.includes("nan")), false, "a provider recorded under the previous profile's routing is not current scope");
 	ui.closeOverlay?.();
@@ -7133,7 +7133,7 @@ test("an open session keeps its frozen profile in the status and Usage scope whe
 	assert.equal(readFrozenInheritedProfile("shell-session")?.profile?.name, "team", "the session froze the global active profile at start");
 	writeProfilesStore(home, { team: { reviewer: { model: "nan/glm5.3" } }, solo: { reviewer: { model: "openai-codex/gpt-5.5" } } }, "solo");
 	writeFileSync(join(commonDir, "gentle-ai", "profile-pin.json"), JSON.stringify({ kind: "gentle-pi.agent_model_profile_pin", version: 1, profile: "solo" }));
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.ok(openPanelLines(ui).some((line) => /^│ nan ·/.test(line)), "Usage keeps the frozen profile's nan route");
 	ui.closeOverlay?.();
@@ -7215,7 +7215,7 @@ test("a failed refresh says so beside the retained snapshot and clears on the ne
 	const { ctx, ui } = fakeContext({ token: JWT });
 	await fire(handlers, "session_start", ctx);
 	await settle();
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.ok(openPanelLines(ui).some((line) => /^│ nan · updated just now/.test(line)), "the good snapshot is recorded");
 	assert.equal(openPanelLines(ui).some((line) => line.includes("fetch failed")), false, "a successful refresh carries no failure note");
@@ -7226,7 +7226,7 @@ test("a failed refresh says so beside the retained snapshot and clears on the ne
 	now += 6 * 60_000;
 	await fire(handlers, "agent_end", ctx);
 	await settle();
-	const reopened = commands.get("gentle:usage")!.handler("", ctx);
+	const reopened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	const afterFailure = openPanelLines(ui);
 	assert.ok(afterFailure.some((line) => /^│ nan · updated 6m ago/.test(line)), "the retained snapshot still headlines the provider, honestly stale");
@@ -7239,7 +7239,7 @@ test("a failed refresh says so beside the retained snapshot and clears on the ne
 	now += 6 * 60_000;
 	await fire(handlers, "agent_end", ctx);
 	await settle();
-	const recovered = commands.get("gentle:usage")!.handler("", ctx);
+	const recovered = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.ok(openPanelLines(ui).some((line) => /^│ nan · updated just now/.test(line)));
 	assert.equal(openPanelLines(ui).some((line) => line.includes("fetch failed")), false, "a successful refresh clears the failure note");
@@ -7289,7 +7289,7 @@ test("a replaced source's late failure cannot mark the provider failed after its
 	const { ctx, ui } = fakeContext({ token: JWT });
 	await fire(handlers, "session_start", ctx);
 	await settle();
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.ok(openPanelLines(ui).some((line) => line.includes("acme-cloud") && line.includes("40%")), "the original source's snapshot is showing");
 
@@ -7313,7 +7313,7 @@ test("a valid response-header snapshot clears a prior refresh failure", async (_
 	const { ctx, ui } = fakeContext({ token: JWT });
 	await fire(handlers, "session_start", ctx);
 	await settle();
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.ok(openPanelLines(ui).some((line) => line.includes("✿ openai-codex · fetch failed")), "the failed refresh is visible first");
 
@@ -7345,7 +7345,7 @@ test("the panel's scope is resolved on refresh, not on every render", async (t) 
 	const { ctx, ui } = fakeContext({ token: JWT });
 	await fire(handlers, "session_start", ctx);
 	await settle();
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.ok(openPanelLines(ui).some((line) => line.includes("nan")), "the panel renders the scoped providers");
 	const before = resolutions;
@@ -7375,7 +7375,7 @@ test("an older overlapping refresh cannot mark a provider failed after a newer o
 	const { ctx, ui } = fakeContext({ token: JWT });
 	await fire(handlers, "session_start", ctx);
 	await settle();
-	const opened = commands.get("gentle:usage")!.handler("", ctx);
+	const opened = commands.get("qs:usage")!.handler("", ctx);
 	await settle();
 	assert.ok(openPanelLines(ui).some((line) => line.includes("✿ openai-codex · pro")), "the newer refresh's snapshot is showing");
 
@@ -7444,7 +7444,7 @@ test("an explicit session binding routes the Usage scope ahead of the pin and th
 		const { pi, commands } = fakePi();
 		gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home, GENTLE_PI_SHELL_CHANGES_WATCH_MS: "off" }, { fetch: fakeFetch(NAN_QUOTA_PAYLOAD).fetchFn, now: () => 1_788_600_000_000, resolveWorktree: () => ({ root: "/repo", commonDir }) });
 		const { ctx, ui } = fakeContext({ token: JWT });
-		const opened = commands.get("gentle:usage")!.handler("", ctx);
+		const opened = commands.get("qs:usage")!.handler("", ctx);
 		await settle();
 		const lines = openPanelLines(ui).join("\n");
 		assert.ok(lines.split("\n").some((line) => /^│ nan ·/.test(line)), "the Usage panel refreshes the session binding's nan provider");
@@ -7711,7 +7711,7 @@ test("mobile below-input keeps the modern Panel editor and one lower status bar"
 
 test("mobile placement changes move one bar live without losing Panel or duplicating permission", async (t) => {
 	const f = await mobilePlacementFixture(t, "top", "auto", 120);
-	const pending = f.commands.get("gentle:customize")!.handler("", f.ctx);
+	const pending = f.commands.get("qs:customize")!.handler("", f.ctx);
 	await f.overlayReady;
 	try {
 		for (const placement of ["split", "below-input", "top"] as const) {
@@ -7804,7 +7804,7 @@ test("the installed editor draws the panel frame in the wide and mobile IDE chro
 	}
 });
 
-test("mobile folds live work into one row above the editor that opens /gentle:panel as a sheet", async () => {
+test("mobile folds live work into one row above the editor that opens /qs:panel as a sheet", async () => {
 	const { pi, handlers, commands } = fakePi();
 	gentleShell(pi, {});
 	const { ctx, ui } = fakeContext();
@@ -7836,7 +7836,7 @@ test("mobile folds live work into one row above the editor that opens /gentle:pa
 		const header = state.parts.get("header")!;
 		assert.match(stripAnsi(header.render(56).join("\n")), /main.*ctx/, "the mobile top bar carries the branch and counters");
 		assert.deepEqual(state.parts.get("statusbar")!.render(56), [], "top has no separate lower bar");
-		void commands.get("gentle:panel")!.handler("", ctx);
+		void commands.get("qs:panel")!.handler("", ctx);
 		await new Promise((resolve) => setImmediate(resolve));
 		const sheet = openPanelLines(ui);
 		assert.match(sheet[0]!, /^ ✿ Panel +esc back $/);
@@ -7850,7 +7850,7 @@ test("mobile folds live work into one row above the editor that opens /gentle:pa
 	}
 });
 
-test("a tap on a mobile work row led by an agent opens /gentle:agents instead of the panel sheet", async () => {
+test("a tap on a mobile work row led by an agent opens /qs:agents instead of the panel sheet", async () => {
 	const { pi, handlers } = fakePi();
 	gentleShell(pi, {});
 	const { ctx, ui } = fakeContext();
@@ -7888,7 +7888,7 @@ test("customize presets set the visibility, mark the current one, and keep the p
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	await customizeAction(ui, "Header placement: below-input");
 	assert.match(ui.overlayView!.render(90).join("\n"), /Preset\s+○ Light\s+● Neutral\s+○ Power user/, "the default density and visibility are the Neutral preset");
@@ -7960,7 +7960,7 @@ test("customize presets survive session switches and a fresh extension with the 
 				assert.equal(/▾ STATS/.test(rail), scenario.settings.visibility.stats, "the restored shell applies Stats visibility");
 				const header = ui.widgets.get("gentle-shell-below-input-header") as (tui: unknown, theme: ShellBarTheme) => { render(width: number): string[] };
 				assert.match(stripAnsi(header(tui, plainTheme).render(180).join("\n")), /ctx.*45%/, "the restored shell keeps the below-input header");
-				const pending = shell.commands.get("gentle:customize")!.handler("", ctx);
+				const pending = shell.commands.get("qs:customize")!.handler("", ctx);
 				await overlayReady;
 				try {
 					assert.ok(findCustomizeRow(ui, "Status placement: auto"));
@@ -7977,7 +7977,7 @@ test("customize presets survive session switches and a fresh extension with the 
 		let active = session("selection");
 		try {
 			await fire(original.handlers, "session_start", active.ctx);
-			const pending = original.commands.get("gentle:customize")!.handler("", active.ctx);
+			const pending = original.commands.get("qs:customize")!.handler("", active.ctx);
 			await active.overlayReady;
 			try {
 				await customizeAction(active.ui, "Header placement: below-input");
@@ -8049,7 +8049,7 @@ test("a hidden Todos section stays hidden in the mobile work row and the panel s
 	try {
 		const workRow = { render: (width: number) => editor.render(width).filter((row) => /▸/.test(stripAnsi(row))) };
 		assert.match(stripAnsi(workRow.render(56)[0]!), /Secret plan task/);
-		void commands.get("gentle:panel")!.handler("", ctx);
+		void commands.get("qs:panel")!.handler("", ctx);
 		await new Promise((resolve) => setImmediate(resolve));
 		const sheet = ui.overlayView!.render(56);
 		const options = ui.customOptions!.at(-1) as { overlayOptions?: { anchor?: string } };
@@ -8058,7 +8058,7 @@ test("a hidden Todos section stays hidden in the mobile work row and the panel s
 		(ui.overlayView as unknown as { handleInput(data: string): void }).handleInput("\x1b");
 		state.visibility = { todo: false };
 		assert.deepEqual(workRow.render(56), [], "the work row honors the Todos switch");
-		void commands.get("gentle:panel")!.handler("", ctx);
+		void commands.get("qs:panel")!.handler("", ctx);
 		await new Promise((resolve) => setImmediate(resolve));
 		assert.doesNotMatch(stripAnsi(ui.overlayView!.render(56).join("\n")), /TODOS|Secret plan/, "the sheet honors the Todos switch");
 		(ui.overlayView as unknown as { handleInput(data: string): void }).handleInput("\x1b");
@@ -8144,7 +8144,7 @@ test("an agent question keeps its row above the framed editor while the rail hid
 	}
 });
 
-test("rail Status sections fold on a header click and the Changes row opens /gentle:changes", async () => {
+test("rail Status sections fold on a header click and the Changes row opens /qs:changes", async () => {
 	const { pi, handlers } = fakePi();
 	gentleShell(pi, { GENTLE_PI_SHELL_CHANGES_WATCH_MS: "off" });
 	const { ctx, ui } = fakeContext();
@@ -8165,11 +8165,11 @@ test("rail Status sections fold on a header click and the Changes row opens /gen
 		assert.ok(rows().some((line) => /^▸ INTEGRATIONS/.test(line)) && !rows().some((line) => /MCP: 3 servers/.test(line)), "a click folds the section");
 		click(rows().findIndex((line) => /^▸ INTEGRATIONS/.test(line)));
 		assert.ok(rows().some((line) => /MCP: 3 servers/.test(line)), "a second click unfolds it");
-		const changesRow = rows().findIndex((line) => /\/gentle:changes/.test(line));
+		const changesRow = rows().findIndex((line) => /\/qs:changes/.test(line));
 		const notices = ui.notices.length;
 		assert.equal(click(changesRow)?.handled, true, "the Changes row is clickable");
 		for (let i = 0; i < 5 && !ui.overlayView && ui.notices.length === notices; i++) await new Promise((resolve) => setTimeout(resolve, 10));
-		assert.ok(ui.overlayView || ui.notices.length > notices, "the click runs /gentle:changes (its view, or its note when nothing changed)");
+		assert.ok(ui.overlayView || ui.notices.length > notices, "the click runs /qs:changes (its view, or its note when nothing changed)");
 		(ui.overlayView as unknown as { handleInput?(data: string): void } | undefined)?.handleInput?.("\x1b");
 	} finally {
 		footer.dispose();
@@ -8195,7 +8195,7 @@ test("the work row reacts to hover and the panel sheet closes from a click on es
 	try {
 		editor.render(56);
 		assert.deepEqual(editor.handleMouse?.(pointer("move", 3, 0)), { handled: true, render: true }, "hovering the work row repaints it as clickable");
-		const opened = commands.get("gentle:panel")!.handler("", ctx);
+		const opened = commands.get("qs:panel")!.handler("", ctx);
 		await new Promise((resolve) => setImmediate(resolve));
 		const sheet = ui.overlayView as unknown as { render(width: number): string[]; handleMouse(event: unknown): unknown };
 		const first = stripAnsi(sheet.render(56)[1]!);
@@ -8325,7 +8325,7 @@ test("Customize groups every setting like Layout while navigation keeps stores u
  const { pi, commands } = fakePi();
  gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
  const { ctx, ui, overlayReady } = fakeContext();
- const pending = commands.get("gentle:customize")!.handler("", ctx);
+ const pending = commands.get("qs:customize")!.handler("", ctx);
  await overlayReady;
  const snapshot = () => JSON.stringify(readdirSync(home).sort().map(name => [name, readFileSync(join(home, name), "utf8")]));
  const before = snapshot();
@@ -8375,7 +8375,7 @@ test("customize Layout → Surface switches the chrome between tinted and transp
 	const { pi, commands } = fakePi();
 	gentleShell(pi, { GENTLE_PI_CONFIG_HOME: home });
 	const { ctx, ui, overlayReady } = fakeContext();
-	const pending = commands.get("gentle:customize")!.handler("", ctx);
+	const pending = commands.get("qs:customize")!.handler("", ctx);
 	await overlayReady;
 	await customizeAction(ui, "Surface: transparent");
 	assert.equal(resolveVisualSettings({ gentlePiConfigHome: home }).settings.surface, "transparent");
@@ -8519,11 +8519,11 @@ test("beside the rail no header placement repeats the raw permission-mode status
 	}
 });
 
-test("repeated [ Panel ] or /gentle:panel opens never stack sheets: one stays open until it closes", async () => {
+test("repeated [ Panel ] or /qs:panel opens never stack sheets: one stays open until it closes", async () => {
 	const { pi, commands } = fakePi();
 	gentleShell(pi, {});
 	const { ctx, ui } = fakeContext();
-	const open = () => commands.get("gentle:panel")!.handler("", ctx);
+	const open = () => commands.get("qs:panel")!.handler("", ctx);
 	const before = ui.customOptions!.length;
 	const first = open();
 	const again = [open(), open(), open()];

@@ -45,13 +45,13 @@ test("a saved key replaces the default, null disables it, and the environment st
 });
 
 test("any palette command gets a command keymap id, built-in commands reuse their action", () => {
-	assert.equal(commandKeymapId("gentle:changes"), "changes");
-	assert.equal(commandKeymapId("gentle:design"), "command:gentle:design");
-	assert.equal(keymapCommand("command:gentle:design"), "gentle:design");
+	assert.equal(commandKeymapId("qs:changes"), "changes");
+	assert.equal(commandKeymapId("qs:design"), "command:qs:design");
+	assert.equal(keymapCommand("command:qs:design"), "qs:design");
 	assert.equal(keymapCommand("changes"), undefined);
-	const bindings = { "command:gentle:design": "alt+d", "command:gentle:vim": null };
-	assert.equal(effectiveKey("command:gentle:design", {}, bindings), "alt+d");
-	assert.deepEqual(commandKeymapIds(bindings), ["command:gentle:design"]);
+	const bindings = { "command:qs:design": "alt+d", "command:qs:vim": null };
+	assert.equal(effectiveKey("command:qs:design", {}, bindings), "alt+d");
+	assert.deepEqual(commandKeymapIds(bindings), ["command:qs:design"]);
 });
 
 test("key ids are normalized and only modified keys or function keys can be assigned", () => {
@@ -70,7 +70,7 @@ test("checks block Pi's reserved keys and environment-controlled actions, and co
 	assert.equal(checkKeymap("commands", "ctrl+shift+p", {}, {}, PI_KEYS).kind, "blocked");
 	assert.deepEqual(checkKeymap("commands", "alt+j", { GENTLE_PI_COMMANDS_KEY: "alt+k" }, {}, PI_KEYS), { kind: "blocked", message: "Command palette is set by GENTLE_PI_COMMANDS_KEY; unset it to change the key here." });
 	assert.deepEqual(checkKeymap("commands", "alt+g", {}, {}, PI_KEYS), { kind: "confirm", message: "alt+g is used by Browse changes. Move it to Command palette?", displaces: "changes" });
-	assert.equal(checkKeymap("command:gentle:design", "alt+d", {}, { "command:gentle:vim": "alt+d" }, PI_KEYS).kind, "confirm");
+	assert.equal(checkKeymap("command:qs:design", "alt+d", {}, { "command:qs:vim": "alt+d" }, PI_KEYS).kind, "confirm");
 	assert.deepEqual(checkKeymap("commands", "alt+left", {}, {}, PI_KEYS), { kind: "confirm", message: "alt+left is Pi's tui.editor.cursorWordLeft. Use it for Command palette instead?" });
 	assert.deepEqual(checkKeymap("commands", "alt+j", {}, {}, PI_KEYS), { kind: "ok" });
 	assert.deepEqual(checkKeymap("commands", "alt+k", {}, {}, PI_KEYS), { kind: "ok" }, "its own key is not a conflict");

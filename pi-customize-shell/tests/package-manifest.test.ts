@@ -127,7 +127,7 @@ test("public docs and metadata advertise ODD and review without retired phase wo
 		const source = readFileSync(join(PACKAGE_ROOT, path), "utf8");
 		assert.match(source, /ODD|Organic Driven Development/, path);
 		assert.match(source, /review/i, path);
-		assert.doesNotMatch(source, /\bSDD\b|OpenSpec|\/gentle-sdd-init|\/gentle:install-sdd|\/gentle:sdd-preflight|\/sdd-/i, path);
+		assert.doesNotMatch(source, /\bSDD\b|OpenSpec|\/gentle-sdd-init|\/qs:install-sdd|\/qs:sdd-preflight|\/sdd-/i, path);
 	}
 });
 

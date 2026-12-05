@@ -20,7 +20,7 @@ import type { ProviderUsage } from "../lib/shell-usage.ts";
 // S12 (odd/tasks/herdr-desktop.md): the desktop shows the subscription plan
 // (name and every usage window, as the TUI usage panel does) and the model
 // profiles (list, active, per-agent models), and switches profile through the
-// same owner as /gentle:profiles. Every value comes from the TUI's own owners.
+// same owner as /qs:profiles. Every value comes from the TUI's own owners.
 
 const NOW = Date.UTC(2026, 10, 15, 12, 0, 0);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
@@ -144,7 +144,7 @@ function usageOwner(bus: ReturnType<typeof fakeBus>) {
 	return state;
 }
 
-/** The /gentle:profiles owner (gentle-ai's apply seam). */
+/** The /qs:profiles owner (gentle-ai's apply seam). */
 function profilesOwner(bus: ReturnType<typeof fakeBus>, answer: (request: DesktopProfileApplyRequest) => DesktopProfileApplyResult) {
 	const calls: DesktopProfileApplyRequest[] = [];
 	bus.on(DESKTOP_PROFILES_SERVICE_CHANNEL, (payload) => {
@@ -314,7 +314,7 @@ test("S12: the profiles list is bounded: profiles and roles per profile", () => 
 	assert.equal(profiles.active, null);
 });
 
-test("S12: the profile reader lists the saved profiles from the same store /gentle:profiles uses", (t) => {
+test("S12: the profile reader lists the saved profiles from the same store /qs:profiles uses", (t) => {
 	const root = mkdtempSync(join(tmpdir(), "desktop-profiles-"));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	const configHome = join(root, "config");
@@ -408,7 +408,7 @@ test("S12: the snapshot carries the session's profiles from the reader", async (
 	assert.deepEqual(h.snapshot().profiles, { active: "work", default: "work", items: [{ name: "work", tier: null, mode: "organic", orchestrator: null, roles: [{ agent: "gentle-writer", model: "m1", thinking: "inherit" }], truncated: false }], truncated: false });
 });
 
-test("S12: apply_profile runs /gentle:profiles' own apply once, for this session, and the profile is read again", async (t) => {
+test("S12: apply_profile runs /qs:profiles' own apply once, for this session, and the profile is read again", async (t) => {
 	const h = harness(t);
 	const calls = profilesOwner(h.bus, () => ({ status: "applied", notes: [{ level: "info", text: "Using \"fast\" in this session." }] }));
 	await h.start();
@@ -432,7 +432,7 @@ test("S12: apply_profile hands the owner's confirmation to the desktop and passe
 	assert.deepEqual(calls, [{ profile: "fast", mode: "session" }, { profile: "fast", mode: "session", confirmation: "tok-1" }]);
 });
 
-test("S12: apply_profile keeps the owner's refusals and, like /gentle:profiles, also runs while the session works", async (t) => {
+test("S12: apply_profile keeps the owner's refusals and, like /qs:profiles, also runs while the session works", async (t) => {
 	const h = harness(t);
 	const calls = profilesOwner(h.bus, (request) => (request.profile === "busy" ? { status: "busy" } : { status: "unknown_profile" }));
 	await h.start();
@@ -491,7 +491,7 @@ test("S12: desktop RPC refresh_subscription_usage and apply_profile answers are 
 		h.fire("session_start", { reason: "startup" }, ctx);
 		await settle();
 		const call = async (requestId: string, method: string, params: Record<string, unknown>) =>
-			h.commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
+			h.commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
 		await call("r1", "refresh_subscription_usage", {});
 		await call("r2", "apply_profile", { profile: "fast", mode: "session" });
 		await settle();

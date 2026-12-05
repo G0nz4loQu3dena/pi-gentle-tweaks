@@ -77,7 +77,7 @@ function session(fx: Fixture, options: Options = {}) {
 			effect?.();
 			return await emit("tool_result", { type: "tool_result", toolName, toolCallId, input: { command }, content: [], isError });
 		},
-		run: async (args: string) => { await commands.get("gentle:scratch")!.handler(args, ctx); return notes.at(-1) ?? ""; },
+		run: async (args: string) => { await commands.get("qs:scratch")!.handler(args, ctx); return notes.at(-1) ?? ""; },
 	};
 }
 
@@ -247,7 +247,7 @@ test("S2: a child session creates no scratch, ledger, capture, or command", asyn
 	const s = session(fx, { child: true });
 	await s.start();
 	assert.equal(s.env.TMPDIR, fx.base);
-	assert.equal(s.commands.has("gentle:scratch"), false);
+	assert.equal(s.commands.has("qs:scratch"), false);
 	assert.equal(s.handlers.size, 0);
 	assert.deepEqual(readdirSync(fx.base), []);
 	assert.equal(existsSync(join(fx.configHome, "scratch")), false);
@@ -811,9 +811,9 @@ test("S6/S8: the command help names list and clean", async (t) => {
 	const fx = fixture(t);
 	const s = session(fx);
 	await s.start();
-	assert.match(s.commands.get("gentle:scratch")!.description ?? "", /list\|clean/);
+	assert.match(s.commands.get("qs:scratch")!.description ?? "", /list\|clean/);
 	assert.equal(await s.run("bogus"), SCRATCH_COMMAND_USAGE);
-	assert.match(SCRATCH_COMMAND_USAGE, /^Usage: \/gentle:scratch \[list\|clean\]/);
+	assert.match(SCRATCH_COMMAND_USAGE, /^Usage: \/qs:scratch \[list\|clean\]/);
 	await s.shutdown();
 });
 
@@ -825,12 +825,12 @@ test("S8: the reference documents the scratch dir, ledger, automatic cleanup, sw
 		"`version`", "`sessionId`", "`pid`", "`processStartedAt`", "`processStartToken`", "`cwd`", "`tempRoot`", "`inherited`", "`scratchDir`", "`artifacts`", "`git clone ... [<dir>]`", "`git worktree add ... <path>`",
 		"did not exist before the command", "recovers the live scratch from the ledger", "never removes a scratch of its own process",
 		"At session shutdown", "older than one hour", "never follows symlinks", "directly under the temp root its ledger recorded", "the ledger of a live session",
-		"`/gentle:scratch list`", "`/gentle:scratch clean`", "no uncommitted changes and no unpushed commits", "ignored files inside them are deleted too", "`git worktree remove`", "Without a UI",
+		"`/qs:scratch list`", "`/qs:scratch clean`", "no uncommitted changes and no unpushed commits", "ignored files inside them are deleted too", "`git worktree remove`", "Without a UI",
 	]) assert.ok(section.includes(term), `scratch reference missing ${term}`);
-	assert.match(reference, /\| `\/gentle:scratch` +\| Lists \(`list`, the default\) or cleans \(`clean`\)/);
+	assert.match(reference, /\| `\/qs:scratch` +\| Lists \(`list`, the default\) or cleans \(`clean`\)/);
 	for (const line of SCRATCH_COMMAND_USAGE.split("\n").slice(1)) {
 		const [action] = line.trim().split(/\s+/);
-		assert.ok(section.includes(`\`/gentle:scratch ${action}\``), `reference missing the ${action} action from the help`);
+		assert.ok(section.includes(`\`/qs:scratch ${action}\``), `reference missing the ${action} action from the help`);
 	}
 });
 

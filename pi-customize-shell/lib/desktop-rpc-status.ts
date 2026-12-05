@@ -1,10 +1,10 @@
 // Gentle Desktop package-status slice: the pure contract shared by the Desktop
 // bridge (`lib/desktop-status-service.ts`) and the status owner in
-// `extensions/gentle-ai.ts` (the same facts `/gentle:status` prints).
+// `extensions/gentle-ai.ts` (the same facts `/qs:status` prints).
 //
 // The owner answers through a versioned event/adapter, like the review and
 // stats seams; this module validates its answer and keeps the Desktop shape
-// free of paths, command hints, and display text. `/gentle:doctor` is not part
+// free of paths, command hints, and display text. `/qs:doctor` is not part
 // of it: the doctor is interactive and can change things.
 
 export const DESKTOP_STATUS_METHODS = ["get_status"] as const;
@@ -38,7 +38,7 @@ export interface DesktopPackageStatus {
 	devBinary: { state: DevBinaryState; sha256Prefix: string | null };
 	assets: { delegation: DesktopAssetStatus; review: DesktopAssetStatus };
 	modelConfig: { global: "present" | "missing"; routing: RoutingState };
-	/** `warning` exactly when `/gentle:status` would warn. */
+	/** `warning` exactly when `/qs:status` would warn. */
 	severity: "info" | "warning";
 }
 
@@ -61,7 +61,7 @@ export function parseStatusParams(params: Record<string, unknown>): { ok: true }
 	return Object.keys(params).length === 0 ? { ok: true } : { error: INVALID_STATUS_PARAMS };
 }
 
-/** The severity rule of `/gentle:status`, shared so both answers agree. */
+/** The severity rule of `/qs:status`, shared so both answers agree. */
 export function packageStatusSeverity(status: Omit<DesktopPackageStatus, "severity">): "info" | "warning" {
 	const assets = [status.assets.delegation, status.assets.review];
 	return status.modelConfig.routing === "invalid" || status.devBinary.state !== "inactive" || assets.some((asset) => asset.stale > 0 || asset.activeAgentOverrides > 0)

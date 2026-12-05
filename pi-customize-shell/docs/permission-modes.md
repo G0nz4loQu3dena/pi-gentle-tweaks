@@ -45,21 +45,21 @@ The evidence is never restored from transcript text. Session/workspace replaceme
 ## Quick path
 
 ```text
-/gentle:mode auto
-/gentle:mode status
+/qs:mode auto
+/qs:mode status
 ```
 
 To start future sessions in Auto, save the default separately:
 
 ```text
-/gentle:mode default auto
+/qs:mode default auto
 ```
 
 Changing the default does **not** change the current session. To return this session and future sessions to Normal, run both:
 
 ```text
-/gentle:mode normal
-/gentle:mode default normal
+/qs:mode normal
+/qs:mode default normal
 ```
 
 | Mode | Behavior |
@@ -73,13 +73,13 @@ Changing the default does **not** change the current session. To return this ses
 
 | Command | Effect |
 | --- | --- |
-| `/gentle:mode normal`, `auto`, `yolo`, or `super-yolo` | Select exactly one mode for the current interactive primary session. |
-| `/gentle:mode status` or `/gentle:mode` | Show current mode and saved default. |
-| `/gentle:mode default normal`, `auto`, `yolo`, or `super-yolo` | Save the default for new primary sessions, leaving the current mode unchanged. |
-| `/gentle:yolo` | Choose the session mode interactively; cancellation does not grant permission or save a default. Noninteractive callers see status. |
-| `/gentle:yolo enable`, `disable`, or `status` | Existing shortcut; enable selects YOLO, disable selects Normal, and status distinguishes Super Yolo. |
+| `/qs:mode normal`, `auto`, `yolo`, or `super-yolo` | Select exactly one mode for the current interactive primary session. |
+| `/qs:mode status` or `/qs:mode` | Show current mode and saved default. |
+| `/qs:mode default normal`, `auto`, `yolo`, or `super-yolo` | Save the default for new primary sessions, leaving the current mode unchanged. |
+| `/qs:yolo` | Choose the session mode interactively; cancellation does not grant permission or save a default. Noninteractive callers see status. |
+| `/qs:yolo enable`, `disable`, or `status` | Existing shortcut; enable selects YOLO, disable selects Normal, and status distinguishes Super Yolo. |
 
-In `/gentle:customize` → **Editor**, use **Session permissions** to change the current mode, or **Default permissions** to save a future-session preference. The original **YOLO: ON/OFF · session only** row still toggles the live mode; it does not save a default. Browsing, previews, and closing the menu do not grant permission.
+In `/qs:customize` → **Editor**, use **Session permissions** to change the current mode, or **Default permissions** to save a future-session preference. The original **YOLO: ON/OFF · session only** row still toggles the live mode; it does not save a default. Browsing, previews, and closing the menu do not grant permission.
 
 Current-session selection takes precedence over the global default. Repository settings, visual profiles, and session transcript entries cannot supply a permission-mode default. Package-owned children do not inherit the parent's elevated mode; their existing bounded delegation and safety paths remain in charge.
 

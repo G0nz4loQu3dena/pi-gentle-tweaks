@@ -115,7 +115,7 @@ export interface DesktopFeedProfile {
  * The profile the status bar names, through the same single rule the shell's
  * active-profile reader applies (resolveSessionProfile + sessionProfileLabel),
  * the orchestrator tier configured for it in the profiles store, and (S12) the
- * store's saved profiles as /gentle:profiles lists them, with the one this
+ * store's saved profiles as /qs:profiles lists them, with the one this
  * session routes with and the store's default.
  */
 export function createDesktopFeedProfileReader(env: NodeJS.ProcessEnv = process.env, resolveWorktree: WorktreeResolver = resolveSessionWorktree) {

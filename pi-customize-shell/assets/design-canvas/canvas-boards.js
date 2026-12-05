@@ -8,7 +8,7 @@
 const TEXT = Object.freeze({
 	systemTitle: "Design system",
 	systemTradeoff: "Project tokens (design/system.md)",
-	systemNote: "Comments apply to design artboards only. To change the system, update the project's design sources and run /gentle:design sync.",
+	systemNote: "Comments apply to design artboards only. To change the system, update the project's design sources and run /qs:design sync.",
 	systemOff: "Comments off on this board",
 	invalidDesign: (slug) => `${slug} (invalid design.json)`,
 	frameTitle: (title) => `${title} artboard`,
@@ -27,7 +27,7 @@ const TEXT = Object.freeze({
 	notSent: (reason) => `Not sent: ${reason}`,
 	error: "error",
 	feature: (feature) => `Feature: ${feature}`,
-	noDesigns: "No designs yet. Run /gentle:design with a brief to create one.",
+	noDesigns: "No designs yet. Run /qs:design with a brief to create one.",
 	cannotShow: (slug, reason) => `Design "${slug}" cannot be shown: ${reason}`,
 	invalidManifest: (slug) => `design.json for ${slug} is invalid`,
 	noArtboards: "This design has no artboards yet.",

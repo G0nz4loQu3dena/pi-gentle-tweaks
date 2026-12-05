@@ -7,7 +7,7 @@ import { buildKeymapRows, type KeymapRowsOptions } from "../lib/keymaps-customiz
 import type { CustomizeInline, CustomizeRow } from "../lib/visual-customize-view.ts";
 import type { PiKeybindings } from "../lib/keymaps.ts";
 
-// The Keymaps category of /gentle:customize: one row per action and palette
+// The Keymaps category of /qs:customize: one row per action and palette
 // command; Enter captures the next key, ⌫ disables, r restores the default.
 
 const homes: string[] = [];
@@ -25,7 +25,7 @@ function setup(env: NodeJS.ProcessEnv = {}) {
 	let reloads = 0;
 	const options: KeymapRowsOptions = {
 		env, configHome, keybindings: () => PI_KEYS,
-		commands: [{ command: "gentle:changes", label: "Browse changes" }, { command: "gentle:design", label: "Design · HTML artboards" }],
+		commands: [{ command: "qs:changes", label: "Browse changes" }, { command: "qs:design", label: "Design · HTML artboards" }],
 		notify: (message, type) => notices.push({ message, type }),
 		reload: () => { reloads += 1; },
 	};
@@ -51,7 +51,7 @@ test("every action and palette command has a Keymaps row with its current key, p
 		"Command palette: alt+k", "Browse changes: alt+g", "Subscription usage: alt+u", "Cycle visual preset: alt+l",
 		"Subagents overlay: alt+w (GENTLE_PI_AGENTS_VIEW_KEY)", "Stop active subagents: alt+s", "Collapse the agents card: ctrl+shift+a",
 		"Collapse the jobs card: ctrl+shift+j", "Collapse the todo list: ctrl+shift+t", "Usage stats: none",
-		"/gentle:design · Design · HTML artboards: none", "Reload now to apply keymap changes",
+		"/qs:design · Design · HTML artboards: none", "Reload now to apply keymap changes",
 	]);
 });
 
@@ -61,10 +61,10 @@ test("Enter captures a key, saves it, and tells the user to reload", async () =>
 	assert.deepEqual(saved(), { commands: "alt+j" });
 	assert.equal(label(row("Command palette")), "Command palette: alt+j");
 	assert.deepEqual(notices.at(-1), { message: "Command palette: alt+j. Run /reload to apply it.", type: "info" });
-	await row("/gentle:design").action(inline("\x1bd"));
-	assert.deepEqual(saved(), { commands: "alt+j", "command:gentle:design": "alt+d" });
+	await row("/qs:design").action(inline("\x1bd"));
+	assert.deepEqual(saved(), { commands: "alt+j", "command:qs:design": "alt+d" });
 	await row("Usage stats").action(inline(undefined));
-	assert.deepEqual(saved(), { commands: "alt+j", "command:gentle:design": "alt+d" }, "a cancelled capture saves nothing");
+	assert.deepEqual(saved(), { commands: "alt+j", "command:qs:design": "alt+d" }, "a cancelled capture saves nothing");
 });
 
 test("a reserved key, a typing key or an environment-controlled action is refused and saves nothing", async () => {

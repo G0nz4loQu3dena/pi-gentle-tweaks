@@ -123,7 +123,7 @@ function fixture(t: TestContext, options: { owner?: boolean; child?: boolean; pr
 		async command(name: string, args = "") { const command = commands.get(name); assert.ok(command, `/${name} is registered`); await command.handler(args, ctx); },
 		async open() {
 			opened = deferred<void>();
-			const command = commands.get("gentle:customize"); assert.ok(command, "/gentle:customize is registered");
+			const command = commands.get("qs:customize"); assert.ok(command, "/qs:customize is registered");
 			const result = command.handler("", ctx);
 			await Promise.race([opened.promise, result.then(() => { throw new Error("Customize did not open"); })]);
 			assert.ok(view);
@@ -207,18 +207,18 @@ test("missing bridge, unavailable provider and failed reads show unavailable and
 test("headless and child contexts cannot acquire RDD authority", async t => {
 	await t.test("headless", async st => {
 		const h = fixture(st); await h.start(); Object.assign(h.ctx, { mode: "print", hasUI: false });
-		const before = h.state(); await h.command("gentle:customize");
+		const before = h.state(); await h.command("qs:customize");
 		assert.equal(h.discovery(), 0); assert.deepEqual(h.prompts, []); assert.deepEqual(h.writes, []); assert.deepEqual(h.state(), before);
 	});
 	await t.test("rpc", async st => {
 		const h = fixture(st); await h.start(); Object.assign(h.ctx, { mode: "rpc" });
-		const before = h.state(); await h.command("gentle:customize");
+		const before = h.state(); await h.command("qs:customize");
 		assert.equal(h.discovery(), 0); assert.deepEqual(h.prompts, []); assert.deepEqual(h.writes, []); assert.deepEqual(h.state(), before);
 		assert.deepEqual(h.notices, [{ message: "Customization requires an interactive terminal.", type: "warning" }]);
 	});
 	await t.test("child", async st => {
 		const h = fixture(st, { child: true }); await h.start(); const before = h.state();
-		assert.equal(h.hasCommand("gentle:customize"), false, "the shell is not registered in a child");
+		assert.equal(h.hasCommand("qs:customize"), false, "the shell is not registered in a child");
 		assert.equal(h.discovery(), 0); assert.deepEqual(h.prompts, []); assert.deepEqual(h.writes, []); assert.deepEqual(h.state(), before);
 	});
 });

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { resolvePersonaMode, writePersonaMode } from "../lib/persona-config.ts";
 
-// lib/persona-config.ts keeps the exact precedence `/gentle:persona` always had.
+// lib/persona-config.ts keeps the exact precedence `/qs:persona` always had.
 
 function dirs(t: test.TestContext) {
 	const root = mkdtempSync(join(tmpdir(), "persona-config-"));

@@ -8,7 +8,7 @@ import * as shell from "../extensions/gentle-shell.ts";
 import { changeDirectoryInsideRoot, fileDiffArgs, loadFileDiff, repositoryGitDirectories, runFileDiff } from "../lib/change-diff.ts";
 import { CHANGE_STATUS, DIFF_MAX_BYTES, DIFF_TOO_LARGE } from "../lib/shell-changes.ts";
 
-// The `/gentle:changes` panel and Desktop RPC read one file's diff through the
+// The `/qs:changes` panel and Desktop RPC read one file's diff through the
 // same lib module, so both show the same text (#3322, S6).
 
 function tempRepo(t: test.TestContext) {

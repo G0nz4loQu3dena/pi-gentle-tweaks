@@ -118,7 +118,7 @@ function harness(t: test.TestContext, factory?: UpdateSourcesFactory, timeoutMs?
 		widgets,
 		async fire(event: string) { for (const handler of handlers.get(event) ?? []) await handler({}, ctx); },
 		invoke(requestId: string, params: Record<string, unknown>, method = "get_update_status") {
-			return commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
+			return commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
 		},
 		responses() { return widgets.map((line) => JSON.parse(line)); },
 	};

@@ -286,14 +286,14 @@ test("drift notice: shown once per distinct change of the defaults", () => {
 	f.pinLocal("local");
 	assert.equal(
 		inheritedProfileDriftNotice(opts),
-		'el Gentleman: the default profile changed to "local" (local), this session keeps "frontier" (local). Open /gentle:profiles and choose Use in this session to adopt one.',
+		'el Gentleman: the default profile changed to "local" (local), this session keeps "frontier" (local). Open /qs:profiles and choose Use in this session to adopt one.',
 	);
 	assert.equal(inheritedProfileDriftNotice(opts), undefined, "the same change is not repeated");
 	f.pinLocal(undefined);
 	f.setActive("team");
 	assert.equal(
 		inheritedProfileDriftNotice(opts),
-		'el Gentleman: the default profile changed to "team" (global), this session keeps "frontier" (local). Open /gentle:profiles and choose Use in this session to adopt one.',
+		'el Gentleman: the default profile changed to "team" (global), this session keeps "frontier" (local). Open /qs:profiles and choose Use in this session to adopt one.',
 	);
 	assert.equal(inheritedProfileDriftNotice(opts), undefined);
 	assert.equal(readFrozenInheritedProfile("session-a")?.profile?.name, "frontier", "the notice never adopts the new default");
@@ -309,7 +309,7 @@ test("drift notice: an explicit binding learns its profile definition changed in
 	const notice = inheritedProfileDriftNotice(opts);
 	assert.match(notice ?? "", /the profile definition changed to "team"/);
 	assert.match(notice ?? "", /this session keeps the binding from selection/);
-	assert.match(notice ?? "", /Open \/gentle:profiles and choose Use in this session to adopt one\.$/, "the notice names the current adoption action");
+	assert.match(notice ?? "", /Open \/qs:profiles and choose Use in this session to adopt one\.$/, "the notice names the current adoption action");
 	assert.doesNotMatch(notice ?? "", /Press Enter/, "the retired Enter instruction never comes back");
 	assert.equal(inheritedProfileDriftNotice(opts), undefined, "the same change is not repeated");
 
@@ -350,14 +350,14 @@ test("drift notice covers a session frozen without a profile and a default that 
 	f.pinLocal("frontier");
 	assert.equal(
 		inheritedProfileDriftNotice(none),
-		'el Gentleman: the default profile changed to "frontier" (local), this session keeps no profile. Open /gentle:profiles and choose Use in this session to adopt one.',
+		'el Gentleman: the default profile changed to "frontier" (local), this session keeps no profile. Open /qs:profiles and choose Use in this session to adopt one.',
 	);
 	const kept = options(f, "session-kept");
 	freezeSessionProfileAtStartup(kept);
 	f.pinLocal(undefined);
 	assert.equal(
 		inheritedProfileDriftNotice(kept),
-		'el Gentleman: the default profile changed to no profile, this session keeps "frontier" (local). Open /gentle:profiles and choose Use in this session to adopt one.',
+		'el Gentleman: the default profile changed to no profile, this session keeps "frontier" (local). Open /qs:profiles and choose Use in this session to adopt one.',
 	);
 });
 
@@ -595,6 +595,6 @@ test("drift notice after a resume that took a startup record is the inherited no
 	f.setActive("frontier");
 	assert.equal(
 		inheritedProfileDriftNotice(opts),
-		'el Gentleman: the default profile changed to "frontier" (global), this session keeps "team" (global). Open /gentle:profiles and choose Use in this session to adopt one.',
+		'el Gentleman: the default profile changed to "frontier" (global), this session keeps "team" (global). Open /qs:profiles and choose Use in this session to adopt one.',
 	);
 });

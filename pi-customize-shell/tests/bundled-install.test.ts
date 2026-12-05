@@ -384,7 +384,7 @@ test("engramExecutable takes only the top-level engram from the tarball and engr
 	assert.throws(() => engramExecutable(zip([["engram", exe]]), zipped), /Engram archive rejected/);
 });
 
-// S5: the /gentle:music offer. Only uv is a new runtime; it, the uv-managed
+// S5: the /qs:music offer. Only uv is a new runtime; it, the uv-managed
 // Python and gentle-stream all live inside the prefix.
 const UV = "0.13.6";
 const uvBytes = Buffer.from("#!/bin/sh\necho fixture uv\n");
@@ -531,7 +531,7 @@ posixTest("installMusicPlayer retries without the samples extra when it cannot b
 	assert.deepEqual(result, { gentleStream: layout.gentleStream, samples: false, installed: true });
 	assert.deepEqual(calls.runs.filter((run) => run.args[0] === "tool").map((run) => run.args.at(-1)), [`gentle-stream[samples] @ ${PLAYER_ARCHIVE}`, `gentle-stream @ ${PLAYER_ARCHIVE}`]);
 	assert.ok(out.some((line) => /without the samples extra/i.test(line) && /FluidSynth/.test(line)));
-	// Reused without samples too, so no retry loop on every /gentle:music.
+	// Reused without samples too, so no retry loop on every /qs:music.
 	assert.deepEqual(await installMusicPlayer({ layout, platform: "darwin", arch: "arm64", env: {}, adapters: fixture }), { gentleStream: layout.gentleStream, samples: false, installed: false });
 });
 

@@ -853,7 +853,7 @@ function desktopHarness(t: test.TestContext) {
 
 test("the Desktop transport advertises the agents methods and event", (t) => {
 	const app = desktopHarness(t);
-	app.commands.get("gentle:desktop")!.handler(
+	app.commands.get("qs:desktop")!.handler(
 		JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "cap-1", method: "capabilities", params: {} }),
 		app.ctx,
 	);
@@ -899,7 +899,7 @@ test("the Desktop transport advertises the agents methods and event", (t) => {
 
 test("get_subagent_thread answers agents_unavailable through the transport without an owner extension", async (t) => {
 	const app = desktopHarness(t);
-	await app.commands.get("gentle:desktop")!.handler(
+	await app.commands.get("qs:desktop")!.handler(
 		JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "thread-1", method: "get_subagent_thread", params: { id: "t1" } }),
 		app.ctx,
 	);
@@ -913,7 +913,7 @@ test("get_subagent_thread answers agents_unavailable through the transport witho
 
 test("list_subagents answers agents_unavailable through the transport without an owner extension", async (t) => {
 	const app = desktopHarness(t);
-	await app.commands.get("gentle:desktop")!.handler(
+	await app.commands.get("qs:desktop")!.handler(
 		JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "agents-1", method: "list_subagents", params: {} }),
 		app.ctx,
 	);

@@ -1,4 +1,4 @@
-// Gentle Desktop package-status bridge: reaches the `/gentle:status` owner in
+// Gentle Desktop package-status bridge: reaches the `/qs:status` owner in
 // `extensions/gentle-ai.ts` through a versioned owner-service event/adapter and
 // answers `get_status` with its re-validated, path-free status.
 

@@ -122,7 +122,7 @@ test("trusted defaults support headless primary but never children or headless m
 
 test("slash and optional adapter operations share mode state; invalid arguments do not mutate", async t => {
  const options = fixture(t), h = host(options.gentlePiConfigHome);
- const command = h.commands.get("gentle:mode"); assert.ok(command);
+ const command = h.commands.get("qs:mode"); assert.ok(command);
  await command.handler("auto", h.context);
  assert.equal(await h.controller.mode(h.context), "auto");
  await command.handler("default yolo", h.context);

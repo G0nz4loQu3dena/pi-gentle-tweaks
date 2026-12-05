@@ -1,5 +1,5 @@
 export const DESKTOP_RPC_SCHEMA = "gentle-shell.desktop-rpc/v1";
-export const DESKTOP_RPC_COMMAND = "gentle:desktop";
+export const DESKTOP_RPC_COMMAND = "qs:desktop";
 export const DESKTOP_RPC_WIDGET = "gentle-desktop-rpc";
 
 const MAX_REQUEST_BYTES = 64 * 1024;

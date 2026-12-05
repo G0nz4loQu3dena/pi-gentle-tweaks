@@ -261,7 +261,7 @@ function linkDir(env: Record<string, string | undefined>, homedir: string): stri
 
 // The isolated home replaces PI_CODING_AGENT_DIR for the whole session, so the
 // user's own Pi home travels in this variable for read-only features such as
-// /gentle:stats and for `--link`. An inherited value wins: a gentle-shell
+// /qs:stats and for `--link`. An inherited value wins: a gentle-shell
 // launched from inside a Gentle Shell session sees the outer isolated home as
 // PI_CODING_AGENT_DIR, so `--link` must not re-select it (#2015).
 export const USER_PI_HOME_ENV = "GENTLE_SHELL_USER_PI_HOME";

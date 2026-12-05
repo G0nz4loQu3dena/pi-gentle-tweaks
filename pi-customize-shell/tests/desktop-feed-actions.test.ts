@@ -493,7 +493,7 @@ test("S2: desktop RPC set_permission_mode answers are byte-identical with the fe
 		h.fire("session_start", { reason: "startup" }, ctx);
 		await settle();
 		for (const [requestId, params] of [["r1", { mode: "super-yolo" }], ["r2", { mode: "normal" }], ["r3", { mode: "nope" }]] as const) {
-			await h.commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method: "set_permission_mode", params }), ctx);
+			await h.commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method: "set_permission_mode", params }), ctx);
 		}
 		clock.run();
 		return ctx.widgets.filter((widget) => widget.key === "gentle-desktop-rpc").map((widget) => widget.lines[0]);
@@ -511,7 +511,7 @@ test("S2: desktop RPC set_permission_mode answers are byte-identical with the fe
 test("S10: send_prompt types the text into the session through pi, steering while the agent works", async (t) => {
 	const h = harness(t);
 	await h.start();
-	Object.assign(h.pi, { getCommands: () => [{ name: "gentle:mode", source: "extension" }, { name: "review", source: "prompt" }] });
+	Object.assign(h.pi, { getCommands: () => [{ name: "qs:mode", source: "extension" }, { name: "review", source: "prompt" }] });
 	h.drop("p1.json", h.action("p1", "send_prompt", { text: "hola" }));
 	await h.deliver();
 	assert.deepEqual(h.sent, [{ content: "hola", options: { deliverAs: "steer", expandPromptTemplates: false } }]);
@@ -522,7 +522,7 @@ test("S10: send_prompt types the text into the session through pi, steering whil
 	await h.deliver();
 	assert.deepEqual(h.sent[1], { content: "/review the parser", options: { deliverAs: "steer", expandPromptTemplates: true } });
 	assert.deepEqual(h.result("p2").data, { queued: true });
-	h.drop("p3.json", h.action("p3", "send_prompt", { text: "/gentle:mode super-yolo" }));
+	h.drop("p3.json", h.action("p3", "send_prompt", { text: "/qs:mode super-yolo" }));
 	h.drop("p4.json", h.action("p4", "send_prompt", { text: "/new" }));
 	await h.deliver();
 	assert.equal(h.result("p3").error.code, "terminal_command");
@@ -585,11 +585,11 @@ const STEER = (content: string, expand = false) => ({ content, options: { delive
 test("S10: no pi built-in, extension command or ! line reaches pi, leading whitespace included", async (t) => {
 	const h = harness(t);
 	await h.start();
-	Object.assign(h.pi, { getCommands: () => [{ name: "gentle:mode", source: "extension" }, { name: "gentle:agents", source: "extension" }, { name: "review", source: "prompt" }] });
+	Object.assign(h.pi, { getCommands: () => [{ name: "qs:mode", source: "extension" }, { name: "qs:agents", source: "extension" }, { name: "review", source: "prompt" }] });
 	const texts = [
 		...DESKTOP_FEED_BUILTIN_COMMANDS.map((command) => `/${command.name}`),
 		"/quit", "/exit", "/settings", "/scoped-models", "/hotkeys", "/debug",
-		"/gentle:mode super-yolo", "/gentle:agents", "  /new", "\t/model x", "\n/gentle:mode yolo",
+		"/qs:mode super-yolo", "/qs:agents", "  /new", "\t/model x", "\n/qs:mode yolo",
 		"!rm -rf build", "!!ls", "   !ls", "\n!ls",
 	];
 	// Batches under the outbox's 32 kept answers.

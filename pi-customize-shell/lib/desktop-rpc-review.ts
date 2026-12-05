@@ -3,7 +3,7 @@
 // the owner's receipt-driven development (RDD) status, and the confirmation
 // text and token. The owner is `extensions/gentle-ai.ts`, which reads and
 // writes the switch through the same native review CLI adapter the
-// `/gentle:review-mode` command uses; nothing here runs `gentle-ai`.
+// `/qs:review-mode` command uses; nothing here runs `gentle-ai`.
 
 import { createHash } from "node:crypto";
 

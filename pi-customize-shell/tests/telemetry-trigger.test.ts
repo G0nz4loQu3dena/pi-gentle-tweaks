@@ -23,7 +23,7 @@ import {
 // nudges the local binary once per process. These tests cover the pure
 // predicate/spawn/decode core in lib/telemetry-trigger.ts and the two ways
 // extensions/gentle-ai.ts wires it in: the once-per-process activation nudge
-// and the foreground /gentle:telemetry slash command relay.
+// and the foreground /qs:telemetry slash command relay.
 // ---------------------------------------------------------------------------
 
 let fixtureRoot: string | undefined;
@@ -317,7 +317,7 @@ test("activation: a missing binary or spawn error never affects activation", asy
 });
 
 // ---------------------------------------------------------------------------
-// Extension wiring: the foreground /gentle:telemetry slash command.
+// Extension wiring: the foreground /qs:telemetry slash command.
 // ---------------------------------------------------------------------------
 
 function fakeAdapter(result: ExecFileResult): { adapter: ExecFileAdapter; requests: Array<{ file: string; arguments: readonly string[] }> } {
@@ -329,7 +329,7 @@ function fakeAdapter(result: ExecFileResult): { adapter: ExecFileAdapter; reques
 	return { adapter, requests };
 }
 
-test("/gentle:telemetry relays a status --json payload", async () => {
+test("/qs:telemetry relays a status --json payload", async () => {
 	const payload = { schema: "gentle-ai.telemetry-status/v1", enabled: true, source: "default" };
 	const { adapter, requests } = fakeAdapter({
 		stdout: `${JSON.stringify(payload)}\n`,
@@ -343,8 +343,8 @@ test("/gentle:telemetry relays a status --json payload", async () => {
 		resolveTelemetryTriggerBinary: () => "/opt/gentle-ai/gentle-ai",
 		telemetryExecFileAdapter: adapter,
 	});
-	const command = commands.get("gentle:telemetry");
-	assert.ok(command, "gentle:telemetry must be registered");
+	const command = commands.get("qs:telemetry");
+	assert.ok(command, "qs:telemetry must be registered");
 	const notifications: Array<{ message: string; severity: string }> = [];
 	await command!.handler("", fakeContext(notifications));
 
@@ -355,7 +355,7 @@ test("/gentle:telemetry relays a status --json payload", async () => {
 	assert.deepEqual(JSON.parse(notifications[0].message), payload);
 });
 
-test("/gentle:telemetry disable prints a one-line confirmation", async () => {
+test("/qs:telemetry disable prints a one-line confirmation", async () => {
 	const { adapter } = fakeAdapter({
 		stdout: `${JSON.stringify({ schema: "gentle-ai.telemetry-status/v1", enabled: false, source: "user" })}\n`,
 		stderr: "",
@@ -368,14 +368,14 @@ test("/gentle:telemetry disable prints a one-line confirmation", async () => {
 		resolveTelemetryTriggerBinary: () => "/opt/gentle-ai/gentle-ai",
 		telemetryExecFileAdapter: adapter,
 	});
-	const command = commands.get("gentle:telemetry");
+	const command = commands.get("qs:telemetry");
 	const notifications: Array<{ message: string; severity: string }> = [];
 	await command!.handler("disable", fakeContext(notifications));
 
 	assert.deepEqual(notifications, [{ message: "Gentle AI telemetry disabled.", severity: "info" }]);
 });
 
-test("/gentle:telemetry relays a typed non-zero failure", async () => {
+test("/qs:telemetry relays a typed non-zero failure", async () => {
 	const { adapter } = fakeAdapter({
 		stdout: "",
 		stderr: "unknown telemetry command\n",
@@ -388,7 +388,7 @@ test("/gentle:telemetry relays a typed non-zero failure", async () => {
 		resolveTelemetryTriggerBinary: () => "/opt/gentle-ai/gentle-ai",
 		telemetryExecFileAdapter: adapter,
 	});
-	const command = commands.get("gentle:telemetry");
+	const command = commands.get("qs:telemetry");
 	const notifications: Array<{ message: string; severity: string }> = [];
 	await command!.handler("preview", fakeContext(notifications));
 
@@ -397,13 +397,13 @@ test("/gentle:telemetry relays a typed non-zero failure", async () => {
 	assert.match(notifications[0].message, /unknown telemetry command/);
 });
 
-test("/gentle:telemetry rejects an unknown sub-action without calling the binary", async () => {
+test("/qs:telemetry rejects an unknown sub-action without calling the binary", async () => {
 	const { adapter, requests } = fakeAdapter({ stdout: "{}", stderr: "", exitCode: 0, signal: null, timedOut: false, outputLimitExceeded: false });
 	const { commands } = buildExtensionHarness({
 		resolveTelemetryTriggerBinary: () => "/opt/gentle-ai/gentle-ai",
 		telemetryExecFileAdapter: adapter,
 	});
-	const command = commands.get("gentle:telemetry");
+	const command = commands.get("qs:telemetry");
 	const notifications: Array<{ message: string; severity: string }> = [];
 	await command!.handler("frobnicate", fakeContext(notifications));
 

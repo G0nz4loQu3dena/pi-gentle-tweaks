@@ -9,7 +9,7 @@
 //
 // Actions (T7, ./actions.js): Stop (subagent) and Cancel (job) ask the session's owners, as the
 // desktop RPC does; View, Output, Open diff viewer and a change row open the TUI's own screens
-// (/gentle:agents, /gentle:jobs, /gentle:changes) in the Terminal; Start review / Skip show the
+// (/qs:agents, /qs:jobs, /qs:changes) in the Terminal; Start review / Skip show the
 // Terminal, where the review consent is answered by you; the RDD row runs
 // `gentle-ai review mode enable|disable --scope global` after a confirmation that says it is
 // global (every repository), as you would in a shell.
@@ -278,8 +278,8 @@ export default class GentleInspector extends View {
   changes(c, f) {
     const ch = f.changes;
     const head = this.h2(c, "Changes", btn(c, "open-diff", this.busy === "diff" ? "Opening…" : "Open diff viewer", {
-      onClick: (_e, cx) => this.command("diff", "/gentle:changes", cx),
-    }).tooltip("Open /gentle:changes in the Terminal"));
+      onClick: (_e, cx) => this.command("diff", "/qs:changes", cx),
+    }).tooltip("Open /qs:changes in the Terminal"));
     if (!ch) return [head, this.note(c, "Scanning the working tree…")];
     const s = ch.summary ?? { files: 0, added: 0, deleted: 0 };
     const wt = ch.worktrees?.[0];
@@ -299,8 +299,8 @@ export default class GentleInspector extends View {
       const marked = Boolean(this.reveal) && (path === this.reveal || path.endsWith(`/${this.reveal}`) || this.reveal.endsWith(`/${path}`));
       return h_flex().id(`file-${i}`).w_full().min_w(0).overflow_hidden().min_h(28).px(6).py(5).gap(8).items_center().rounded(6).cursor_pointer()
         .when(marked, (el) => el.bg(c.selected))
-        .hover((s) => s.bg(c.selected)).tooltip("Open /gentle:changes in the Terminal")
-        .on_click((_e, cx) => { this.reveal = path; this.command("diff", "/gentle:changes", cx); })
+        .hover((s) => s.bg(c.selected)).tooltip("Open /qs:changes in the Terminal")
+        .on_click((_e, cx) => { this.reveal = path; this.command("diff", "/qs:changes", cx); })
         .child(div().w(16).flex_none().font_family(c.mono).font_weight(600).text_size(11).line_height("11px").text_color(c[tone]).child(letter))
         .child(h_flex().flex_1().min_w(0).overflow_hidden()
           .when(cut > 0, (el) => el.child(div().flex_shrink(1).min_w(0).truncate().text_color(c.muted).child(path.slice(0, cut))))
@@ -364,7 +364,7 @@ export default class GentleInspector extends View {
           .when(Boolean(a.model), (el) => el.child(div().flex_none().max_w("40%").truncate().child(prettyModel(String(a.model)))))
           .when(Boolean(a.spend?.cost), (el) => el.child(div().flex_none().font_family(c.mono).child(money(a.spend.cost)))))
         .when(live, (el) => el.child(h_flex().mt(4).gap(6)
-          .child(btn(c, `ag-view-${i}`, "View", { onClick: (_e, cx) => this.command(`view-${i}`, "/gentle:agents", cx) }).tooltip("Open /gentle:agents in the Terminal"))
+          .child(btn(c, `ag-view-${i}`, "View", { onClick: (_e, cx) => this.command(`view-${i}`, "/qs:agents", cx) }).tooltip("Open /qs:agents in the Terminal"))
           .when(Boolean(a.id), (el) => el.child(btn(c, `ag-stop-${i}`, this.busy === `agent-${a.id}` ? "Stopping…" : "Stop", {
             danger: true, icon: ICON("stop"), onClick: (_e, cx) => this.owner(`agent-${a.id}`, "cancel_subagent", { id: a.id }, cx),
           }).tooltip("Stop this subagent")))));
@@ -391,8 +391,8 @@ export default class GentleInspector extends View {
       else {
         kind = "fail";
         word = j.exitCode != null && j.exitCode !== 0 ? `Failed · exit ${j.exitCode}` : "Failed";
-        action = btn(c, `job-output-${i}`, "Output", { onClick: (_e, cx) => this.command(`output-${i}`, "/gentle:jobs", cx) })
-          .tooltip("Open /gentle:jobs in the Terminal");
+        action = btn(c, `job-output-${i}`, "Output", { onClick: (_e, cx) => this.command(`output-${i}`, "/qs:jobs", cx) })
+          .tooltip("Open /qs:jobs in the Terminal");
       }
       const elapsed = live ? now - (Number(j.startedAt) || now) : j.elapsedMs;
       return v_flex().id(`job-${live ? "r" : "f"}-${j.id ?? i}`).p(6).gap(2).rounded(6)

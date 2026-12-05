@@ -181,7 +181,7 @@ async function rpcHarness(t: test.TestContext, withFeed: boolean) {
 		async invoke(method: string, params: Record<string, unknown> = {}) {
 			requests += 1;
 			const before = lines().length;
-			await harness.commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: `r${requests}`, method, params }), ctx);
+			await harness.commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: `r${requests}`, method, params }), ctx);
 			return lines().slice(before).map((line) => JSON.parse(line));
 		},
 	};
@@ -600,7 +600,7 @@ async function probeHarness(t: test.TestContext) {
 	await settle(); c.run(); await settle(); c.run(); await settle();
 	const lines = () => ctx.widgets.filter((w: any) => w.key === "gentle-desktop-rpc").map((w: any) => w.lines[0] as string);
 	let i = 0;
-	return { ...h, ctx, c, lines, async invoke(method: string, params: Record<string, unknown> = {}) { i += 1; const before = lines().length; await h.commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: `r${i}`, method, params }), ctx); return lines().slice(before); } };
+	return { ...h, ctx, c, lines, async invoke(method: string, params: Record<string, unknown> = {}) { i += 1; const before = lines().length; await h.commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: `r${i}`, method, params }), ctx); return lines().slice(before); } };
 }
 
 test("S3 probe: with the feed, every event's seq is contiguous and get_snapshot.sequence equals delivered events; wire has no path", async (t) => {

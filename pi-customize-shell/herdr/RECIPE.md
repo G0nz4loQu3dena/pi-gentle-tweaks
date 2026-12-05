@@ -72,7 +72,7 @@ sans and a mono stack, chosen at run time from `fonts()`.
   question) go through the session's private inbox and its own owners, with the authority the
   person has in the terminal. Super-YOLO and the global RDD switch ask in a dialog
   (`gentle-confirm`) first. Consent is never answered here: the Terminal shows instead.
-- Commands whose result is a TUI screen (`/gentle:changes`, `/gentle:agents`, `/gentle:profiles`,
+- Commands whose result is a TUI screen (`/qs:changes`, `/qs:agents`, `/qs:profiles`,
   …) are typed into the TUI and the Terminal shows.
 - Redraws only when a snapshot changes; the Jobs tab ticks each second only while it shows a
   running job, the usage footer when its reset words change. Nothing animates while a session

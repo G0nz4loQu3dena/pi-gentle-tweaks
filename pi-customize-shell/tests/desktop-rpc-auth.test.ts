@@ -85,7 +85,7 @@ function harness(t: test.TestContext, registry: unknown) {
 	return {
 		widgets,
 		invoke(requestId: string, method: string, params: Record<string, unknown> = {}) {
-			return commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
+			return commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
 		},
 		last() { return JSON.parse(widgets.at(-1)!); },
 		async shutdown() { for (const handler of handlers.get("session_shutdown") ?? []) await handler({}, ctx); },

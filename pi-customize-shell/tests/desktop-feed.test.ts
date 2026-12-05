@@ -553,8 +553,8 @@ test("S2/S5: questionnaires, extension dialogs and content-free consent prompts 
 test("S9: the snapshot lists the session's slash commands: pi's built-ins first, then its own, bounded", () => {
 	const snapshot = buildDesktopFeedSnapshot(fixtureInput({
 		commands: [
-			{ name: "gentle:status", description: "Show the Gentle status", source: "extension" },
-			{ name: "gentle:desktop", description: "Desktop RPC", source: "extension" },
+			{ name: "qs:status", description: "Show the Gentle status", source: "extension" },
+			{ name: "qs:desktop", description: "Desktop RPC", source: "extension" },
 			{ name: "review", description: "x".repeat(900), source: "prompt" },
 			{ name: "skill:odd", description: undefined, source: "skill" },
 			{ name: "bad\u0007name", description: "control characters", source: "extension" },
@@ -564,7 +564,7 @@ test("S9: the snapshot lists the session's slash commands: pi's built-ins first,
 	const items = snapshot.commands.items;
 	assert.deepEqual(items.slice(0, DESKTOP_FEED_BUILTIN_COMMANDS.length).map((item) => item.source), DESKTOP_FEED_BUILTIN_COMMANDS.map(() => "builtin"));
 	assert.deepEqual(items.slice(DESKTOP_FEED_BUILTIN_COMMANDS.length), [
-		{ name: "gentle:status", description: "Show the Gentle status", args: null, terminal: true, rpc: true, source: "extension" },
+		{ name: "qs:status", description: "Show the Gentle status", args: null, terminal: true, rpc: true, source: "extension" },
 		{ name: "review", description: `${"x".repeat(DESKTOP_FEED_LIMITS.commandText - 1)}…`, args: null, terminal: false, rpc: true, source: "prompt" },
 		{ name: "skill:odd", description: null, args: null, terminal: false, rpc: true, source: "skill" },
 		{ name: "badname", description: "control characters", args: null, terminal: true, rpc: false, source: "extension" },
@@ -585,35 +585,35 @@ test("S4: `terminal` keeps its Herdr meaning for every command after `rpc` is ad
 	};
 	const snapshot = buildDesktopFeedSnapshot(fixtureInput({
 		commands: [
-			{ name: "gentle:status", description: "declared", source: "extension" },
-			{ name: "gentle:panel", description: "TUI sheet", source: "extension" },
+			{ name: "qs:status", description: "declared", source: "extension" },
+			{ name: "qs:panel", description: "TUI sheet", source: "extension" },
 			{ name: "third-party:thing", description: "undeclared", source: "extension" },
 			{ name: "review", description: "template", source: "prompt" },
 			{ name: "skill:odd", description: "skill", source: "skill" },
 		],
 	}));
 	const terminal = Object.fromEntries(snapshot.commands.items.map((item) => [item.name, item.terminal]));
-	assert.deepEqual(terminal, { ...builtinTerminal, "gentle:status": true, "gentle:panel": true, "third-party:thing": true, review: false, "skill:odd": false });
+	assert.deepEqual(terminal, { ...builtinTerminal, "qs:status": true, "qs:panel": true, "third-party:thing": true, review: false, "skill:odd": false });
 });
 
 test("S4: `rpc` is true only for declared commands; undeclared extension commands stay false", () => {
 	const snapshot = buildDesktopFeedSnapshot(fixtureInput({
 		commands: [
-			{ name: "gentle:status", description: "notify only", source: "extension" },
-			{ name: "gentle:persona", description: "select + notify", source: "extension" },
-			{ name: "gentle:panel", description: "ui.custom sheet", source: "extension" },
-			{ name: "gentle:customize", description: "refuses outside the TUI", source: "extension" },
-			{ name: "gentle:guide", description: "TUI only", source: "extension" },
+			{ name: "qs:status", description: "notify only", source: "extension" },
+			{ name: "qs:persona", description: "select + notify", source: "extension" },
+			{ name: "qs:panel", description: "ui.custom sheet", source: "extension" },
+			{ name: "qs:customize", description: "refuses outside the TUI", source: "extension" },
+			{ name: "qs:guide", description: "TUI only", source: "extension" },
 			{ name: "third-party:thing", description: "undeclared", source: "extension" },
-			{ name: "gentle:status:2", description: "a renamed duplicate is not the declared command", source: "extension" },
+			{ name: "qs:status:2", description: "a renamed duplicate is not the declared command", source: "extension" },
 			{ name: "review", description: "template", source: "prompt" },
 			{ name: "skill:odd", description: "skill", source: "skill" },
 		],
 	}));
 	const rpc = Object.fromEntries(snapshot.commands.items.filter((item) => item.source !== "builtin").map((item) => [item.name, item.rpc]));
 	assert.deepEqual(rpc, {
-		"gentle:status": true, "gentle:persona": true,
-		"gentle:panel": false, "gentle:customize": false, "gentle:guide": false, "third-party:thing": false, "gentle:status:2": false,
+		"qs:status": true, "qs:persona": true,
+		"qs:panel": false, "qs:customize": false, "qs:guide": false, "third-party:thing": false, "qs:status:2": false,
 		review: true, "skill:odd": true,
 	});
 	for (const item of snapshot.commands.items) assert.equal(typeof item.rpc, "boolean", item.name);
@@ -648,11 +648,11 @@ test("S9: every listed built-in is one pi really has", async () => {
 test("S9: the extension publishes pi's command registry and keeps working without one", async (t) => {
 	const h = feedHarness(t);
 	(h.pi as unknown as { getCommands: () => unknown[] }).getCommands = () => [
-		{ name: "gentle:changes", description: "Open the changes panel", source: "extension", sourceInfo: { path: "/secret/ext.ts" } },
+		{ name: "qs:changes", description: "Open the changes panel", source: "extension", sourceInfo: { path: "/secret/ext.ts" } },
 	];
 	await h.start();
 	const extension = h.read().commands.items.filter((item) => item.source !== "builtin");
-	assert.deepEqual(extension, [{ name: "gentle:changes", description: "Open the changes panel", args: null, terminal: true, rpc: false, source: "extension" }]);
+	assert.deepEqual(extension, [{ name: "qs:changes", description: "Open the changes panel", args: null, terminal: true, rpc: false, source: "extension" }]);
 	assert.ok(!readFileSync(h.file, "utf8").includes("/secret/ext.ts"), "source paths never reach the snapshot");
 	const bare = feedHarness(t);
 	await bare.start();
@@ -726,7 +726,7 @@ test("S2: desktop RPC jobs answers and events are byte-identical with the feed l
 		const ctx = fakeCtx({ mode: "rpc" });
 		harness.fire("session_start", { reason: "startup" }, ctx);
 		await settle();
-		await harness.commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "r1", method: "list_jobs", params: {} }), ctx);
+		await harness.commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "r1", method: "list_jobs", params: {} }), ctx);
 		jobs = [...jobs, { id: "j2", label: "build", status: "exited", startedAt: 2, endedAt: 3, exitCode: 0 }];
 		for (const fn of [...observers]) fn("sess-1");
 		await settle();

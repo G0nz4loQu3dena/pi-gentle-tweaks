@@ -8,7 +8,7 @@ import shell, { shellGitRunner } from "../extensions/gentle-shell.ts";
 import { SESSION_CHANGE_ENTRY } from "../lib/session-changes.ts";
 import { SESSION_WORKTREE_ENTRY } from "../lib/session-worktree-registry.ts";
 
-// /gentle:changes shows the current Git state (working tree vs HEAD, untracked
+// /qs:changes shows the current Git state (working tree vs HEAD, untracked
 // included) of the session's repository and of every worktree its subagents
 // used. Captured write/edit evidence only names roots; Git names the files.
 
@@ -35,7 +35,7 @@ function fixture(entries: any[] = [], options: { root?: string; sessionId?: stri
 	// and the rendered group rows.
 	const panel=async()=>{
 		overlay.view=undefined;
-		const opened=commands.get("gentle:changes").handler("",ctx);
+		const opened=commands.get("qs:changes").handler("",ctx);
 		for(let i=0;i<200&&!overlay.view;i++){ if(await Promise.race([opened.then(()=>true),new Promise(r=>setTimeout(()=>r(false),5))])) break; }
 		if(!overlay.view) return undefined;
 		const text=overlay.view.render(200).join("\n");
@@ -218,7 +218,7 @@ test("the open panel diffs the selected file against HEAD and reloads a same-cou
 	writeFileSync(join(repo.root, "new.ts"), "hello\n");
 	const f = fixture([], { root: repo.root, gitRunner: real, pollMs: 20 });
 	await f.fire("session_start");
-	const opened = f.commands.get("gentle:changes").handler("", f.ctx);
+	const opened = f.commands.get("qs:changes").handler("", f.ctx);
 	for (let i = 0; i < 200 && !f.overlay.view; i++) await new Promise(resolve => setTimeout(resolve, 5));
 	const view = f.overlay.view;
 	const shows = async (pattern: RegExp) => {

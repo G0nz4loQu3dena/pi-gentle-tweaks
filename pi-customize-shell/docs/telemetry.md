@@ -82,13 +82,13 @@ Install counts for `gentle-pi` and `gentle-engram` come from npm download statis
 {"schema":"gentle-ai.telemetry-trigger/v1","decision":"enrolled|sent_install|sent_heartbeat|rate_limited|backoff|disabled","source":"<deciding source>"}
 ```
 
-`gentle-ai telemetry status|enable|disable|preview [--json]` exist for the opt-out flow; `status --json` prints `gentle-ai.telemetry-status/v1`. Gentle Pi's `/gentle:telemetry` slash command runs these in the foreground (bounded to 5 s) through the same binary resolver and relays the result.
+`gentle-ai telemetry status|enable|disable|preview [--json]` exist for the opt-out flow; `status --json` prints `gentle-ai.telemetry-status/v1`. Gentle Pi's `/qs:telemetry` slash command runs these in the foreground (bounded to 5 s) through the same binary resolver and relays the result.
 
 ## Opting out
 
 Any of the following disables the nudge or the underlying telemetry:
 
-- `/gentle:telemetry disable` — asks the local `gentle-ai` binary to disable telemetry. `/gentle:telemetry status` and `/gentle:telemetry preview` inspect it without leaving Pi.
+- `/qs:telemetry disable` — asks the local `gentle-ai` binary to disable telemetry. `/qs:telemetry status` and `/qs:telemetry preview` inspect it without leaving Pi.
 - `DO_NOT_TRACK=1` — Gentle Pi does not spawn the trigger at all; `gentle-ai` also honors this standard independently.
 - `GENTLE_AI_TELEMETRY=0` — same effect, `gentle-ai`'s own environment switch.
 - `CI=true` — Gentle Pi does not spawn the trigger in automated/CI runs, since they are not a real usage signal.

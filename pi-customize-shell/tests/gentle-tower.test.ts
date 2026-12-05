@@ -121,7 +121,7 @@ function uiCtx(messages: string[]): ExtensionContext {
 	return { ...fakeCtx([]), ui: { notify: (m: string) => messages.push(m) } } as unknown as ExtensionContext;
 }
 
-test("/gentle:tower opens the local tower once and reuses it", async () => {
+test("/qs:tower opens the local tower once and reuses it", async () => {
 	const dir = hub();
 	const web = join(dir, "..", "web");
 	(await import("node:fs")).mkdirSync(web, { recursive: true });
@@ -129,7 +129,7 @@ test("/gentle:tower opens the local tower once and reuses it", async () => {
 	const { pi, commands } = commandPi();
 	const opened: string[] = [];
 	const tower = createTowerPublisher(pi, { env: { GENTLE_TOWER_HOME: dir }, debounceMs: 0, webDir: web, openUrl: (u) => opened.push(u) });
-	const cmd = commands.get("gentle:tower");
+	const cmd = commands.get("qs:tower");
 	assert.ok(cmd, "command registered");
 	assert.match(cmd.description ?? "", /tower/i);
 	const messages: string[] = [];
@@ -142,13 +142,13 @@ test("/gentle:tower opens the local tower once and reuses it", async () => {
 	await tower?.close();
 });
 
-test("/gentle:tower explains when the web app is not built", async () => {
+test("/qs:tower explains when the web app is not built", async () => {
 	const dir = hub();
 	const { pi, commands } = commandPi();
 	const opened: string[] = [];
 	createTowerPublisher(pi, { env: { GENTLE_TOWER_HOME: dir }, webDir: join(dir, "missing"), openUrl: (u) => opened.push(u) });
 	const messages: string[] = [];
-	await commands.get("gentle:tower")!.handler("", uiCtx(messages));
+	await commands.get("qs:tower")!.handler("", uiCtx(messages));
 	assert.deepEqual(opened, []);
 	assert.match(messages[0], /web app is not built/);
 });
@@ -421,7 +421,7 @@ test("closing the session that opened the tower closes its server", async () => 
 	const tower = createTowerPublisher(pi, { env: { GENTLE_TOWER_HOME: dir }, debounceMs: 0, webDir: web, openUrl: (u) => opened.push(u) });
 	const ctx = fakeCtx([assistant(0.1)]);
 	await fire("session_start", ctx);
-	await commands.get("gentle:tower")!.handler("", uiCtx([]));
+	await commands.get("qs:tower")!.handler("", uiCtx([]));
 	assert.equal((await fetch(opened[0])).status, 200);
 	await fire("session_shutdown", ctx);
 	await wait(50);

@@ -588,7 +588,7 @@ function desktopHarness(t: test.TestContext) {
 
 test("the Desktop transport advertises the jobs methods and event", (t) => {
 	const app = desktopHarness(t);
-	app.commands.get("gentle:desktop")!.handler(
+	app.commands.get("qs:desktop")!.handler(
 		JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "cap-1", method: "capabilities", params: {} }),
 		app.ctx,
 	);
@@ -634,7 +634,7 @@ test("the Desktop transport advertises the jobs methods and event", (t) => {
 
 test("list_jobs answers jobs_unavailable through the transport without an owner extension", async (t) => {
 	const app = desktopHarness(t);
-	await app.commands.get("gentle:desktop")!.handler(
+	await app.commands.get("qs:desktop")!.handler(
 		JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "jobs-1", method: "list_jobs", params: {} }),
 		app.ctx,
 	);
@@ -1025,7 +1025,7 @@ test("the real owner answers get_job_output for its own job and not_found otherw
 
 test("get_job_output answers jobs_unavailable through the transport without an owner extension", async (t) => {
 	const app = desktopHarness(t);
-	await app.commands.get("gentle:desktop")!.handler(
+	await app.commands.get("qs:desktop")!.handler(
 		JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "out-1", method: "get_job_output", params: { id: "job-1" } }),
 		app.ctx,
 	);

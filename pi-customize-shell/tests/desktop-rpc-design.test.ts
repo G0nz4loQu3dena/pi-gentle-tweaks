@@ -613,7 +613,7 @@ test("the Desktop transport advertises the design method and event", async (t) =
 	const widgets: Array<{ key: string; lines: string[] }> = [];
 	const ctx = { mode: "rpc", ui: { setWidget(key: string, lines: string[]) { widgets.push({ key, lines }); } } };
 	events.get("session_start")?.({}, ctx);
-	await commands.get("gentle:desktop")!.handler(
+	await commands.get("qs:desktop")!.handler(
 		JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "cap-1", method: "capabilities", params: {} }),
 		ctx,
 	);
@@ -675,7 +675,7 @@ test("get_design_canvas answers design_unavailable through the transport without
 	const widgets: Array<{ key: string; lines: string[] }> = [];
 	const ctx = { mode: "rpc", ui: { setWidget(key: string, lines: string[]) { widgets.push({ key, lines }); } } };
 	events.get("session_start")?.({}, ctx);
-	await commands.get("gentle:desktop")!.handler(
+	await commands.get("qs:desktop")!.handler(
 		JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "design-1", method: "get_design_canvas", params: {} }),
 		ctx,
 	);

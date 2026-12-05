@@ -139,7 +139,7 @@ test("atomic write round trips and invalid existing files fall back without over
 	} finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-// Presets (/gentle:customize → Layout → Preset) bundle the visibility switches
+// Presets (/qs:customize → Layout → Preset) bundle the visibility switches
 // (and Light's bottom Status); density is its own axis, like the header and the
 // surface. They never add a key, so every binary keeps reading the file.
 test("presets are valid settings that keep the file format and the header placement; Light drops the rail", () => {

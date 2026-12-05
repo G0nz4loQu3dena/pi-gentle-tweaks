@@ -2,7 +2,7 @@ import { isKeyRelease, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAn
 import { renderPaletteCard, type CommandPaletteTheme } from "./command-palette.ts";
 import { effectiveKey, loadKeymaps } from "./keymaps.ts";
 
-// The /gentle:guide tour, driver.js style: one popover per step, placed
+// The /qs:guide tour, driver.js style: one popover per step, placed
 // beside the part of the screen the step describes. Pure (no Pi extension
 // API), so extensions/gentle-guide.ts owns the overlay and the agent tool,
 // and tests drive the steps, placement and keys directly.
@@ -31,38 +31,38 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
 		body: "el Gentleman is a coding agent harness: it explores before it writes, tracks larger work, delegates to subagents and checks its own changes. This tour shows where everything lives." },
 	{ id: "prompt", title: "The prompt", region: "editor",
 		body: "Ask for what you want in plain language. Slash commands start with /, and Esc stops the agent's current turn." },
-	{ id: "palette", title: "Command palette", region: "center", command: "gentle:commands", keymap: "commands", requires: "gentle:commands",
+	{ id: "palette", title: "Command palette", region: "center", command: "qs:commands", keymap: "commands", requires: "qs:commands",
 		body: "Every Gentle command, grouped and searchable. Tab on a row gives that command a key of its own." },
-	{ id: "keymaps", title: "Keymaps", region: "center", command: "gentle:customize", requires: "gentle:customize",
+	{ id: "keymaps", title: "Keymaps", region: "center", command: "qs:customize", requires: "qs:customize",
 		body: "Customize → Keymaps lists every shortcut: press Enter on one and then the new key. Changes apply after /reload." },
-	{ id: "models", title: "Models and profiles", region: "center", command: "gentle:profiles", requires: "gentle:profiles",
+	{ id: "models", title: "Models and profiles", region: "center", command: "qs:profiles", requires: "qs:profiles",
 		body: "Pick the model for the main agent and for each kind of subagent, and save the mix as a profile." },
-	{ id: "agents", title: "Subagents", region: "sidebar", command: "gentle:agents", keymap: "agents.view", requires: "gentle:agents",
+	{ id: "agents", title: "Subagents", region: "sidebar", command: "qs:agents", keymap: "agents.view", requires: "qs:agents",
 		body: "The agent hands exploration, writing or verification to subagents. They appear as they run; open them to read what they are doing." },
 	{ id: "todos", title: "Task list", region: "sidebar", keymap: "todo.collapse", requires: "todo",
 		body: "For larger work the agent keeps a visible task list and updates it as each task starts and finishes." },
-	{ id: "jobs", title: "Background jobs", region: "sidebar", command: "gentle:jobs", keymap: "jobs.collapse", requires: "gentle:jobs",
+	{ id: "jobs", title: "Background jobs", region: "sidebar", command: "qs:jobs", keymap: "jobs.collapse", requires: "qs:jobs",
 		body: "Long commands such as builds or test suites run in the background while you keep talking to the agent." },
-	{ id: "changes", title: "Changes", region: "editor", command: "gentle:changes", keymap: "changes", requires: "gentle:changes",
+	{ id: "changes", title: "Changes", region: "editor", command: "qs:changes", keymap: "changes", requires: "qs:changes",
 		body: "Every uncommitted change of the session and its subagents' worktrees, with its diff. Press o to open a file in your editor." },
-	{ id: "design", title: "Design canvas", region: "center", command: "gentle:design", requires: "gentle:design",
+	{ id: "design", title: "Design canvas", region: "center", command: "qs:design", requires: "qs:design",
 		body: "Ask for a screen, mockup or landing page and get HTML artboards on a local canvas to compare, comment and hand off." },
-	{ id: "voice", title: "Voice", region: "center", command: "gentle:voice", requires: "gentle:voice",
+	{ id: "voice", title: "Voice", region: "center", command: "qs:voice", requires: "qs:voice",
 		body: "Dictate prompts with push-to-talk; the transcription runs locally." },
-	{ id: "music", title: "Music", region: "center", command: "gentle:music", requires: "gentle:music",
+	{ id: "music", title: "Music", region: "center", command: "qs:music", requires: "qs:music",
 		body: "Background music while you work, controlled from the prompt." },
-	{ id: "customize", title: "Customize", region: "center", command: "gentle:customize", requires: "gentle:customize",
+	{ id: "customize", title: "Customize", region: "center", command: "qs:customize", requires: "qs:customize",
 		body: "Themes, layout, banner, cards, animations, audio notifications, Vim editing and prompt history, previewed before they apply." },
-	{ id: "permissions", title: "Permissions", region: "center", command: "gentle:yolo", requires: "gentle:yolo",
+	{ id: "permissions", title: "Permissions", region: "center", command: "qs:yolo", requires: "qs:yolo",
 		body: "YOLO lets the agent work without permission questions for this session. Secrets and credentials stay off-limits either way." },
 	{ id: "memory", title: "Memory", region: "center", requires: "mem_search",
 		body: "The agent saves decisions, fixes and discoveries, and recalls them in later sessions. Ask it what you did last time." },
-	{ id: "usage", title: "Usage", region: "center", command: "gentle:usage", keymap: "usage", requires: "gentle:usage",
-		body: "Your subscription's usage windows; /gentle:stats adds tokens, cost and models over time." },
-	{ id: "diagnostics", title: "Diagnostics", region: "center", command: "gentle:doctor", requires: "gentle:doctor",
-		body: "/gentle:doctor and /gentle:status check the installation when something looks off." },
+	{ id: "usage", title: "Usage", region: "center", command: "qs:usage", keymap: "usage", requires: "qs:usage",
+		body: "Your subscription's usage windows; /qs:stats adds tokens, cost and models over time." },
+	{ id: "diagnostics", title: "Diagnostics", region: "center", command: "qs:doctor", requires: "qs:doctor",
+		body: "/qs:doctor and /qs:status check the installation when something looks off." },
 	{ id: "end", title: "That's the tour", region: "center",
-		body: "Run /gentle:guide again any time, or just ask the agent how to do something." },
+		body: "Run /qs:guide again any time, or just ask the agent how to do something." },
 ];
 
 /** The steps for one session: those without a requirement, and those whose command or tool exists. */
@@ -177,7 +177,7 @@ export class GuidePopover {
 		const tryLine = guideTryLine(step, this.options.env);
 		if (tryLine) lines.push("", fg("accent", truncateToWidth(tryLine, inner, "…")));
 		lines.push("");
-		const footer = mode === "local" ? "→ next · ← back · esc end" : "Reply in the chat · /gentle:guide stop ends";
+		const footer = mode === "local" ? "→ next · ← back · esc end" : "Reply in the chat · /qs:guide stop ends";
 		lines.push(fg("muted", truncateToWidth(footer, inner, "…")));
 		return renderPaletteCard(lines, width, theme);
 	}

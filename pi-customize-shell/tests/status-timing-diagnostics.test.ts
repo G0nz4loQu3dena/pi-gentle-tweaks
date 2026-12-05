@@ -232,7 +232,7 @@ test("registered command observes controller dispatch and sidebar without changi
 		registerCommand: (name: string, definition: { handler: (args: string, ctx: ExtensionContext) => Promise<void> }) => commands.set(name, definition),
 		events: { emit: () => { throw new Error("sidebar observer failed"); } },
 	} as unknown as ExtensionAPI);
-	const command = commands.get("gentle:status-timing")!;
+	const command = commands.get("qs:status-timing")!;
 	assert.ok(command);
 	await command.handler("enable", host.ctx);
 	assert.equal(calls, 0, "arming never runs native STATUS");

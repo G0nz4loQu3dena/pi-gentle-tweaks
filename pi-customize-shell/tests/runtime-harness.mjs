@@ -26,27 +26,27 @@ const EXTENSIONS = [
 ];
 
 const EXPECTED_BANNER_COMMANDS = [
-	"gentle:banner",
-	"gentle:toggle-rose",
-	"gentle:toggle-text-logo",
-	"gentle:banner-color",
+	"qs:banner",
+	"qs:toggle-rose",
+	"qs:toggle-text-logo",
+	"qs:banner-color",
 ];
 
 const EXPECTED_COMMANDS = [
-	"gentle:install-delegation",
-	"gentle:install-review",
-	"gentle:profiles",
-	"gentle:persona",
-	"gentle:status",
-	"gentle:doctor",
+	"qs:install-delegation",
+	"qs:install-review",
+	"qs:profiles",
+	"qs:persona",
+	"qs:status",
+	"qs:doctor",
 	"skill-registry:refresh",
 	...EXPECTED_BANNER_COMMANDS,
 ];
 
 const FORBIDDEN_COMPAT_COMMANDS = [
-	"gentle:install-assets",
-	// Retired: /gentle:profiles opens the same models screen.
-	"gentle:models",
+	"qs:install-assets",
+	// Retired: /qs:profiles opens the same models screen.
+	"qs:models",
 	"gentle-ai:models",
 	"gentleman:models",
 	"gentle-ai:persona",
@@ -261,6 +261,15 @@ async function run() {
 	const globalSubagentsPath = join(globalAgentHome, "subagents.json");
 	const { pi, hooks, commands, providers, flags, tools, emittedEvents } = createPi();
 	await loadExtensions(pi, fixtureDependencies);
+	// Register the guide separately so its lifecycle hooks do not affect the fixtures below.
+	const guidePi = createPi();
+	const { default: registerGuide } = await import("../extensions/gentle-guide.ts");
+	registerGuide(guidePi.pi);
+	const registeredCommands = new Map([...commands, ...guidePi.commands]);
+	assert.deepEqual([...registeredCommands.keys()].filter((name) => name.startsWith("gentle:")), [], "legacy slash commands must not register");
+	for (const name of ["qs:profiles", "qs:mode", "qs:guide", "qs:banner"]) {
+		assert.ok(registeredCommands.has(name), `missing namespaced command ${name}`);
+	}
 	assert.equal(providers.get("nan")?.getModels()[0]?.api, "openai-completions", "runtime extension loading registers the NaN provider");
 
 	// gentle-pi#404: a collect binding that returns the native last-event
@@ -384,7 +393,7 @@ async function run() {
 	}
 	// Retired SDD command entry points must not register, regardless of unrelated prompt text.
 	for (const name of [
-		"gentle:install-sdd", "gentle:sdd-preflight", "gentle-sdd-status",
+		"qs:install-sdd", "qs:sdd-preflight", "gentle-sdd-status",
 		"gentle-sdd-continue", "gentle-sdd-init", "sdd-init", "sdd-continue",
 		"sdd-status", "gentle-ai:install-sdd", "gentle-ai:sdd-preflight",
 		"gentle-ai:sdd-status", "gentle-ai:sdd-continue",
@@ -397,8 +406,8 @@ async function run() {
 	assert.ok(hooks.has("input"), "missing live input provenance hook");
 	for (const text of [
 		"/sdd-init", "/sdd-continue", "/sdd-status", "/gentle-sdd-init",
-		"/gentle-sdd-continue", "/gentle-sdd-status", "/gentle:install-sdd",
-		"/gentle:sdd-preflight", "/gentle-ai:install-sdd", "/gentle-ai:sdd-preflight",
+		"/gentle-sdd-continue", "/gentle-sdd-status", "/qs:install-sdd",
+		"/qs:sdd-preflight", "/gentle-ai:install-sdd", "/gentle-ai:sdd-preflight",
 		"/gentle-ai:sdd-status", "/gentle-ai:sdd-continue",
 		"Inspect this project without changing files.", "/ordinary-unregistered-command",
 	]) {
@@ -561,7 +570,7 @@ async function run() {
 		);
 		const personaCtx = createCtx(promptCwd, true);
 		personaCtx.ui.select = async () => "neutral";
-		await commands.get("gentle:persona").handler("", personaCtx);
+		await commands.get("qs:persona").handler("", personaCtx);
 		assert.equal(
 			await readFile(join(globalConfigHome, "persona.json"), "utf8"),
 			'{\n  "mode": "neutral"\n}\n',
@@ -963,18 +972,18 @@ async function run() {
 	const bannerCwd = await tempWorkspace();
 	try {
 		const ctx = createCtx(bannerCwd, true);
-		await commands.get("gentle:toggle-rose").handler("", ctx);
+		await commands.get("qs:toggle-rose").handler("", ctx);
 		let bannerConfig = JSON.parse(await readFile(join(globalConfigHome, "banner.json"), "utf8"));
 		assert.equal(bannerConfig.showRose, false);
 		assert.equal(bannerConfig.showTextLogo, true);
 		assert.equal(bannerConfig.color, "quedena");
-		await commands.get("gentle:toggle-text-logo").handler("", ctx);
+		await commands.get("qs:toggle-text-logo").handler("", ctx);
 		bannerConfig = JSON.parse(await readFile(join(globalConfigHome, "banner.json"), "utf8"));
 		assert.equal(bannerConfig.showTextLogo, false);
-		await commands.get("gentle:banner-color").handler("cyan", ctx);
+		await commands.get("qs:banner-color").handler("cyan", ctx);
 		bannerConfig = JSON.parse(await readFile(join(globalConfigHome, "banner.json"), "utf8"));
 		assert.equal(bannerConfig.color, "cyan");
-		await commands.get("gentle:banner").handler("", ctx);
+		await commands.get("qs:banner").handler("", ctx);
 		bannerConfig = JSON.parse(await readFile(join(globalConfigHome, "banner.json"), "utf8"));
 		assert.equal(bannerConfig.showRose, true);
 	} finally {
@@ -984,8 +993,8 @@ async function run() {
 
 	// issue-301: cancelling the color picker must be a no-op — no write,
 	// no notify, and the previously saved color must survive byte/semantically
-	// unchanged. Covers both entry points: /gentle:banner-color picker
-	// (cancelled), and /gentle:banner -> Color row -> nested picker (cancelled).
+	// unchanged. Covers both entry points: /qs:banner-color picker
+	// (cancelled), and /qs:banner -> Color row -> nested picker (cancelled).
 	// Also covers an invalid non-empty argument, which must still open the
 	// picker and treat its cancellation as a no-op.
 	const cancelPickerCwd = await tempWorkspace();
@@ -1001,30 +1010,30 @@ async function run() {
 
 		const cancelCtx = createCtx(cancelPickerCwd, true);
 
-		// (a) /gentle:banner-color picker cancelled: seeded color unchanged, no notify.
+		// (a) /qs:banner-color picker cancelled: seeded color unchanged, no notify.
 		cancelCtx.ui.notifications.length = 0;
 		cancelCtx.ui.selections.length = 0;
 		cancelCtx.ui.select = async (label, options) => {
 			cancelCtx.ui.selections.push({ label, options });
 			return undefined;
 		};
-		await commands.get("gentle:banner-color").handler("", cancelCtx);
+		await commands.get("qs:banner-color").handler("", cancelCtx);
 		let afterCancel = await readFile(bannerConfigPath, "utf8");
 		assert.equal(afterCancel, seededJson, "banner-color cancel must not rewrite banner.json");
 		assert.equal(cancelCtx.ui.selections.length, 1, "banner-color cancel must open the picker once");
 		assert.equal(cancelCtx.ui.notifications.length, 0, "banner-color cancel must not notify");
 
-		// (d) invalid non-empty /gentle:banner-color input still opens picker;
+		// (d) invalid non-empty /qs:banner-color input still opens picker;
 		//     cancelling it is a no-op.
 		cancelCtx.ui.notifications.length = 0;
 		cancelCtx.ui.selections.length = 0;
-		await commands.get("gentle:banner-color").handler("purple", cancelCtx);
+		await commands.get("qs:banner-color").handler("purple", cancelCtx);
 		afterCancel = await readFile(bannerConfigPath, "utf8");
 		assert.equal(afterCancel, seededJson, "banner-color invalid+cancel must not rewrite banner.json");
 		assert.equal(cancelCtx.ui.selections.length, 1, "invalid banner-color arg must still open the picker");
 		assert.equal(cancelCtx.ui.notifications.length, 0, "banner-color invalid+cancel must not notify");
 
-		// (b) /gentle:banner selects the Color row, then the nested picker is
+		// (b) /qs:banner selects the Color row, then the nested picker is
 		//     cancelled: seeded color unchanged, no notify. The outer select
 		//     returns the Color row; the nested select returns undefined.
 		cancelCtx.ui.notifications.length = 0;
@@ -1037,7 +1046,7 @@ async function run() {
 			// Second call: nested color picker -> cancel (undefined).
 			return selectCall === 1 ? options[options.length - 1] : undefined;
 		};
-		await commands.get("gentle:banner").handler("", cancelCtx);
+		await commands.get("qs:banner").handler("", cancelCtx);
 		afterCancel = await readFile(bannerConfigPath, "utf8");
 		assert.equal(afterCancel, seededJson, "banner Color-row cancel must not rewrite banner.json");
 		assert.equal(cancelCtx.ui.selections.length, 2, "banner Color-row flow must open outer then nested picker");
@@ -1060,7 +1069,7 @@ async function run() {
 		for (const handler of hooks.get("session_start")) {
 			await handler({ reason: "startup" }, createCtx(noUiCwd, false));
 		}
-		for (const diagnostic of ["gentle:status", "gentle:doctor"]) {
+		for (const diagnostic of ["qs:status", "qs:doctor"]) {
 			const ctx = createCtx(noUiCwd, true);
 			await commands.get(diagnostic).handler("", ctx);
 		}
@@ -1124,7 +1133,7 @@ async function run() {
 		}
 		assert.equal(existsSync(retiredManagedValidatorPath), false, "review retirement still runs at startup");
 		const driftCtx = createCtx(noUiCwd, true);
-		await commands.get("gentle:status").handler("", driftCtx);
+		await commands.get("qs:status").handler("", driftCtx);
 		assert.doesNotMatch(driftCtx.ui.notifications.at(-1).message, /install-(delegation|review) --force/);
 		assert.equal(
 			await readFile(installedRefuterPath, "utf8"),
@@ -1178,7 +1187,7 @@ async function run() {
 			await writeFile(join(process.env.GENTLE_PI_CONFIG_HOME, "models.json"),
 				JSON.stringify({ [representatives[owner].replace(/\.md$/, "")]: "test/installer-must-not-apply" }));
 			const ctx = createCtx(fixture, true);
-			const command = commands.get(`gentle:install-${owner}`);
+			const command = commands.get(`qs:install-${owner}`);
 			assert.ok(command, `missing owner installer: ${owner}`);
 			await command.handler("", ctx);
 			for (const [candidate, name] of Object.entries(representatives)) {
@@ -1215,7 +1224,7 @@ async function run() {
 			assert.equal(await readFile(selectedPath, "utf8"), userEdit);
 			assert.equal(existsSync(join(agentHome, "subagents.json")), false,
 				"owner installers must not apply model routing");
-			await commands.get("gentle:status").handler("", ctx);
+			await commands.get("qs:status").handler("", ctx);
 			const label = owner;
 			assert.ok(ctx.ui.notifications.at(-1).message.includes(`Global ${label} user overrides: 1 file(s)`));
 		} finally {
@@ -1229,26 +1238,26 @@ async function run() {
 	try {
 		process.env.GENTLE_PI_AGENT_HOME = join(repairFixture, "agent-home");
 		const ctx = createCtx(repairFixture, true);
-		for (const diagnostic of ["gentle:status", "gentle:doctor"]) {
+		for (const diagnostic of ["qs:status", "qs:doctor"]) {
 			await commands.get(diagnostic).handler("", ctx);
 			const message = ctx.ui.notifications.at(-1).message;
-			assert.match(message, /Global delegation assets stale: [1-9]\d* file\(s\).*\/gentle:install-delegation --force/,
+			assert.match(message, /Global delegation assets stale: [1-9]\d* file\(s\).*\/qs:install-delegation --force/,
 				`${diagnostic} must provide a repair for missing delegation assets`);
-			assert.match(message, /Global review assets stale: [1-9]\d* file\(s\).*\/gentle:install-review --force/,
+			assert.match(message, /Global review assets stale: [1-9]\d* file\(s\).*\/qs:install-review --force/,
 				`${diagnostic} must provide a repair for missing review assets`);
 			assert.doesNotMatch(message, /install-sdd --force/);
 		}
-		await commands.get("gentle:install-delegation").handler("", ctx);
-		await commands.get("gentle:install-review").handler("", ctx);
+		await commands.get("qs:install-delegation").handler("", ctx);
+		await commands.get("qs:install-review").handler("", ctx);
 		const manifest = JSON.parse(await readFile(join(process.env.GENTLE_PI_AGENT_HOME, "gentle-ai", "managed-assets.json"), "utf8"));
 		for (const key of Object.keys(manifest.assets)) {
 			await rm(join(process.env.GENTLE_PI_AGENT_HOME, key));
 		}
-		for (const diagnostic of ["gentle:status", "gentle:doctor"]) {
+		for (const diagnostic of ["qs:status", "qs:doctor"]) {
 			await commands.get(diagnostic).handler("", ctx);
 			const message = ctx.ui.notifications.at(-1).message;
-			assert.match(message, /Global delegation assets stale: [1-9]\d* file\(s\).*\/gentle:install-delegation --force/);
-			assert.match(message, /Global review assets stale: [1-9]\d* file\(s\).*\/gentle:install-review --force/);
+			assert.match(message, /Global delegation assets stale: [1-9]\d* file\(s\).*\/qs:install-delegation --force/);
+			assert.match(message, /Global review assets stale: [1-9]\d* file\(s\).*\/qs:install-review --force/);
 			assert.doesNotMatch(message, /install-sdd --force|on demand/,
 				"managed installation evidence must survive missing delegation and review files");
 		}
@@ -1266,20 +1275,20 @@ async function run() {
 		process.env.HOME = staleAssetsCwd;
 		process.env.USERPROFILE = staleAssetsCwd;
 		const ctx = createCtx(staleAssetsCwd, true);
-		await commands.get("gentle:doctor").handler("", ctx);
+		await commands.get("qs:doctor").handler("", ctx);
 		assert.match(ctx.ui.notifications.at(-1).message, /el Gentleman doctor/);
 		assert.match(ctx.ui.notifications.at(-1).message, /Sensitive-path guard active/);
-		for (const diagnostic of ["gentle:status", "gentle:doctor"]) {
+		for (const diagnostic of ["qs:status", "qs:doctor"]) {
 			await commands.get(diagnostic).handler("", ctx);
 			const message = ctx.ui.notifications.at(-1).message;
 			assert.match(message, /Organic Driven Development \(ODD\): active/);
 			assert.doesNotMatch(message, /OpenSpec|openspec\/config\.yaml|SDD/);
 		}
 		pi.setActiveTools([{ name: "engram.mem_save" }]);
-		await commands.get("gentle:doctor").handler("", ctx);
+		await commands.get("qs:doctor").handler("", ctx);
 		assert.match(ctx.ui.notifications.at(-1).message, /Engram memory tools active/);
 		pi.setActiveTools([{ name: "engram_mem_save" }]);
-		await commands.get("gentle:doctor").handler("", ctx);
+		await commands.get("qs:doctor").handler("", ctx);
 		assert.match(ctx.ui.notifications.at(-1).message, /Engram memory tools not active in this session/);
 	} finally {
 		pi.setActiveTools(["read", "bash", "edit", "write"]);
@@ -1339,7 +1348,7 @@ async function run() {
 			modelPanelOpened = true;
 			return Promise.resolve({ type: "close" });
 		};
-		await commands.get("gentle:profiles").handler("", legacyCtx);
+		await commands.get("qs:profiles").handler("", legacyCtx);
 		assert.equal(modelPanelOpened, true);
 		assert.equal(await readFile(globalModelsPath, "utf8"), "{ invalid json");
 		await writeFile(globalModelsPath, JSON.stringify({}, null, 2));
@@ -1660,7 +1669,7 @@ async function run() {
 			{ provider: "safe", id: "model" },
 			{ provider: "evil\u001b]52;c;Zm9v\u0007", id: "model" },
 		];
-		// /gentle:profiles opens the models screen on the profile this repository
+		// /qs:profiles opens the models screen on the profile this repository
 		// resolves: one table, profiles as tabs. Its render contract: a bordered
 		// card filling the terminal, scroll indicators for long agent lists, and
 		// sanitized labels everywhere, including the model card.
@@ -1702,7 +1711,7 @@ async function run() {
 				panel.handleInput("\u001b"); // close the card
 				panel.handleInput("\u001b"); // close the screen: nothing changed, one esc is enough
 			});
-		await commands.get("gentle:profiles").handler("", ctx);
+		await commands.get("qs:profiles").handler("", ctx);
 		assert.equal(panelVisits, 1, "closing an unchanged screen ends the command");
 
 		await hooks.get("session_start")[0]({ reason: "startup" }, ctx);
@@ -1746,7 +1755,7 @@ async function run() {
 				}
 				panel.handleInput("\u001b");
 			});
-		await commands.get("gentle:profiles").handler("", ctx);
+		await commands.get("qs:profiles").handler("", ctx);
 		assert.equal(saveVisits, 2, "Save reopens the screen once before it closes");
 
 		const profilesPath = join(globalConfigHome, "profiles.json");
@@ -1803,7 +1812,7 @@ async function run() {
 				}
 				panel.handleInput("\u001b");
 			});
-		await commands.get("gentle:profiles").handler("", ctx);
+		await commands.get("qs:profiles").handler("", ctx);
 		assert.equal(customVisits, 3);
 		const customSavedStore = JSON.parse(await readFile(profilesPath, "utf8"));
 		assert.deepEqual(customSavedStore.profiles.current["sdd-apply"], {
@@ -1828,7 +1837,7 @@ async function run() {
 				}
 				panel.handleInput("\u001b"); // nothing changed: one esc closes
 			});
-		await commands.get("gentle:profiles").handler("", ctx);
+		await commands.get("qs:profiles").handler("", ctx);
 		assert.equal(invalidCustomVisits, 2);
 		const rejectedCustomStore = JSON.parse(await readFile(profilesPath, "utf8"));
 		assert.deepEqual(rejectedCustomStore.profiles.current["sdd-apply"], {
@@ -1842,7 +1851,7 @@ async function run() {
 			screenOpened = true;
 			return Promise.resolve({ type: "close" });
 		};
-		await commands.get("gentle:profiles").handler("export-routing", ctx);
+		await commands.get("qs:profiles").handler("export-routing", ctx);
 		const exported = JSON.parse(await readFile(join(globalConfigHome, "models.export.json"), "utf8"));
 		assert.equal(exported.kind, "gentle-pi.agent_model_routing");
 		assert.equal(exported.version, 1);
@@ -1857,7 +1866,7 @@ async function run() {
 			}, null, 2),
 		);
 		ctx.ui.confirm = async () => true;
-		await commands.get("gentle:profiles").handler("restore-routing", ctx);
+		await commands.get("qs:profiles").handler("restore-routing", ctx);
 		assert.equal(screenOpened, false, "export and restore never open the screen");
 		const restoredConfig = JSON.parse(await readFile(globalModelsPath, "utf8"));
 		assert.deepEqual(restoredConfig["sdd-apply"], { model: "restore/provider", thinking: "high" });
@@ -1888,7 +1897,7 @@ async function run() {
 				}
 				panel.handleInput("\u001b");
 			});
-		await commands.get("gentle:profiles").handler("", ctx);
+		await commands.get("qs:profiles").handler("", ctx);
 		assert.equal(maxVisits, 2);
 		const maxStore = JSON.parse(await readFile(profilesPath, "utf8"));
 		assert.equal(maxStore.profiles.current["sdd-apply"].thinking, "max");

@@ -282,9 +282,9 @@ test("the offline note of Implement only this is in the stored language from the
 	canvas.boards.forEach((board, index) => { board.frame.rect = { left: 100 + index * 500, top: 120, width: 400, height: 300 }; });
 	pick(canvas as unknown as Canvas);
 	const note = () => findAll(canvas.document.getElementById("gd-popover-form"), (element) => element.id === "gd-popover-part-note")[0].textContent;
-	assert.equal(note(), "El canvas no está conectado a una sesión de Pi; ábrelo con /gentle:design open");
+	assert.equal(note(), "El canvas no está conectado a una sesión de Pi; ábrelo con /qs:design open");
 	choose(canvas as unknown as Canvas, "English");
-	assert.equal(note(), "The canvas is not connected to a Pi session; open it with /gentle:design open");
+	assert.equal(note(), "The canvas is not connected to a Pi session; open it with /qs:design open");
 });
 
 test("in Spanish a comment is posted as written, with no word of the canvas in it, and the box says it was sent in Spanish", async () => {

@@ -71,7 +71,7 @@ test("the Desktop transport advertises both methods and the change event once", 
 	const widgets: string[] = [];
 	const host = { mode: "rpc", cwd: "/x", sessionManager: { getCwd: () => "/x", getSessionId: () => "s", getEntries: () => [] }, ui: { setWidget(_k: string, lines: string[]) { widgets.push(...lines); } } };
 	for (const handler of handlers.get("session_start") ?? []) handler({}, host);
-	await commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "cap", method: "capabilities", params: {} }), host);
+	await commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: "cap", method: "capabilities", params: {} }), host);
 	const data = JSON.parse(widgets.at(-1)!).data;
 	for (const method of DESKTOP_PROFILE_BINDING_METHODS) assert.equal(data.methods.filter((name: string) => name === method).length, 1);
 	assert.equal(data.events.filter((name: string) => name === "profile_binding_changed").length, 1);

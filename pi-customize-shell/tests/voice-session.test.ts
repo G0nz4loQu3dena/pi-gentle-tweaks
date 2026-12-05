@@ -64,7 +64,7 @@ interface Fixture {
 }
 
 // Installs a fake runtime and model through the real installer, so status,
-// markers and layout are exactly what /gentle:voice will find.
+// markers and layout are exactly what /qs:voice will find.
 async function installFixture(t: test.TestContext, target: VoiceTarget): Promise<Fixture> {
 	const base = join(repoRoot, "tmp");
 	mkdirSync(base, { recursive: true });

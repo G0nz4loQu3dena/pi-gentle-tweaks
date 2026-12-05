@@ -46,7 +46,7 @@ test("legacy hosts without an event bus retain command registration but no menu 
 	const commands: string[] = [];
 	const pi = { registerCommand: (name: string) => commands.push(name) } as unknown as ExtensionAPI;
 	assert.ok(registerYoloSessionPolicy(pi, {}));
-	assert.deepEqual(commands, ["gentle:mode", "gentle:yolo"], "bare commands are not registered");
+	assert.deepEqual(commands, ["qs:mode", "qs:yolo"], "bare commands are not registered");
 	assert.equal(await discoverYoloUiAdapter(pi, {} as ExtensionContext), undefined);
 });
 
@@ -121,7 +121,7 @@ function selectorHost(t: test.TestContext, env: NodeJS.ProcessEnv = {}) {
 		setSelect: (fn: Selector) => { select = fn; },
 		setSession: () => { sessionId = "replacement"; },
 		setIdentity: () => { workspaceIdentity = "clone-b"; },
-		async run(name: "gentle:yolo" | "gentle:mode", args: string) {
+		async run(name: "qs:yolo" | "qs:mode", args: string) {
 			const command = commands.get(name); assert.ok(command, `${name} is registered`);
 			assert.equal(await command.handler(args, context), undefined);
 		},
@@ -130,8 +130,8 @@ function selectorHost(t: test.TestContext, env: NodeJS.ProcessEnv = {}) {
 
 test("YOLO selector offers the four existing modes and applies only the selected live mode", async t => {
 	const h = selectorHost(t);
-	await h.run("gentle:mode", "status");
-	await h.run("gentle:mode", "default auto");
+	await h.run("qs:mode", "status");
+	await h.run("qs:mode", "default auto");
 	assert.deepEqual(h.notices.splice(0), [
 		["Permissions: NORMAL — default: NORMAL", "info"],
 		[`Default AUTO saved for next primary sessions. ${AUTO_MODE_NOTICE}`, "info"],
@@ -147,13 +147,13 @@ test("YOLO selector offers the four existing modes and applies only the selected
 			assert.deepEqual(h.files(), saved);
 			return choices[index];
 		});
-		await h.run("gentle:yolo", "");
+		await h.run("qs:yolo", "");
 		assert.equal(h.changes(), before + 2, "the canonical live-mode transition publishes revocation and selection");
 		assert.deepEqual(h.notices.splice(0), mode === "auto"
 			? [[AUTO_MODE_NOTICE, "info"], ["Permissions: AUTO", "info"]]
 			: [[`Permissions: ${mode.toUpperCase()}`, "info"]]);
 		assert.deepEqual(h.files(), saved, "a session selection never saves the default");
-		await h.run("gentle:mode", "status");
+		await h.run("qs:mode", "status");
 		assert.deepEqual(h.notices.splice(0), [[`Permissions: ${mode.toUpperCase()} — default: AUTO`, "info"]]);
 		previous = mode.toUpperCase();
 	}
@@ -164,7 +164,7 @@ test("YOLO selector offers the four existing modes and applies only the selected
 test("YOLO selector opens and cancels without initializing authority, even with a saved default", async t => {
 	for (const savedMode of ["normal", "yolo"]) {
 		const h = selectorHost(t);
-		if (savedMode === "yolo") await h.run("gentle:mode", "default yolo");
+		if (savedMode === "yolo") await h.run("qs:mode", "default yolo");
 		h.setSession(); h.notices.length = 0;
 		const before = h.changes(), saved = h.files();
 		h.setSelect(async (title, choices) => {
@@ -173,11 +173,11 @@ test("YOLO selector opens and cancels without initializing authority, even with 
 			assert.equal(h.changes(), before, "opening does not initialize or grant a mode");
 			return undefined;
 		});
-		await h.run("gentle:yolo", "");
+		await h.run("qs:yolo", "");
 		assert.equal(h.changes(), before);
 		assert.deepEqual(h.files(), saved);
 		assert.deepEqual(h.notices, []);
-		await h.run("gentle:mode", "status");
+		await h.run("qs:mode", "status");
 		assert.deepEqual(h.notices.splice(0), [[`Permissions: ${savedMode.toUpperCase()} — default: ${savedMode.toUpperCase()}`, "info"]]);
 		assert.equal(h.prompts.length, 1);
 		assert.equal(h.confirms(), 0);
@@ -186,7 +186,7 @@ test("YOLO selector opens and cancels without initializing authority, even with 
 
 test("YOLO selector waits for the human even in super-yolo; cancel and rejected answers do not change authority", async t => {
 	const h = selectorHost(t);
-	await h.run("gentle:mode", "super-yolo"); h.notices.length = 0;
+	await h.run("qs:mode", "super-yolo"); h.notices.length = 0;
 	const before = h.changes(), saved = h.files();
 	for (const answer of [undefined, "enable", "not an option"]) {
 		h.setSelect(async (title, choices) => {
@@ -195,11 +195,11 @@ test("YOLO selector waits for the human even in super-yolo; cancel and rejected 
 			assert.equal(h.changes(), before);
 			return answer;
 		});
-		await h.run("gentle:yolo", "");
+		await h.run("qs:yolo", "");
 		assert.deepEqual(h.notices.splice(0), answer === undefined ? [] : [[INVALID_SELECTION, "warning"]]);
 		assert.equal(h.changes(), before);
 		assert.deepEqual(h.files(), saved);
-		await h.run("gentle:yolo", "status");
+		await h.run("qs:yolo", "status");
 		assert.deepEqual(h.notices.splice(0), [[SUPER_YOLO_STATUS_TEXT, "info"]]);
 	}
 	assert.equal(h.prompts.length, 3);
@@ -209,21 +209,21 @@ test("YOLO selector waits for the human even in super-yolo; cancel and rejected 
 test("YOLO selector rejects a stale session, cwd, clone identity, or superseded mode action", async t => {
 	for (const reason of ["session", "cwd", "identity", "superseded"]) {
 		const h = selectorHost(t);
-		await h.run("gentle:mode", "status"); h.notices.length = 0;
+		await h.run("qs:mode", "status"); h.notices.length = 0;
 		let choose!: (value: string) => void, opened!: () => void;
 		const ready = new Promise<void>(resolve => { opened = resolve; });
 		h.setSelect(async () => { opened(); return new Promise<string>(resolve => { choose = resolve; }); });
-		const pending = h.run("gentle:yolo", ""); await ready;
+		const pending = h.run("qs:yolo", ""); await ready;
 		if (reason === "session") h.setSession();
 		if (reason === "cwd") h.context.cwd = h.other;
 		if (reason === "identity") h.setIdentity();
-		if (reason === "superseded") { await h.run("gentle:mode", "auto"); h.notices.length = 0; }
+		if (reason === "superseded") { await h.run("qs:mode", "auto"); h.notices.length = 0; }
 		const before = h.changes(), saved = h.files();
 		choose(MODE_CHOICES[3]); await pending;
 		assert.equal(h.changes(), before, `${reason}: stale choice cannot publish a transition`);
 		assert.deepEqual(h.files(), saved, reason);
 		assert.deepEqual(h.notices.splice(0), [[STALE, "warning"]], reason);
-		await h.run("gentle:mode", "status");
+		await h.run("qs:mode", "status");
 		assert.deepEqual(h.notices.splice(0), [[`Permissions: ${reason === "superseded" ? "AUTO" : "NORMAL"} — default: NORMAL`, "info"]]);
 		assert.equal(h.prompts.length, 1);
 		assert.equal(h.confirms(), 0);
@@ -235,10 +235,10 @@ test("YOLO selector does not prompt or upgrade headless, RPC, or child sessions"
 		const h = selectorHost(t, variant === "child" ? { GENTLE_PI_AGENTS_CHILD: "1" } : {});
 		if (variant === "headless") Object.assign(h.context, { hasUI: false, mode: "json" });
 		if (variant === "rpc") Object.assign(h.context, { mode: "rpc" });
-		await h.run("gentle:mode", "status"); h.notices.length = 0;
+		await h.run("qs:mode", "status"); h.notices.length = 0;
 		const before = h.changes(), saved = h.files();
 		h.setSelect(async () => MODE_CHOICES[3]);
-		await h.run("gentle:yolo", "");
+		await h.run("qs:yolo", "");
 		assert.deepEqual(h.notices.splice(0), [["YOLO OFF", "info"]], variant);
 		assert.equal(h.prompts.length, 0, variant);
 		assert.equal(h.changes(), before, variant);
@@ -270,7 +270,7 @@ test("selector-selected super-yolo preserves the private-path gate and human que
 	} as unknown as ExtensionContext;
 	createGentleAiExtension({ nativeReviewCli: native as never, candidateViews: null, processEnv: { GENTLE_PI_CONFIG_HOME: home },
 		resolveTelemetryTriggerBinary: () => { throw new Error("disabled in fixture"); } })(pi);
-	const command = commands.get("gentle:yolo"); assert.ok(command);
+	const command = commands.get("qs:yolo"); assert.ok(command);
 	assert.equal(await command.handler("", ctx), undefined);
 	assert.deepEqual(notices, [["Permissions: SUPER-YOLO", "info"]]);
 	const emit = async (event: unknown) => {
@@ -292,21 +292,21 @@ test("selector-selected super-yolo preserves the private-path gate and human que
 
 test("legacy YOLO enable, disable and status remain explicit; super-yolo status is truthful", async t => {
 	const h = selectorHost(t);
-	await h.run("gentle:yolo", "status");
-	await h.run("gentle:yolo", "enable");
-	await h.run("gentle:yolo", "status");
-	await h.run("gentle:yolo", "disable");
-	await h.run("gentle:yolo", "status");
+	await h.run("qs:yolo", "status");
+	await h.run("qs:yolo", "enable");
+	await h.run("qs:yolo", "status");
+	await h.run("qs:yolo", "disable");
+	await h.run("qs:yolo", "status");
 	assert.deepEqual(h.notices.splice(0), [
 		["YOLO OFF", "info"], [YOLO_STATUS_TEXT, "info"], [YOLO_STATUS_TEXT, "info"],
 		["YOLO OFF", "info"], ["YOLO OFF", "info"],
 	]);
-	await h.run("gentle:mode", "super-yolo"); h.notices.length = 0;
+	await h.run("qs:mode", "super-yolo"); h.notices.length = 0;
 	const before = h.changes(), saved = h.files();
-	await h.run("gentle:yolo", "status");
+	await h.run("qs:yolo", "status");
 	assert.deepEqual(h.notices.splice(0), [[SUPER_YOLO_STATUS_TEXT, "info"]]);
-	await h.run("gentle:yolo", "invalid");
-	assert.deepEqual(h.notices.splice(0), [["Use /gentle:yolo enable|disable|status. State unchanged.", "warning"]]);
+	await h.run("qs:yolo", "invalid");
+	assert.deepEqual(h.notices.splice(0), [["Use /qs:yolo enable|disable|status. State unchanged.", "warning"]]);
 	assert.equal(h.changes(), before);
 	assert.deepEqual(h.files(), saved);
 	assert.equal(h.prompts.length, 0);
@@ -316,18 +316,18 @@ test("legacy YOLO enable, disable and status remain explicit; super-yolo status 
 test("legacy mode and default commands retain their independent session and saved behavior", async t => {
 	const h = selectorHost(t);
 	for (const mode of ["normal", "auto", "yolo", "super-yolo"]) {
-		await h.run("gentle:mode", mode);
+		await h.run("qs:mode", mode);
 		assert.deepEqual(h.notices.splice(0), mode === "auto"
 			? [[AUTO_MODE_NOTICE, "info"], ["Permissions: AUTO", "info"]]
 			: [[`Permissions: ${mode.toUpperCase()}`, "info"]]);
 	}
-	await h.run("gentle:mode", "default yolo");
+	await h.run("qs:mode", "default yolo");
 	assert.deepEqual(h.notices.splice(0), [["Default YOLO saved for next primary sessions.", "info"]]);
 	const saved = h.files(), before = h.changes();
-	await h.run("gentle:mode", "status");
+	await h.run("qs:mode", "status");
 	assert.deepEqual(h.notices.splice(0), [["Permissions: SUPER-YOLO — default: YOLO", "info"]]);
-	await h.run("gentle:mode", "bad-input");
-	assert.deepEqual(h.notices.splice(0), [["Use /gentle:mode normal|auto|yolo|super-yolo|status or /gentle:mode default normal|auto|yolo|super-yolo. State unchanged.", "warning"]]);
+	await h.run("qs:mode", "bad-input");
+	assert.deepEqual(h.notices.splice(0), [["Use /qs:mode normal|auto|yolo|super-yolo|status or /qs:mode default normal|auto|yolo|super-yolo. State unchanged.", "warning"]]);
 	assert.deepEqual(h.files(), saved);
 	assert.equal(h.changes(), before);
 	assert.equal(h.prompts.length, 0);

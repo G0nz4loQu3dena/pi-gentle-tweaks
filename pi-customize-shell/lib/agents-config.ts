@@ -236,7 +236,7 @@ export function agentDirectories(roots: DiscoveryRoots): Array<{ dir: string; sc
 	];
 }
 
-/** Where a discovered definition came from, in `/gentle:profiles` terms. */
+/** Where a discovered definition came from, in `/qs:profiles` terms. */
 export type AgentSource = "builtin" | "user" | "project";
 
 export interface AgentDirectory {
@@ -260,7 +260,7 @@ export function builtinAgentDirectories(cwd: string, home: string, packageRoot =
 }
 
 /**
- * Every root `/gentle:profiles` lists, lowest precedence first: the built-in package
+ * Every root `/qs:profiles` lists, lowest precedence first: the built-in package
  * agents, the agent home, `~/.agents`, `<cwd>/.agents`, then `<cwd>/.pi`.
  */
 export function profileAgentDirectories(roots: DiscoveryRoots, builtinDirs: readonly string[] = builtinAgentDirectories(roots.cwd, roots.home)): AgentDirectory[] {

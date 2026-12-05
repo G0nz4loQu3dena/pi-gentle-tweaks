@@ -8,7 +8,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { createGentleAiExtension } from "../extensions/gentle-ai.ts";
 import { setGentleAiDevBinaryEnvironmentForTesting } from "../lib/gentle-ai-binary.ts";
 
-// /gentle:doctor surfaces the Herdr sidebar setup only inside Herdr. It is
+// /qs:doctor surfaces the Herdr sidebar setup only inside Herdr. It is
 // read-only guidance: Herdr config is never written.
 
 const ISOLATED = ["GENTLE_PI_CONFIG_HOME", "GENTLE_PI_AGENT_HOME", "GENTLE_PI_AGENTS_CHILD", "HERDR_ENV", "HERDR_PANE_ID", "HERDR_SOCKET_PATH"];
@@ -45,7 +45,7 @@ async function runDoctor(): Promise<Array<{ message: string; severity: string }>
 		hasUI: true,
 		ui: { notify(message: string, severity: string) { notifications.push({ message, severity }); } },
 	} as unknown as ExtensionContext;
-	await commands.get("gentle:doctor")!.handler("", ctx);
+	await commands.get("qs:doctor")!.handler("", ctx);
 	return notifications;
 }
 
@@ -55,14 +55,14 @@ async function listen(path: string): Promise<Server> {
 	return server;
 }
 
-test("outside Herdr, /gentle:doctor stays silent about Herdr", async () => {
+test("outside Herdr, /qs:doctor stays silent about Herdr", async () => {
 	const notifications = await runDoctor();
 	assert.equal(notifications.length, 1);
 	assert.match(notifications[0]!.message, /^el Gentleman doctor\n/);
 	assert.doesNotMatch(notifications[0]!.message, /herdr|\$summary/i);
 });
 
-test("inside Herdr, /gentle:doctor appends the read-only sidebar setup hint", async () => {
+test("inside Herdr, /qs:doctor appends the read-only sidebar setup hint", async () => {
 	const baseline = await runDoctor();
 	const socket = join(await mkdtemp(join(tmpdir(), "gd-")), "h.sock");
 	const server = await listen(socket);
@@ -85,7 +85,7 @@ test("inside Herdr, /gentle:doctor appends the read-only sidebar setup hint", as
 	}
 });
 
-test("inside Herdr without a live socket, /gentle:doctor reports publishing inactive", async () => {
+test("inside Herdr without a live socket, /qs:doctor reports publishing inactive", async () => {
 	Object.assign(process.env, { HERDR_ENV: "1", HERDR_PANE_ID: "pane-1", HERDR_SOCKET_PATH: join(tmpdir(), "missing-herdr.sock") });
 	const notifications = await runDoctor();
 	assert.equal(notifications.length, 1);

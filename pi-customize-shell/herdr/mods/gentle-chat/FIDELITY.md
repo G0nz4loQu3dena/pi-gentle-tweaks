@@ -165,9 +165,9 @@ hex. `LAYOUT_COLORS` is the layout root `"colors"` that makes the roles equal th
 | Textarea placeholder colour muted | the Textarea's own placeholder colour | not styleable from a script |
 | Hunk rows `white-space: pre` with ellipsis | one-line truncated text | GPUI truncates with an ellipsis; leading spaces kept |
 | `:focus-visible` outline | none | keyboard focus is shown by the field border only |
-| Model / Persona open the models and persona screens | type `/gentle:profiles` (the TUI's models screen) or `/gentle:persona` into the terminal and show it; refused while a question is open | there is no `/gentle:models`; `/gentle:profiles` is the models screen |
+| Model / Persona open the models and persona screens | type `/qs:profiles` (the TUI's models screen) or `/qs:persona` into the terminal and show it; refused while a question is open | there is no `/qs:models`; `/qs:profiles` is the models screen |
 | Permission items switch mode | a desktop action through the session's permission owner (as desktop RPC `set_permission_mode`); Super-YOLO first asks in a Herdr dialog; a refusal shows under the composer | — |
-| View / Stop on a subagent card | View types `/gentle:agents`; Stop is a desktop action through the subagents owner (as `cancel_subagent`) | — |
+| View / Stop on a subagent card | View types `/qs:agents`; Stop is a desktop action through the subagents owner (as `cancel_subagent`) | — |
 | Open in Changes | marks the file in the inspector's Changes tab (shared value `gentle-inspector.reveal`) | — |
 | Attach image | presses Ctrl+V in the terminal: pi pastes the clipboard image (or files) into its draft, sent with the next message | no file picker for files in Herdr 0.1.15 (only `pickFolder`) |
 | "Esc Esc" hint | text only, as in the artboard | — |
@@ -257,8 +257,8 @@ hints).
   `--faint` mono, the description 12px muted, the `i-term` mark when the result is a TUI
   screen; a hints row (kbd ↑↓ move, Enter run, Tab complete, "n of m"). At most 8 rows show,
   around the chosen one. Its bottom sits 6px above the field.
-- Seen live (t11, an empty test session in /tmp/gs-spike.GAB6): `/gentle:st` opened the menu
-  (three matches), ↓ + Tab completed `/gentle:status `, Enter sent it and the Terminal showed its
+- Seen live (t11, an empty test session in /tmp/gs-spike.GAB6): `/qs:st` opened the menu
+  (three matches), ↓ + Tab completed `/qs:status `, Enter sent it and the Terminal showed its
   report; Esc closed the menu and kept the draft. **Not seen live**: Stop and Esc Esc while the
   agent works — a working turn needs a model prompt, which this pass does not send; the
   session's side is covered by tests/desktop-feed-actions.test.ts and the idle refusal was seen

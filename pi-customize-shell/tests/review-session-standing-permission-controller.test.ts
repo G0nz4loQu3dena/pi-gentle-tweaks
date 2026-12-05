@@ -446,7 +446,7 @@ test("explicit revocation ends the host grant without changing provider mode or 
 	const ctx = interactiveContext(cwd, manager, async (_title, options) => options[prompts++ === 0 ? 2 : 1]);
 	const start = { operation: "start", input: JSON.stringify({ mode: "ordinary" }) };
 	await runtime.controller.execute("grant-session", start, undefined, undefined, ctx);
-	const command = runtime.commands.get("gentle:review-session-permission");
+	const command = runtime.commands.get("qs:review-session-permission");
 	assert.ok(command);
 	await command!.handler("revoke", ctx);
 	writeFileSync(join(cwd, "app.ts"), "export const value = 3;\n");

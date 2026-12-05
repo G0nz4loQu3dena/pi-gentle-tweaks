@@ -63,7 +63,7 @@ function fakePi() {
 		},
 		registerCommand() {},
 		getThinkingLevel: () => "high",
-		getCommands: () => { commandCalls += 1; return [{ name: "gentle:changes", description: "Open the changes panel", source: "extension" }]; },
+		getCommands: () => { commandCalls += 1; return [{ name: "qs:changes", description: "Open the changes panel", source: "extension" }]; },
 	} as unknown as ExtensionAPI;
 	const fire = (name: string, event: unknown, ctx: unknown) => { for (const fn of handlers.get(name) ?? []) fn(event, ctx); };
 	return { pi, fire, emit: (name: string, data: unknown) => (pi.events as any).emit(name, data), get commandCalls() { return commandCalls; } };
@@ -294,7 +294,7 @@ test("S13: pi's command registry is read once per session start, not per flush",
 	for (let i = 0; i < 20; i++) { h.ctx.entries.push(assistant(i)); h.fire("message_end", { message: { role: "assistant" } }, h.ctx); h.clock.advance(1100); }
 	assert.ok(h.writes.length > 5);
 	assert.equal(h.commandCalls, calls, "no registry read per flush");
-	assert.equal(h.read().commands.items.some((item) => item.name === "gentle:changes"), true);
+	assert.equal(h.read().commands.items.some((item) => item.name === "qs:changes"), true);
 	h.fire("resources_discover", { type: "resources_discover", cwd: "/w", reason: "reload" }, h.ctx);
 	h.clock.advance(1100);
 	assert.equal(h.commandCalls, calls + 1, "rediscovered resources refresh the registry");

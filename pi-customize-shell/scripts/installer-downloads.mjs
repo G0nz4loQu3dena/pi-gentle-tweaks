@@ -57,7 +57,7 @@ const engram = Object.freeze({
 });
 /** The Engram version the bundled install publishes under runtime/. */
 export const engramPinVersion = engram.version;
-// uv for the /gentle:music offer (installMusicPlayer), never part of the default
+// uv for the /qs:music offer (installMusicPlayer), never part of the default
 // install: the astral-sh/uv release. Each sha256 and size comes from GitHub's
 // asset digests; every archive was downloaded and re-hashed before pinning.
 const uv = Object.freeze({

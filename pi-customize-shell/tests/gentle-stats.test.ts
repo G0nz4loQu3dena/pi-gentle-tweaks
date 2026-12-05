@@ -10,7 +10,7 @@ import { isolatedConfigEnv, keymapsConfigHome, removeIsolatedConfigHomes } from 
 const gentleStats: typeof installGentleStats = (pi, deps = {}) => installGentleStats(pi, { ...deps, env: isolatedConfigEnv(deps.env ?? {}) });
 after(removeIsolatedConfigHomes);
 
-// /gentle:stats wiring: the command (and optional shortcut) opens the stats
+// /qs:stats wiring: the command (and optional shortcut) opens the stats
 // panel as a full-terminal overlay, loads sessions after it opens, closes
 // with a forced repaint, and session shutdown force-closes it.
 
@@ -66,7 +66,7 @@ async function until(check: () => boolean, attempts = 200) {
 	assert.ok(check(), "condition not reached");
 }
 
-test("a saved keymap gives /gentle:stats a shortcut, and the environment still wins", () => {
+test("a saved keymap gives /qs:stats a shortcut, and the environment still wins", () => {
 	const keyed = fakePi();
 	gentleStats(keyed.pi, { env: { GENTLE_PI_CONFIG_HOME: keymapsConfigHome({ "stats.view": "alt+t" }) } });
 	assert.deepEqual([...keyed.shortcuts.keys()], ["alt+t"]);
@@ -82,10 +82,10 @@ test("statsViewKey is off by default and honors an explicit key", () => {
 	assert.equal(statsViewKey({ GENTLE_PI_STATS_VIEW_KEY: "" }), undefined);
 });
 
-test("registers /gentle:stats and only registers a shortcut when one is configured", () => {
+test("registers /qs:stats and only registers a shortcut when one is configured", () => {
 	const plain = fakePi();
 	gentleStats(plain.pi, { env: {} });
-	assert.equal(STATS_COMMAND_NAME, "gentle:stats");
+	assert.equal(STATS_COMMAND_NAME, "qs:stats");
 	assert.match(plain.commands.get(STATS_COMMAND_NAME)!.description, /usage/i);
 	assert.equal(plain.shortcuts.size, 0);
 	const keyed = fakePi();

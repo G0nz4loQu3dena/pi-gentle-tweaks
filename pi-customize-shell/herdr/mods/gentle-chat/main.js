@@ -67,7 +67,7 @@ const PROMPT_REFUSALS = {
 const promptRefusal = (r) => PROMPT_REFUSALS[r?.error?.code] ?? null;
 // An apply_profile refusal in words (S12): a session from before desktop profile switching.
 const PROFILE_REFUSALS = {
-  unknown_kind: "This session started before desktop profile switching: use /gentle:profiles in its terminal, or restart it.",
+  unknown_kind: "This session started before desktop profile switching: use /qs:profiles in its terminal, or restart it.",
 };
 const questionKey = (q) => (q ? `${q.toolCallId ?? ""}|${q.openedAt ?? ""}|${q.question ?? ""}` : null);
 
@@ -802,7 +802,7 @@ export default class GentleChat extends View {
     this.runCommand(req.text, Boolean(req.terminal), cx);
   }
 
-  // The permission menu: the same owner as /gentle:mode decides. Super-YOLO asks first, with the
+  // The permission menu: the same owner as /qs:mode decides. Super-YOLO asks first, with the
   // TUI's own words for it.
   setMode(mode, cx) {
     this.permOpen = false;
@@ -819,7 +819,7 @@ export default class GentleChat extends View {
     }, go);
   }
 
-  // S12: "Use in this session" through the session's own /gentle:profiles apply (apply_profile).
+  // S12: "Use in this session" through the session's own /qs:profiles apply (apply_profile).
   // When the owner shows a dialog (the routing it changes), the same words show here, and Confirm
   // sends its token back; the owner checks it against what it would show now.
   applyProfile(name, cx, confirmation = null) {

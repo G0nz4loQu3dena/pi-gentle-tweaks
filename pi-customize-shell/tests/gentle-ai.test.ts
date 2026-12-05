@@ -585,7 +585,7 @@ test("models screen saves and clears provider review roles into the profile stor
 		}
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(visits, 2);
 	assert.deepEqual(JSON.parse(readFileSync(storePath, "utf8")).profiles.current, {
 		"review-refuter": { model: "openai/alpha", thinking: "off" },
@@ -613,7 +613,7 @@ test("models screen saves and clears provider review roles into the profile stor
 			panel.handleInput("\x13");
 		} else panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.deepEqual(JSON.parse(readFileSync(storePath, "utf8")).profiles.current, {
 		"review-refuter": {},
 		"review-validator": {},
@@ -665,7 +665,7 @@ test("provider review roles skip migration and both projection paths even when d
 		}
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(visits, 1);
 	assertReservedUnchanged();
 	for (const apply of [applyModelConfig, applyModelConfigAsync]) {
@@ -683,14 +683,14 @@ test("an invalid saved routing file does not block the models screen", async (t)
 	const fixture = routingConsumerFixture(t);
 	writeFileSync(fixture.projectPath, "[]");
 	fixture.onInput((panel) => panel.handleInput("\x1b"));
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(fixture.panelVisits(), 1, "Make default discloses the unreadable routing instead");
 });
 
 test("models export re-reads saved routing and rejects invalid project before creating its destination parent", async (t) => {
 	const fixture = routingConsumerFixture(t);
 	writeFileSync(fixture.projectPath, "[]");
-	await fixture.run("gentle:profiles", "export-routing");
+	await fixture.run("qs:profiles", "export-routing");
 	assert.equal(fixture.panelVisits(), 0, "export is a subcommand: no screen opens");
 	const exportWarning = fixture.notifications.find((entry) => entry.severity === "warning");
 	assert.equal(exportWarning?.severity, "warning");
@@ -701,7 +701,7 @@ test("models export re-reads saved routing and rejects invalid project before cr
 test("status reports invalid saved routing path instead of default agent routing", async (t) => {
 	const fixture = routingConsumerFixture(t);
 	writeFileSync(fixture.projectPath, "[]");
-	await fixture.run("gentle:status");
+	await fixture.run("qs:status");
 	const report = fixture.notifications.at(-1)!;
 	assert.match(report.message, /Saved model routing: invalid/);
 	assert.ok(report.message.includes(fixture.projectPath));
@@ -715,7 +715,7 @@ test("models exports missing, normalized project, and global-precedence saved ro
 			const fixture = routingConsumerFixture(t);
 			if (source !== "missing") writeFileSync(fixture.projectPath, '{"worker":" openai/gpt-5 ","ignored":null}');
 			if (source === "global") writeMarkdown(fixture.globalPath, '{"worker":{"model":" anthropic/opus ","thinking":"high"}}');
-			await fixture.run("gentle:profiles", "export-routing");
+			await fixture.run("qs:profiles", "export-routing");
 			const agents = source === "missing" ? {} : source === "project"
 				? { worker: { model: "openai/gpt-5" } }
 				: { worker: { model: "anthropic/opus", thinking: "high" } };
@@ -723,7 +723,7 @@ test("models exports missing, normalized project, and global-precedence saved ro
 			const exported = fixture.notifications.find((entry) => /exported/.test(entry.message));
 			assert.equal(exported?.severity, "info");
 			assert.equal(fixture.panelVisits(), 0);
-			await fixture.run("gentle:status");
+			await fixture.run("qs:status");
 			const report = fixture.notifications.at(-1)!.message;
 			assert.ok(report.includes(`Saved model routing: ${source === "missing" ? "missing" : "valid"}`));
 			assert.ok(report.includes(`Global model config: ${source === "global" ? "present" : "missing"}`));
@@ -741,7 +741,7 @@ test("invalid global routing overrides valid project in models, status, and expo
 			writeFileSync(fixture.projectPath, '{"worker":"openai/gpt-5"}');
 			writeMarkdown(fixture.globalPath, "[]");
 			fixture.onInput((panel) => panel.handleInput("\x1b"));
-			await fixture.run("gentle:profiles", atExport ? "export-routing" : "");
+			await fixture.run("qs:profiles", atExport ? "export-routing" : "");
 			if (atExport) {
 				const routingWarning = fixture.notifications.find((entry) => entry.severity === "warning");
 				assert.equal(routingWarning?.severity, "warning");
@@ -750,7 +750,7 @@ test("invalid global routing overrides valid project in models, status, and expo
 			}
 			assert.equal(fixture.panelVisits(), atExport ? 0 : 1, "export opens no screen; the screen opens and Make default discloses the unreadable routing");
 			assert.equal(existsSync(fixture.exportPath), false);
-			await fixture.run("gentle:status");
+			await fixture.run("qs:status");
 			const report = fixture.notifications.at(-1)!;
 			assert.match(report.message, /Global model config: present\nSaved model routing: invalid/);
 			assert.ok(report.message.includes(fixture.globalPath));
@@ -1317,7 +1317,7 @@ test("per-JD-agent model assignment keeps judge-a and judge-b profiles divergent
 });
 
 // ---------------------------------------------------------------------------
-// Models screen (/gentle:profiles): master-detail, profiles as tabs.
+// Models screen (/qs:profiles): master-detail, profiles as tabs.
 // ---------------------------------------------------------------------------
 
 const SCREEN_AGENTS = ["gentle-ai-explore", "gentle-ai-verify", "gentle-ai-worker"];
@@ -2228,7 +2228,7 @@ test("bash tool_call confirms every compound action and centers a long git -C pu
 	assert.match(preview, /push origin main && npm publish --tag beta/);
 	assert.ok(preview.startsWith("…"));
 });
-// /gentle:profiles reopens its panel after actions that finish the interaction,
+// /qs:profiles reopens its panel after actions that finish the interaction,
 // so a test that applies once must confirm on the first visit and close on the
 // next, or the panel and the action loop feed each other forever.
 type ScreenPanel = { handleInput(data: string): void; render(width: number): string[] };
@@ -2347,7 +2347,7 @@ test("applying a profile persists its orchestrator and never leaks the key into 
 	// dialog explicitly before running.
 	fixture.onConfirm(async () => true);
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	const after = JSON.parse(readFileSync(settingsPath, "utf8"));
 	assert.equal(after.defaultProvider, "nan");
@@ -2380,7 +2380,7 @@ test("applying a profile whose orchestrator model is unknown to the registry per
 	writeSettings();
 	writeStore({ team: { orchestrator: { model: "nan/not-in-catalog", thinking: "high" }, worker: { model: "openai/alpha" } } });
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const after = JSON.parse(readFileSync(settingsPath, "utf8"));
 	assert.equal(after.defaultModel, "not-in-catalog", "the default for new sessions is still recorded");
 	assert.deepEqual(fixture.liveSwitches, [], "nothing is switched live without a registry model");
@@ -2394,7 +2394,7 @@ test("a thinking level the switched model rejects keeps the model switch and rep
 	writeStore({ team: { orchestrator: { model: "nan/glm5.3", thinking: "max" }, worker: { model: "openai/alpha" } } });
 	fixture.rejectThinkingLevel();
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(JSON.parse(readFileSync(settingsPath, "utf8")).defaultThinkingLevel, "max", "the persisted default is untouched by the live refusal");
 	assert.deepEqual(fixture.liveSwitches, [{ kind: "model", provider: "nan", id: "glm5.3" }], "the model switch stands");
 	const applied = fixture.notifications.at(-1)?.message ?? "";
@@ -2407,7 +2407,7 @@ test("applying a profile whose orchestrator provider has no auth persists the de
 	writeStore({ team: { orchestrator: { model: "nan/glm5.3" }, worker: { model: "openai/alpha" } } });
 	fixture.refuseSetModel();
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.deepEqual(fixture.liveSwitches, [{ kind: "model", provider: "nan", id: "glm5.3" }], "the switch was attempted, no thinking level without one in the profile");
 	const applied = fixture.notifications.at(-1)?.message ?? "";
 	assert.match(applied, /no authentication is configured for nan; this session keeps its current model/);
@@ -2418,7 +2418,7 @@ test("applying a profile without an orchestrator entry leaves settings.json unto
 	writeSettings();
 	writeStore({ team: { worker: { model: "openai/alpha" } } });
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	const after = JSON.parse(readFileSync(settingsPath, "utf8"));
 	assert.equal(after.defaultProvider, "nan");
@@ -2432,7 +2432,7 @@ test("a profile store entry with only the orchestrator key counts zero roles", a
 	const { fixture, writeStore } = profilesStoreFixture(t);
 	writeStore({ team: { orchestrator: { model: "nan/glm5.3", thinking: "high" } } }, "team");
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const applied = fixture.notifications.at(-1)?.message ?? "";
 	assert.match(applied, /0 agents updated/);
 	assert.match(applied, /Orchestrator set to nan\/glm5\.3 · high/);
@@ -2459,7 +2459,7 @@ test("applying an empty profile asks for confirmation and aborts when declined",
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "confirm dialog must be displayed when applying an empty profile");
 	const [title, message] = fixture.confirmCalls[0];
@@ -2495,7 +2495,7 @@ test("applying an empty profile with explicit confirmation replaces global routi
 	fixture.onConfirm(async () => true);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "confirm dialog must be displayed when applying an empty profile");
 	const models = JSON.parse(readFileSync(fixture.globalPath, "utf8"));
@@ -2529,7 +2529,7 @@ test("applying an orchestrator-only profile asks for confirmation and aborts whe
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "confirm dialog must be displayed when applying an orchestrator-only profile");
 	const [title, message] = fixture.confirmCalls[0];
@@ -2567,7 +2567,7 @@ test("applying an orchestrator-only profile with explicit confirmation updates o
 	fixture.onConfirm(async () => true);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "confirm dialog must be displayed when applying an orchestrator-only profile");
 	const models = JSON.parse(readFileSync(fixture.globalPath, "utf8"));
@@ -2618,7 +2618,7 @@ test("applying a populated profile asks for confirmation naming the diff and abo
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "a populated global apply must ask for confirmation");
 	const [title, message] = fixture.confirmCalls[0];
@@ -2648,7 +2648,7 @@ test("applying a populated profile whose routes already match skips the confirma
 	const settingsBefore = readFileSync(settingsPath, "utf8");
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 0, "a no-op populated apply must not ask for confirmation");
 	assert.ok(
@@ -2675,7 +2675,7 @@ test("applying an already-matching active profile ignores legacy project routes 
 	const before = paths.map((path) => readFileSync(path, "utf8"));
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 0, "legacy routes outside the active profile must not produce a false clearing diff");
 	assert.ok(fixture.notifications.some((entry) => entry.severity === "info" && /already matches the current global routing/.test(entry.message)));
@@ -2696,7 +2696,7 @@ test("applying a populated profile whose routes match and whose orchestrator is 
 	writeStore({ team: { orchestrator: { model: "nan/deepseek-v4-flash", thinking: "high" }, worker: { model: "openai/alpha" } } });
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 0, "an already-active profile must not ask for confirmation");
 	assert.deepEqual(fixture.liveSwitches, [], "the no-op apply performs no live switch: the orchestrator is already there");
@@ -2717,7 +2717,7 @@ test("applying a populated profile keeps the confirmation when the live session 
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "a live-session orchestrator move is a real change and must confirm");
 	assert.deepEqual(fixture.liveSwitches, [], "declining must not switch the live session");
@@ -2738,7 +2738,7 @@ test("applying a populated profile keeps the confirmation when settings.json hol
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "an invalid stored thinking level cannot prove a no-op");
 	assert.equal(readFileSync(settingsPath, "utf8"), settingsBefore, "declining preserves the invalid key byte-identically");
@@ -2755,7 +2755,7 @@ test("applying a populated profile keeps the confirmation when settings.json is 
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "an unreadable settings.json cannot prove an orchestrator no-op");
 	assert.notEqual(JSON.parse(readFileSync(storePath, "utf8")).active, "team");
@@ -2773,7 +2773,7 @@ test("applying a populated profile with a thinking-only orchestrator entry skips
 	const settingsBefore = readFileSync(settingsPath, "utf8");
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 0, "a thinking-only orchestrator entry changes nothing and must not confirm");
 	assert.ok(
@@ -2795,7 +2795,7 @@ test("applying a populated profile with matching routes but a different orchestr
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "an orchestrator change is a real change and must confirm");
 	assert.match(fixture.confirmCalls[0]?.[0] ?? "", /Apply profile/);
@@ -2819,7 +2819,7 @@ test("profile replacement with 23 routes changes files only after confirmation",
 			const before = files.map((path) => readFileSync(path, "utf8"));
 			fixture.onConfirm(async () => approved);
 			applyOnce(fixture);
-			await fixture.run("gentle:profiles");
+			await fixture.run("qs:profiles");
 			assert.equal(fixture.confirmCalls.length, 1);
 			assert.equal(fixture.confirmCalls[0][0], 'Apply profile "team"?');
 			for (const name of names.slice(2)) assert.ok(fixture.confirmCalls[0][1].includes(`${name}: openai/beta · high → inherit`), `confirmation names ${name}`);
@@ -2869,7 +2869,7 @@ test("applying a populated profile names materialized-only routes it would clear
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "a populated global apply must ask for confirmation");
 	const [title, message] = fixture.confirmCalls[0];
@@ -2900,7 +2900,7 @@ test("applying a populated profile clears the materialized-only route it named w
 	fixture.onConfirm(async () => true);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "a populated global apply must ask for confirmation");
 	const [, message] = fixture.confirmCalls[0];
@@ -2925,7 +2925,7 @@ test("applying a populated profile with an orchestrator entry discloses the sett
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "a populated global apply must ask for confirmation");
 	const [, message] = fixture.confirmCalls[0];
@@ -2953,7 +2953,7 @@ test("applying a populated profile with an orchestrator entry discloses the effe
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "a populated global apply must ask for confirmation");
 	const [, message] = fixture.confirmCalls[0];
@@ -2989,7 +2989,7 @@ test("applying a populated profile with an unreadable routing authority disclose
 	fixture.onConfirm(async () => false);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "a populated global apply must ask for confirmation");
 	const [title, message] = fixture.confirmCalls[0];
@@ -3021,7 +3021,7 @@ test("applying a populated profile with an unreadable routing authority still ap
 	fixture.onConfirm(async () => true);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "a populated global apply must ask for confirmation");
 	const [, message] = fixture.confirmCalls[0];
@@ -3057,7 +3057,7 @@ test("applying a populated profile with explicit confirmation applies the routin
 	fixture.onConfirm(async () => true);
 
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(fixture.confirmCalls.length, 1, "a populated global apply must ask for confirmation");
 	const models = JSON.parse(readFileSync(fixture.globalPath, "utf8"));
@@ -3090,7 +3090,7 @@ test("applying a profile replaces materialized routing for agents the profile om
 	writeFileSync(subagentsPath, `${JSON.stringify({ model_profiles: { helper: { model: "openai/beta", effort: "high" } } }, null, 2)}\n`);
 	writeStore({ team: { worker: { model: "openai/alpha" } } });
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	const profiles = JSON.parse(readFileSync(subagentsPath, "utf8"));
 	assert.deepEqual(profiles.model_profiles, { worker: { model: "openai/alpha" } }, "omitted agents lose their materialized route");
@@ -3121,7 +3121,7 @@ test("a failed apply restores the previous profile's routing with the same repla
 		old: { helper: { model: "openai/beta" } },
 	}, "old");
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	const warning = fixture.notifications.find((entry) => /could not apply profile "team"/.test(entry.message));
 	assert.ok(warning, "the failed apply is reported");
@@ -3246,7 +3246,7 @@ test("models screen saves the explicit orchestrator choice into the profile", as
 		}
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const snapshot = JSON.parse(readFileSync(storePath, "utf8")).profiles.team;
 	assert.deepEqual(snapshot.orchestrator, { model: "openai/beta", thinking: "low" });
 	assert.deepEqual(snapshot.worker, { model: "openai/alpha", thinking: "high" });
@@ -3259,7 +3259,7 @@ test("models screen saves the explicit orchestrator choice into the profile", as
 	// Use in this session still drives the live session.
 	fixture.useSessionManager(profileActionManager(fixture.root));
 	actOnProfile(fixture, "u");
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.deepEqual(fixture.liveSwitches, [
 		{ kind: "model", provider: "openai", id: "beta" },
 		{ kind: "thinking", level: "low" },
@@ -3287,13 +3287,13 @@ test("models screen leave untouched removes a stale profile orchestrator and kee
 		}
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(Object.hasOwn(JSON.parse(readFileSync(storePath, "utf8")).profiles.team, "orchestrator"), false);
 	assert.equal(readFileSync(fixture.globalPath, "utf8"), globalBefore, "Save never writes global routing");
 	assert.equal(readFileSync(settingsPath, "utf8"), settingsBefore);
 	assert.deepEqual(fixture.liveSwitches, []);
 	actOnProfile(fixture, "u");
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.deepEqual(fixture.liveSwitches, [], "a profile without an orchestrator keeps the live model and effort");
 	assert.equal(readFileSync(settingsPath, "utf8"), settingsBefore);
 });
@@ -3318,7 +3318,7 @@ for (const [name, keys] of [["ctrl+s", ["\x13"]], ["esc twice", ["\x1b", "\x1b"]
 			}
 			panel.handleInput("\x1b");
 		});
-		await fixture.run("gentle:profiles");
+		await fixture.run("qs:profiles");
 		assert.deepEqual(fixture.liveSwitches, []);
 		assert.equal(readFileSync(settingsPath, "utf8"), settingsBefore);
 		if (name === "ctrl+s") {
@@ -3350,7 +3350,7 @@ test("models screen Every agent sets model and effort to inherit and leaves the 
 		}
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const profile = JSON.parse(readFileSync(storePath, "utf8")).profiles.team;
 	assert.deepEqual(profile.worker, {});
 	assert.deepEqual(profile.orchestrator, { model: "openai/alpha", thinking: "high" });
@@ -3381,7 +3381,7 @@ test("models screen custom model id: a valid id lands in the draft, an invalid o
 				}
 				panel.handleInput("\x1b");
 			});
-			await fixture.run("gentle:profiles");
+			await fixture.run("qs:profiles");
 			assert.match(fixture.inputPrompts[0]?.title ?? "", /Custom model id for worker/);
 			assert.equal(JSON.parse(readFileSync(storePath, "utf8")).profiles.team.worker.model, expected);
 			if (expected === "openai/beta") assert.match(fixture.panels[1] ?? "", /Custom model id must be one provider\/model line/);
@@ -3410,7 +3410,7 @@ test("models screen Save preserves an absent orchestrator and sibling profiles",
 		}
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(existsSync(fixture.globalPath), false, "Save never writes global routing");
 	const store = JSON.parse(readFileSync(storePath, "utf8"));
 	assert.deepEqual(store.profiles.team, { worker: { model: "openai/alpha" } });
@@ -3421,7 +3421,7 @@ test("models screen Save preserves an absent orchestrator and sibling profiles",
 	assert.equal(visits, 2);
 });
 
-test("gentle:profiles opens on the pinned profile and Save preserves its stored orchestrator", async (t) => {
+test("qs:profiles opens on the pinned profile and Save preserves its stored orchestrator", async (t) => {
 	const { fixture, storePath, settingsPath, writeStore, writeSettings, writePin, localPinPath } = profilesStoreFixture(t);
 	writeSettings();
 	const settingsBefore = readFileSync(settingsPath, "utf8");
@@ -3444,7 +3444,7 @@ test("gentle:profiles opens on the pinned profile and Save preserves its stored 
 		}
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const store = JSON.parse(readFileSync(storePath, "utf8"));
 	assert.deepEqual(store.profiles.other, {
 		worker: { model: "openai/alpha", thinking: "high" },
@@ -3457,7 +3457,7 @@ test("gentle:profiles opens on the pinned profile and Save preserves its stored 
 	assert.equal(visits, 2);
 });
 
-test("gentle:profiles seeds the profiles store when it is missing", async (t) => {
+test("qs:profiles seeds the profiles store when it is missing", async (t) => {
 	const { fixture, storePath, writeSettings } = profilesStoreFixture(t);
 	writeSettings();
 	assert.equal(existsSync(storePath), false);
@@ -3470,7 +3470,7 @@ test("gentle:profiles seeds the profiles store when it is missing", async (t) =>
 		}
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const store = JSON.parse(readFileSync(storePath, "utf8"));
 	assert.equal(store.kind, PROFILES_KIND);
 	assert.deepEqual(store.profiles.current, {});
@@ -3494,7 +3494,7 @@ test("the profiles command seeds and shows the routing the runtime uses when mod
 		assert.match(readDetail(panel, "helper"), /Model\s+openai\/beta/);
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	const store = JSON.parse(readFileSync(join(fixture.configHome, "profiles.json"), "utf8"));
 	assert.equal(store.active, "current", "materialized routing counts as existing routing");
@@ -3558,7 +3558,7 @@ test("the models screen flags profile keys no agent matches and never flags prov
 		assert.match(readDetail(visited, "review-refuter"), /Model\s+nan\/glm5\.3[\s\S]*Effort\s+high/);
 		visited.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const flat = (rendered: string) => rendered.replace(/\s*│\s*/g, " ").replace(/\s+/g, " ");
 	assert.equal(rendered.split("\n").length, 24, "the frame spans the terminal height");
 	assert.match(flat(rendered), /⚠ Profile key "sdd-design" matches no agent configured in gentle-shell, so it is ignored at launch\./);
@@ -3579,7 +3579,7 @@ test("at 60 columns the unmatched-key notice wraps instead of being cut", async 
 		panel = visited;
 		visited.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.ok(panel);
 	const narrow = stripAnsi(panel.render(60).join("\n"));
 	const flat = (rendered: string) => rendered.replace(/\s*│\s*/g, " ").replace(/\s+/g, " ");
@@ -3608,7 +3608,7 @@ test("the models screen names subagents.json keys that match no agent and sugges
 		visited.handleInput("\x1b");
 	});
 	fixture.tui.terminal.rows = 40;
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.ok(panel);
 	const flat = (rendered: string) => rendered.replace(/\s*│\s*/g, " ").replace(/\s+/g, " ");
 	for (const width of [120, 60]) {
@@ -3631,7 +3631,7 @@ test("the subagents.json notice stays off the screen while a pin wins", async (t
 		text = stripAnsi(renderComponent(visited));
 		visited.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.match(text, /Used in this repo\./);
 	assert.doesNotMatch(text, /subagents\.json routes/);
 });
@@ -3680,7 +3680,7 @@ async function runProfilesNameActionOn(
 		acted = true;
 		for (const key of keys) panel.handleInput(key);
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	return fixture.panels.at(-1) ?? "";
 }
 
@@ -3779,7 +3779,7 @@ test("escape on the name prompt cancels without writing and says so in the reope
 
 // The pin is the per-repository layer of the profiles command: Use in this repo
 // (profile menu) writes the clone-scoped pin inside the Git common directory,
-// `/gentle:profiles publish <name>` writes the committable per-worktree
+// `/qs:profiles publish <name>` writes the committable per-worktree
 // declaration. Neither writes routing.
 test("Use in this repo pins the shown profile for the clone without touching the global routing", async (t) => {
 	const { fixture, storePath, localPinPath, repoPinPath, writeStore } = profilesStoreFixture(t);
@@ -3796,7 +3796,7 @@ test("Use in this repo pins the shown profile for the clone without touching the
 			panel.handleInput("\x1b");
 		}
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(
 		readFileSync(localPinPath, "utf8"),
@@ -3871,7 +3871,7 @@ test("the profile pin scope note sanitizes its worktree-derived path", (t) => {
 test("publish declares the profile in the worktree so the routing can be committed", async (t) => {
 	const { fixture, localPinPath, repoPinPath, writeStore } = profilesStoreFixture(t);
 	writeStore({ team: { worker: { model: "openai/alpha" } } }, "team");
-	await fixture.run("gentle:profiles", "publish team");
+	await fixture.run("qs:profiles", "publish team");
 	assert.equal(fixture.panelVisits(), 0, "publish is a subcommand: no screen opens");
 
 	assert.equal(
@@ -3891,7 +3891,7 @@ test("a stale pin is named as missing instead of silently changing nothing", asy
 		if (rendered === undefined) rendered = stripAnsi(renderComponent(panel));
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.match(rendered ?? "", /⚠ The local pin names "deleted-profile", which no profile defines, so it is\s+(│\s+)?ignored/);
 });
 
@@ -3907,7 +3907,7 @@ test("pinning outside a Git worktree warns and writes nothing", async (t) => {
 		if (visits === 1) for (const key of SCREEN_KEYS.useInRepo) panel.handleInput(key);
 		else panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(existsSync(localPinPath), false);
 	assert.equal(existsSync(repoPinPath), false);
 	assert.match(fixture.notifications.at(-1)?.message ?? "", /not inside a Git worktree/);
@@ -3929,7 +3929,7 @@ test("Stop using in this repo removes the clone pin", async (t) => {
 			panel.handleInput("\x1b");
 		}
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(existsSync(localPinPath), false, "using it again removes the layer instead of rewriting it");
 	assert.match(fixture.notifications.at(-1)?.message ?? "", /removed the local pin for this clone/);
 });
@@ -3946,7 +3946,7 @@ test("the tab of the pinned profile carries ⌂ and the screen opens on it", asy
 		if (rendered === undefined) rendered = stripAnsi(renderComponent(panel));
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const tabLine = (rendered ?? "").split("\n")[1] ?? "";
 	assert.match(tabLine, /other ◉⌂/, "the pin present at startup is also the session's profile");
 	assert.doesNotMatch(tabLine, /team ★⌂/);
@@ -3963,7 +3963,7 @@ test("an invalid pin file is surfaced by the panel instead of reading as no pin"
 		if (rendered === undefined) rendered = stripAnsi(renderComponent(panel));
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	// The notice wraps between words; the frame's border columns sit between the lines.
 	assert.match((rendered ?? "").replace(/\s*│\s*/g, " ").replace(/\s+/g, " "), /⚠ The local pin file .* is not a valid pin and is ignored\./);
 	assert.doesNotMatch(rendered ?? "", /which no profile defines/);
@@ -3985,7 +3985,7 @@ test("applying a profile in a pinned repository re-pins the clone and writes no 
 	}, "pinned");
 	writePin(localPinPath, "pinned");
 	applyOnce(fixture);
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 
 	assert.equal(
 		readFileSync(localPinPath, "utf8"),
@@ -4012,7 +4012,7 @@ test("deleting a profile is refused when a non-winning pin layer names it", asyn
 	writePin(repoPinPath, "team");
 	// The screen opens on "other" (the winning pin); go to "team" and delete it.
 	actOnProfile(fixture, SCREEN_KEYS.delete, "team");
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(existsSync(repoPinPath), true, "the declaration survives the refused delete");
 	assert.match(fixture.notifications.at(-1)?.message ?? "", /is pinned for this repository/);
 	const store = JSON.parse(readFileSync(join(fixture.configHome, "profiles.json"), "utf8"));
@@ -4678,7 +4678,7 @@ test("Enter skipped by a session replacement while queued never touches the stal
 	assert.equal(readSessionProfileBinding(manager.getSessionId()), undefined);
 });
 
-/** Runs `/gentle:profiles <args>` through the registered command on a real persisted session. */
+/** Runs `/qs:profiles <args>` through the registered command on a real persisted session. */
 function profilesCommandHarness(t: test.TestContext, profiles: Record<string, unknown> = { team: { orchestrator: { model: "openai/beta", thinking: "high" }, worker: { model: "openai/alpha" } } }) {
 	const { fixture, storePath, settingsPath, writeStore, writeSettings } = profilesStoreFixture(t);
 	writeSettings();
@@ -4718,7 +4718,7 @@ function profilesCommandHarness(t: test.TestContext, profiles: Record<string, un
 	};
 	return {
 		manager, ctx, notifications, liveCalls, family, assertSharedUntouched, storePath,
-		run: (args: string, runCtx: ExtensionCommandContext = ctx) => commands.get("gentle:profiles")!.handler(args, runCtx),
+		run: (args: string, runCtx: ExtensionCommandContext = ctx) => commands.get("qs:profiles")!.handler(args, runCtx),
 		start: (event: unknown, startCtx: ExtensionContext = ctx) => {
 			started = startCtx.sessionManager as SessionManager;
 			return handlers.get("session_start")!(event, startCtx);
@@ -4727,7 +4727,7 @@ function profilesCommandHarness(t: test.TestContext, profiles: Record<string, un
 	};
 }
 
-test("/gentle:profiles clear removes the session binding and records an explicit clear", async (t) => {
+test("/qs:profiles clear removes the session binding and records an explicit clear", async (t) => {
 	const h = profilesCommandHarness(t);
 	const live = { setModel: async () => true, setThinkingLevel() {}, getThinkingLevel: (): ThinkingLevel => "medium" };
 	await __testing.runProfilesPanelAction(h.ctx, live, h.storePath, readValidProfilesStore(h.storePath), { type: "use-session", name: "team" }, {});
@@ -4746,7 +4746,7 @@ test("/gentle:profiles clear removes the session binding and records an explicit
 	h.assertSharedUntouched();
 });
 
-test("/gentle:profiles clear skipped by a session replacement while queued never touches the stale ctx", async (t) => {
+test("/qs:profiles clear skipped by a session replacement while queued never touches the stale ctx", async (t) => {
 	const h = profilesCommandHarness(t);
 	let stale = false;
 	const staleNotifications: string[] = [];
@@ -4770,21 +4770,21 @@ test("/gentle:profiles clear skipped by a session replacement while queued never
 	assert.equal(h.family().length, 0, "nothing is written");
 });
 
-test("/gentle:profiles clear with extra arguments shows the usage warning and writes nothing", async (t) => {
+test("/qs:profiles clear with extra arguments shows the usage warning and writes nothing", async (t) => {
 	const h = profilesCommandHarness(t);
 	const live = { setModel: async () => true, setThinkingLevel() {}, getThinkingLevel: (): ThinkingLevel => "medium" };
 	await __testing.runProfilesPanelAction(h.ctx, live, h.storePath, readValidProfilesStore(h.storePath), { type: "use-session", name: "team" }, {});
 	const recordsBefore = h.family().length;
 	await h.run("clear extra");
 	assert.equal(h.last().severity, "warning");
-	assert.match(h.last().message, /^Usage: \/gentle:profiles \[.*clear\]/);
+	assert.match(h.last().message, /^Usage: \/qs:profiles \[.*clear\]/);
 	assert.equal(h.family().length, recordsBefore, "no clear record is appended");
 	assert.equal(readSessionProfileBinding(h.manager.getSessionId())?.name, "team");
 	await h.run("  clear  ");
 	assert.equal(readSessionProfileBinding(h.manager.getSessionId()), undefined, "surrounding whitespace still clears");
 });
 
-test("/gentle:profiles clear on a never-bound session writes nothing and says so", async (t) => {
+test("/qs:profiles clear on a never-bound session writes nothing and says so", async (t) => {
 	const h = profilesCommandHarness(t);
 	await h.run("clear");
 	assert.equal(h.family().length, 0);
@@ -4795,7 +4795,7 @@ test("/gentle:profiles clear on a never-bound session writes nothing and says so
 });
 
 for (const kind of ["in-memory", "unsaved"] as const)
-	test(`/gentle:profiles clear on a never-bound ${kind} session writes nothing and keeps launches available`, async (t) => {
+	test(`/qs:profiles clear on a never-bound ${kind} session writes nothing and keeps launches available`, async (t) => {
 		const h = profilesCommandHarness(t);
 		const manager = kind === "in-memory" ? SessionManager.inMemory(h.ctx.cwd) : SessionManager.create(h.ctx.cwd, join(h.ctx.cwd, "unsaved-sessions"));
 		if (kind === "in-memory") manager.appendMessage({ role: "user", content: "unsaved conversation", timestamp: 1 });
@@ -4810,7 +4810,7 @@ for (const kind of ["in-memory", "unsaved"] as const)
 		assert.equal(authority.available && authority.binding, undefined);
 	});
 
-test("/gentle:profiles clear on an already-cleared session writes nothing and says so", async (t) => {
+test("/qs:profiles clear on an already-cleared session writes nothing and says so", async (t) => {
 	const h = profilesCommandHarness(t);
 	const live = { setModel: async () => true, setThinkingLevel() {}, getThinkingLevel: (): ThinkingLevel => "medium" };
 	await __testing.runProfilesPanelAction(h.ctx, live, h.storePath, readValidProfilesStore(h.storePath), { type: "use-session", name: "team" }, {});
@@ -5096,7 +5096,7 @@ test("clear on a never-bound session whose startup state is unknown keeps the ne
 	assert.equal(h.last().message, "el Gentleman: no session profile was ever selected in this session; nothing to clear.");
 });
 
-test("/gentle:profiles clear without a parent session id fails loud and writes nothing", async (t) => {
+test("/qs:profiles clear without a parent session id fails loud and writes nothing", async (t) => {
 	const h = profilesCommandHarness(t);
 	(h.ctx as unknown as { sessionManager: unknown }).sessionManager = { getSessionId: () => "" };
 	await h.run("clear");
@@ -5117,7 +5117,7 @@ for (const [customType, kind] of [["gentle-pi.session-profile/v1", "invalid"], [
 		assert.match(h.last().message, new RegExp(`entry ${entryIndex}\\b`));
 		assert.match(h.last().message, new RegExp(`is ${kind}`));
 		assert.match(h.last().message, /Subagent launches are blocked/);
-		assert.match(h.last().message, /Select a profile with Enter or run \/gentle:profiles clear/);
+		assert.match(h.last().message, /Select a profile with Enter or run \/qs:profiles clear/);
 		await h.run("clear");
 		assert.equal(h.last().severity, "info");
 		assert.match(h.last().message, /cleared the unreadable session profile record/);
@@ -5238,7 +5238,7 @@ test("the screen's Make default waits for a running Desktop apply instead of rac
 	let asked = false;
 	fixture.onConfirm(async () => { asked = true; return true; });
 	applyOnce(fixture, "team");
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(asked, false, "nothing is asked while another apply runs");
 	assert.equal(readFileSync(storePath, "utf8"), storeBefore, "the store is untouched");
 	assert.equal(existsSync(fixture.globalPath), false, "no routing is written");
@@ -5286,7 +5286,7 @@ test("a session-bound profile carries ◉ and says it is used in this session", 
 		rendered = stripAnsi(renderComponent(panel));
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const tabLine = rendered.split("\n")[1] ?? "";
 	assert.match(tabLine, /team ◉★/);
 	assert.doesNotMatch(tabLine, /other ◉/);
@@ -5318,7 +5318,7 @@ function freezeScreenSession(fixture: ReturnType<typeof routingConsumerFixture>)
 	freezeSessionProfileAtStartup({ sessionId: "session-panel", cwd: fixture.root, configHome: fixture.configHome });
 }
 
-/** The first screen bare `/gentle:profiles` opens, as text, closed right after. */
+/** The first screen bare `/qs:profiles` opens, as text, closed right after. */
 async function openedScreen(fixture: ReturnType<typeof routingConsumerFixture>, width = 120): Promise<string> {
 	let rendered: string | undefined;
 	fixture.onInput((panel) => {
@@ -5326,7 +5326,7 @@ async function openedScreen(fixture: ReturnType<typeof routingConsumerFixture>, 
 		rendered ??= stripAnsi(panel.render(width).join("\n"));
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	return rendered ?? "";
 }
 
@@ -5359,7 +5359,7 @@ test("a frozen profile is not marked as used while session profile authority is 
 	assert.ok(flatScreen(rendered).includes(authorityNotice), "the whole notice fits at 40 columns");
 
 	actOnProfile(fixture, "u", "team");
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	const recovered = fixture.panels.at(-1) ?? "";
 	assert.match(screenTabLine(recovered), /team ◉/, "Use in this session recovers");
 	assert.doesNotMatch(flatScreen(recovered), /authority is unavailable/);
@@ -5497,67 +5497,67 @@ test("file operations are subcommands: profiles restore-routing, export and impo
 	const { fixture, storePath, writeStore } = profilesStoreFixture(t);
 	writeStore({ team: { worker: { model: "openai/alpha", thinking: "high" } } }, "team");
 
-	// /gentle:profiles restore-routing: confirm, then write models.json and materialize it.
+	// /qs:profiles restore-routing: confirm, then write models.json and materialize it.
 	writeMarkdown(fixture.exportPath, `${JSON.stringify({ kind: "gentle-pi.agent_model_routing", version: 1, agents: { worker: { model: "openai/beta", thinking: "low" } } }, null, 2)}\n`);
 	fixture.onConfirm(async () => false);
-	await fixture.run("gentle:profiles", "restore-routing");
+	await fixture.run("qs:profiles", "restore-routing");
 	assert.equal(existsSync(fixture.globalPath), false, "a declined restore writes nothing");
 	fixture.onConfirm(async () => true);
-	await fixture.run("gentle:profiles", "restore-routing");
+	await fixture.run("qs:profiles", "restore-routing");
 	assert.deepEqual(JSON.parse(readFileSync(fixture.globalPath, "utf8")).worker, { model: "openai/beta", thinking: "low" });
 	assert.match(fixture.notifications.at(-1)?.message ?? "", /restored global model config/);
 	assert.match(readFileSync(join(fixture.root, ".pi", "agents", "worker.md"), "utf8"), /model: openai\/beta/);
 
-	// /gentle:profiles export-routing writes the saved routing, not a profile.
-	await fixture.run("gentle:profiles", "export-routing");
+	// /qs:profiles export-routing writes the saved routing, not a profile.
+	await fixture.run("qs:profiles", "export-routing");
 	assert.deepEqual(JSON.parse(readFileSync(fixture.exportPath, "utf8")).agents, { worker: { model: "openai/beta", thinking: "low" } });
 	assert.match(fixture.notifications.at(-1)?.message ?? "", /exported 1 saved model routing entry/);
 
-	// /gentle:profiles export <name> then import it back over a changed store.
-	await fixture.run("gentle:profiles", "export team");
+	// /qs:profiles export <name> then import it back over a changed store.
+	await fixture.run("qs:profiles", "export team");
 	const exportFile = join(fixture.configHome, "profiles.export.json");
 	assert.ok(existsSync(exportFile));
 	assert.match(fixture.notifications.at(-1)?.message ?? "", /exported profile "team"/);
 	writeStore({ team: { worker: { model: "openai/gamma" } } }, "team");
-	await fixture.run("gentle:profiles", "import");
+	await fixture.run("qs:profiles", "import");
 	assert.deepEqual(JSON.parse(readFileSync(storePath, "utf8")).profiles.team, { worker: { model: "openai/alpha", thinking: "high" } }, "import replaces after confirmation");
 
 	for (const args of ["export", "export ghost", "publish", "frobnicate", "restore", "export-routing extra"]) {
-		await fixture.run("gentle:profiles", args);
-		assert.match(fixture.notifications.at(-1)?.message ?? "", /Usage: \/gentle:profiles \[export <name> \| import \| publish <name> \| export-routing \| restore-routing \| clear\]/, args);
+		await fixture.run("qs:profiles", args);
+		assert.match(fixture.notifications.at(-1)?.message ?? "", /Usage: \/qs:profiles \[export <name> \| import \| publish <name> \| export-routing \| restore-routing \| clear\]/, args);
 	}
 	assert.equal(fixture.panelVisits(), 0, "no subcommand opens the screen");
 });
 
-test("gentle:models is gone: gentle:profiles is the only models and profiles command", () => {
+test("qs:models is gone: qs:profiles is the only models and profiles command", () => {
 	const commands = new Map<string, { description?: string }>();
 	createGentleAiExtension({ nativeReviewCli: null })({
 		on() {},
 		registerTool() {},
 		registerCommand(name: string, command: { description?: string }) { commands.set(name, command); },
 	} as unknown as ExtensionAPI);
-	assert.equal(commands.has("gentle:models"), false);
-	assert.match(commands.get("gentle:profiles")?.description ?? "", /export-routing, restore-routing/);
+	assert.equal(commands.has("qs:models"), false);
+	assert.match(commands.get("qs:profiles")?.description ?? "", /export-routing, restore-routing/);
 	for (const [name, command] of commands) {
-		assert.doesNotMatch(command.description ?? "", /gentle:models/, name);
+		assert.doesNotMatch(command.description ?? "", /qs:models/, name);
 	}
 });
 
-test("gentle:profiles still opens the screen and keeps export <name>, import, and publish <name>", async (t) => {
+test("qs:profiles still opens the screen and keeps export <name>, import, and publish <name>", async (t) => {
 	const { fixture, storePath, repoPinPath, writeStore } = profilesStoreFixture(t);
 	writeStore({ team: { worker: { model: "openai/alpha" } } }, "team");
 	fixture.onInput((panel) => {
 		assert.equal(shownProfile(panel), "team");
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(fixture.panelVisits(), 1);
-	await fixture.run("gentle:profiles", "export team");
+	await fixture.run("qs:profiles", "export team");
 	assert.match(fixture.notifications.at(-1)?.message ?? "", /exported profile "team"/);
 	writeStore({ team: { worker: { model: "openai/gamma" } } }, "team");
-	await fixture.run("gentle:profiles", "import");
+	await fixture.run("qs:profiles", "import");
 	assert.deepEqual(JSON.parse(readFileSync(storePath, "utf8")).profiles.team, { worker: { model: "openai/alpha" } });
-	await fixture.run("gentle:profiles", "publish team");
+	await fixture.run("qs:profiles", "publish team");
 	assert.equal(JSON.parse(readFileSync(repoPinPath, "utf8")).profile, "team");
 	assert.equal(fixture.panelVisits(), 1, "subcommands open no screen");
 });
@@ -5587,7 +5587,7 @@ test("switching profile tabs redraws in place: the overlay never closes and reop
 		frames.push(readDetail(panel, "worker"));
 		panel.handleInput("\x1b");
 	});
-	await fixture.run("gentle:profiles");
+	await fixture.run("qs:profiles");
 	assert.equal(fixture.panelVisits(), 1, "a tab switch keeps the one overlay on screen");
 	const [first, switched, asking, saved] = frames;
 	assert.match(first ?? "", /Model\s+openai\/alpha/);

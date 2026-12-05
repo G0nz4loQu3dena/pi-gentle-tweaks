@@ -295,7 +295,7 @@ test("older gentle-ai strings: v2.6.0 (no telemetry group) and v2.7.0 (no policy
 
 // ---- Transport wiring ----
 
-test("the Desktop transport advertises get_telemetry and set_telemetry, telemetry_changed only when its watcher is wired, and answers through gentle:desktop", async (t) => {
+test("the Desktop transport advertises get_telemetry and set_telemetry, telemetry_changed only when its watcher is wired, and answers through qs:desktop", async (t) => {
 	const previous = process.env[INTERACTIVE_HOST_ENV];
 	process.env[INTERACTIVE_HOST_ENV] = "1";
 	t.after(() => {
@@ -322,7 +322,7 @@ test("the Desktop transport advertises get_telemetry and set_telemetry, telemetr
 	};
 	for (const handler of handlers.get("session_start") ?? []) handler({}, ctx);
 	const invoke = (requestId: string, method: string, params: Record<string, unknown> = {}) =>
-		commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
+		commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
 	await invoke("cap", "capabilities");
 	await invoke("set", "set_telemetry", { enabled: true });
 	await invoke("get", "get_telemetry");
@@ -432,7 +432,7 @@ async function wiredTransport(t: any, state: FakeState, options: { createDirecto
 	for (const handler of handlers.get("session_start") ?? []) handler({}, ctx);
 	const shutdown = () => { for (const handler of handlers.get("session_shutdown") ?? []) handler({}, ctx); };
 	const invoke = (requestId: string, method: string, params: Record<string, unknown> = {}) =>
-		commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
+		commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
 	const parsed = () => widgets.map((line) => JSON.parse(line));
 	return {
 		fake, timers, fs, invoke, shutdown, root, stateDirectory,

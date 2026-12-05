@@ -6,7 +6,7 @@
 // the owner's `WorktreeChangesTracker` groups into the safe Desktop shape (an
 // opaque root id and a display label, never an absolute path), bounds one
 // file's diff text, and defines the strict param parsers. The owner (the same
-// tracker `/gentle:changes` reads, and the shared `loadFileDiff` arguments in
+// tracker `/qs:changes` reads, and the shared `loadFileDiff` arguments in
 // `lib/change-diff.ts`) stays the single source of truth.
 
 import { DESKTOP_FEED_LIMITS } from "./desktop-feed.ts";

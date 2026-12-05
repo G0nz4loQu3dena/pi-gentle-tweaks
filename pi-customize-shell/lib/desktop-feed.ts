@@ -107,7 +107,7 @@ export const DESKTOP_FEED_BUILTIN_COMMANDS: ReadonlyArray<{ name: string; descri
 ];
 
 /** The desktop RPC's own machine channel: not a command a person runs. */
-const HIDDEN_COMMANDS = new Set(["gentle:desktop"]);
+const HIDDEN_COMMANDS = new Set(["qs:desktop"]);
 
 /** One entry of pi's command registry (`pi.getCommands()`), as far as the snapshot reads it. */
 export interface DesktopFeedCommandInput {
@@ -197,7 +197,7 @@ export interface DesktopFeedProfileItem {
 	tier: "standard" | "fast" | null;
 	mode: string;
 	orchestrator: (DesktopFeedProfileRoute & { tier: string | null }) | null;
-	/** One row per agent role, alphabetical, as the /gentle:profiles table lists them. */
+	/** One row per agent role, alphabetical, as the /qs:profiles table lists them. */
 	roles: Array<DesktopFeedProfileRoute & { agent: string }>;
 	truncated: boolean;
 }
@@ -225,11 +225,11 @@ export interface DesktopFeedSnapshot {
 	context: { percent: number | null; tokens: number | null; window: number | null } | null;
 	cost: { total: number; subscription: boolean };
 	/**
-	 * The TUI usage panel (alt+u, /gentle:usage): the session's provider first (its fields at the
+	 * The TUI usage panel (alt+u, /qs:usage): the session's provider first (its fields at the
 	 * top level, as before), and every provider the panel lists in `providers`, from the same owner.
 	 */
 	usage: (DesktopFeedUsageEntry & { providers: DesktopFeedUsageEntry[] }) | null;
-	/** The saved model profiles (/gentle:profiles), or null when the store cannot be read. */
+	/** The saved model profiles (/qs:profiles), or null when the store cannot be read. */
 	profiles: {
 		/** The profile this session routes with (its configured name, without the label's marker). */
 		active: string | null;

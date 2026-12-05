@@ -553,7 +553,7 @@ interface PromptEditorDeps {
 	topRows?: (width: number, hovered?: number) => string[];
 	/** A left click on one of the top rows (index into topRows). */
 	onTopRowClick?: (index: number) => void;
-	/** Open the same sheet as /gentle:panel. */
+	/** Open the same sheet as /qs:panel. */
 	onPanelClick?: () => void;
 }
 
@@ -1614,7 +1614,7 @@ function installPrompt(
 	return true;
 }
 
-const DOUBLE_ESC_CANCEL_COMMAND_NAME = "gentle:double-esc-cancel";
+const DOUBLE_ESC_CANCEL_COMMAND_NAME = "qs:double-esc-cancel";
 
 function describeDoubleEscCancelSource(resolution: DoubleEscCancelResolution): string {
 	switch (resolution.source) {
@@ -1655,11 +1655,11 @@ function renderDoubleEscCancelReport(
 
 const CHANGES_WIDGET_KEY = "gentle-shell-changes";
 const HEADER_WIDGET_KEY = "gentle-shell-below-input-header";
-const CHANGES_COMMAND_NAME = "gentle:changes";
-const IMAGES_COMMAND_NAME = "gentle:images";
+const CHANGES_COMMAND_NAME = "qs:changes";
+const IMAGES_COMMAND_NAME = "qs:images";
 const CHANGES_POLL_DEFAULT_MS = 2000;
 const GIT_TIMEOUT_MS = 5000;
-const COMMANDS_COMMAND_NAME = "gentle:commands";
+const COMMANDS_COMMAND_NAME = "qs:commands";
 
 // If taskkill cannot run (AppLocker, a broken PATH) the direct child can exit
 // while a descendant still holds the inherited pipes, which keeps execFile from
@@ -1876,7 +1876,7 @@ function paletteCommandsForKeymaps(pi: ExtensionAPI): { command: string; label: 
 	}
 }
 
-/** Tab in the palette: assign the captured key to the command, through the same checks as /gentle:customize. */
+/** Tab in the palette: assign the captured key to the command, through the same checks as /qs:customize. */
 async function bindFromPalette(ctx: ExtensionContext, env: NodeJS.ProcessEnv, command: string, data: string, keybindings: PiKeybindings | undefined): Promise<void> {
 	const id = commandKeymapId(command);
 	const file = loadKeymaps(env);
@@ -1923,8 +1923,8 @@ function showChanges(ctx: ExtensionContext, model: ChangesModel, visible = true,
 	);
 }
 
-const USAGE_COMMAND_NAME = "gentle:usage";
-const PANEL_COMMAND_NAME = "gentle:panel";
+const USAGE_COMMAND_NAME = "qs:usage";
+const PANEL_COMMAND_NAME = "qs:panel";
 /** Rows the panel sheet leaves free at the bottom: work row, editor rule, input, closing row, status bar and a spare. */
 const SHEET_RESERVED_ROWS = 6;
 const PRESET_LABEL: Record<VisualPreset, string> = { [VISUAL_PRESET.LIGHT]: "Light", [VISUAL_PRESET.NEUTRAL]: "Neutral", [VISUAL_PRESET.POWER_USER]: "Power user" };
@@ -2054,7 +2054,7 @@ export async function backgroundChangeRefreshesSettled(timeoutMs = 2000): Promis
 
 export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = process.env, overrides: Partial<ShellDeps> = {}): void {
 	installSessionChangeCapture(pi, env, overrides.resolveWorktree ?? resolveSessionWorktree);
-	// Replaced before persistence, so the footer, /gentle:stats and the session file
+	// Replaced before persistence, so the footer, /qs:stats and the session file
 	// all carry the API-equivalent cost of claude-bridge turns instead of $0. It runs
 	// in subagent children too: the parent sums their message_end cost over RPC.
 	pi.on("message_end", (event, ctx) => {
@@ -2371,7 +2371,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 	};
 	const workSummaries = (tui: TUI) => workParts(tui).map((work) => work.summary);
 	// A tap on the work row opens the leading section's own view (an agent opens
-	// /gentle:agents); a section without one, such as Todos, opens the panel sheet.
+	// /qs:agents); a section without one, such as Todos, opens the panel sheet.
 	const openWorkRow = (tui: TUI, ctx: ExtensionContext) => {
 		const parts = workParts(tui);
 		const lead = parts[workRowLead(parts.map((work) => work.summary))];
@@ -2391,7 +2391,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 		const cardHidden = Boolean(state.active && state.ownsHost?.()) || Boolean(state.compactWork?.());
 		return [...(row ? [row] : []), ...(cardHidden ? (state.parts.get("agents")?.alert?.(width) ?? []) : [])];
 	};
-	// The rail's sections as a full-width sheet: /gentle:panel, or a tap on the mobile work row.
+	// The rail's sections as a full-width sheet: /qs:panel, or a tap on the mobile work row.
 	// The sheet leaves the editor's [ Panel ] clickable, so an open sheet is reused
 	// instead of stacking another overlay per click.
 	let openSheet: Promise<null | undefined> | undefined;
@@ -2491,7 +2491,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 	const imageAttachments = new ImageAttachments();
 	// Opt-in disk cache for tools that need a real file path. Off unless the user
 	// asks for it: `GENTLE_PI_IMAGES_DISK_CACHE=session`. The path is never put in
-	// the prompt; it is readable through /gentle:images only.
+	// the prompt; it is readable through /qs:images only.
 	const imagesDiskCachePolicy = (env.GENTLE_PI_IMAGES_DISK_CACHE ?? "off").trim().toLowerCase() === "session" ? "session" : "off";
 	// Set by abortAndDispatchQueued via dispatchQueuedText when an Esc aborts
 	// a turn with a non-empty queue; sent exactly once, from agent_settled,
@@ -2501,7 +2501,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 	// is dropped on session_shutdown.
 	let pendingQueuedText: string | undefined;
 	// Resolved once at startup and cached in memory so the editor never
-	// re-reads the file per keypress. The /gentle:double-esc-cancel command
+	// re-reads the file per keypress. The /qs:double-esc-cancel command
 	// below is the only place that touches the file, and every invocation
 	// re-syncs this cache from disk first, so status, the no-argument toggle
 	// direction, and the Esc gate always describe the same effective policy
@@ -2683,7 +2683,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 		name: "session_worktree_register",
 		renderShell: "self",
 		label: "Register session worktree",
-		description: "Register a worktree in the same Git clone for session coordination. /gentle:changes then also lists that worktree's uncommitted Git changes.",
+		description: "Register a worktree in the same Git clone for session coordination. /qs:changes then also lists that worktree's uncommitted Git changes.",
 		parameters: { type: "object", required: ["path"], additionalProperties: false, properties: { path: { type: "string", description: "Worktree path to include in this session." } } } as never,
 		async execute(_id, params, _signal, _onUpdate, ctx) {
 			if (!registry || registry.sessionId !== ctx.sessionManager.getSessionId()) throw new Error("No active session worktree registry.");
@@ -2814,7 +2814,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 			// key, and the bars carry the usage key.
 			const railHints = undefined;
 			// Status sections are clickable like the other rail sections: a header
-			// folds its section, the Changes row opens /gentle:changes.
+			// folds its section, the Changes row opens /qs:changes.
 			const statusCollapsed = new Set<StatusSection>();
 			let statusHover: StatusSection | "open-changes" | undefined;
 			// Keyed by width: the rail and the full-width panel sheet render the same part.
@@ -3300,7 +3300,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 			},
 		});
 	}
-	pi.registerCommand("gentle:customize", {
+	pi.registerCommand("qs:customize", {
 		description: "Configure appearance, task summary publishing, TPS usage notification, audio notifications, Vim editing, RDD, session permissions and global Auto/YOLO defaults, and prompt history capture.",
 		handler: async (_args, ctx) => {
 			if (ctx.mode !== "tui" || !ctx.hasUI) {
@@ -3796,7 +3796,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 			if (reloadRequested) await ctx.reload();
 		},
 	});
-	pi.registerCommand("gentle:vim", {
+	pi.registerCommand("qs:vim", {
 		description: "Show or set global Vim prompt editing (status|enable|disable); no argument opens a menu.",
 		handler: async (args, ctx) => {
 			let action = args.trim() || "status";
@@ -3806,7 +3806,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 				action = selected;
 			}
 			if (action !== "status" && action !== "enable" && action !== "disable") {
-				ctx.ui.notify("Use /gentle:vim status|enable|disable.", "warning");
+				ctx.ui.notify("Use /qs:vim status|enable|disable.", "warning");
 				return;
 			}
 			try {
@@ -3820,7 +3820,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 			}
 		},
 	});
-	pi.registerCommand("gentle:animations", {
+	pi.registerCommand("qs:animations", {
 		description: "Show or set global animations; no argument opens a selectable menu (quality|performance|potato, plus status).",
 		// No argument opens a selectable menu when an interactive UI is present;
 		// headless callers and fakes without ui.select keep the status fallback.
@@ -3835,7 +3835,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 				action = selected;
 			}
 			if (action !== "status" && action !== "quality" && action !== "performance" && action !== "potato") {
-				ctx.ui.notify("Use /gentle:animations status|quality|performance|potato.", "warning");
+				ctx.ui.notify("Use /qs:animations status|quality|performance|potato.", "warning");
 				return;
 			}
 			try {
@@ -3850,7 +3850,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 			}
 		},
 	});
-	// User-owned, like gentle:background-subagents and gentle:review-mode: the
+	// User-owned, like qs:background-subagents and qs:review-mode: the
 	// only writer is this handler, reached only by explicit invocation. Unlike
 	// those two, no argument toggles the effective policy instead of merely
 	// reporting it (see odd/tasks/double-esc-cancel.md).

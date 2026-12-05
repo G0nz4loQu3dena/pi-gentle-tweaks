@@ -364,13 +364,13 @@ async function fixture(t: test.TestContext, memory = false, flushed = true, acti
   session: AgentSession = runtime.session,
  ) => {
   selection = name;
-  const command = session.extensionRunner.getCommand("gentle:profiles");
+  const command = session.extensionRunner.getCommand("qs:profiles");
   assert.ok(command);
   await command.handler("", session.extensionRunner.createCommandContext());
  };
  const clear = () =>
   runtime.session.extensionRunner
-   .getCommand("gentle:profiles")!
+   .getCommand("qs:profiles")!
    .handler("clear", runtime.session.extensionRunner.createCommandContext());
  const binding = () =>
   readSessionProfileBinding(runtime.session.sessionManager.getSessionId());

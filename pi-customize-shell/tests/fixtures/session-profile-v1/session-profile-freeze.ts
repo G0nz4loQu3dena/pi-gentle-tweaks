@@ -1,6 +1,6 @@
 // Inherited profile freeze (gentle-shell#1064 slice 3b-ii).
 //
-// A parent session that never pressed Enter in `/gentle:profiles` resolves the
+// A parent session that never pressed Enter in `/qs:profiles` resolves the
 // shared defaults `p → P → G` (local pin, repository declaration, global
 // `active` in profiles.json) ONCE, at startup, and keeps that snapshot with its
 // origin. Changing a default later only affects new sessions, exactly like Pi's
@@ -252,7 +252,7 @@ export function inheritedProfileDriftNotice(options: SessionProfileOptions): str
 	if (seen.has(key)) return undefined;
 	seen.add(key);
 	notified.set(options.sessionId!, seen);
-	return `el Gentleman: the default profile changed to ${describe(current)}, this session keeps ${describe(resolution.profile)}. Open /gentle:profiles and choose Use in this session to adopt one.`;
+	return `el Gentleman: the default profile changed to ${describe(current)}, this session keeps ${describe(resolution.profile)}. Open /qs:profiles and choose Use in this session to adopt one.`;
 }
 
 // gentle-shell#2228: an explicit binding re-copies the profile definition at
@@ -280,7 +280,7 @@ function bindingDefinitionDriftNotice(
 	if (seen.has(key)) return undefined;
 	seen.add(key);
 	notified.set(options.sessionId!, seen);
-	return `el Gentleman: the profile definition changed to "${resolution.name}" (profiles.json), this session keeps the binding from selection. Open /gentle:profiles and choose Use in this session to adopt one.`;
+	return `el Gentleman: the profile definition changed to "${resolution.name}" (profiles.json), this session keeps the binding from selection. Open /qs:profiles and choose Use in this session to adopt one.`;
 }
 
 /** Testing-only reset of every frozen snapshot and drift memory. */

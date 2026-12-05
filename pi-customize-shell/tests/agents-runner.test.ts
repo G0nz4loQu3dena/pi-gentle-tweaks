@@ -128,7 +128,7 @@ for (const mode of [AGENT_MODE.TASK, AGENT_MODE.BACKGROUND]) {
 			await tick();
 			assert.equal(h.store.get(task.id)?.status, TASK_STATUS.FAILED);
 			const target = policy ? file : join(root, ".pi", "gentle-ai", "background-subagents.json");
-			assert.equal(h.store.get(task.id)?.error, `could not start pi: explicit tool bash_background requires background-subagents policy on. Set ${target} to {"schema":"gentle-pi.background-subagents/v1","policy":"on"}; inspect or change policy with /gentle:background-subagents enable|disable|status.`);
+			assert.equal(h.store.get(task.id)?.error, `could not start pi: explicit tool bash_background requires background-subagents policy on. Set ${target} to {"schema":"gentle-pi.background-subagents/v1","policy":"on"}; inspect or change policy with /qs:background-subagents enable|disable|status.`);
 			assert.equal(h.children.length, 0);
 			assert.equal(h.spawnOptions.length, 0);
 			assert.equal(h.timers.length, 0);
@@ -187,7 +187,7 @@ test("background capability admission refreshes project policy when queued work 
 	h.runner.cancel(first.id);
 	await tick();
 	assert.equal(h.store.get(queued.id)?.status, TASK_STATUS.FAILED);
-	assert.equal(h.store.get(queued.id)?.error, `could not start pi: explicit tool bash_background requires background-subagents policy on. Set ${file} to {"schema":"gentle-pi.background-subagents/v1","policy":"on"}; inspect or change policy with /gentle:background-subagents enable|disable|status.`);
+	assert.equal(h.store.get(queued.id)?.error, `could not start pi: explicit tool bash_background requires background-subagents policy on. Set ${file} to {"schema":"gentle-pi.background-subagents/v1","policy":"on"}; inspect or change policy with /qs:background-subagents enable|disable|status.`);
 	assert.equal(h.children.length, 1);
 	assert.equal(readFileSync(file, "utf8"), raw);
 });

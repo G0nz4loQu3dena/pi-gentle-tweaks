@@ -80,7 +80,7 @@ type UsageLike = {
 };
 
 /**
- * Mirrors a /gentle:usage reading into the cooldown. A spent limit that
+ * Mirrors a /qs:usage reading into the cooldown. A spent limit that
  * covers the whole provider (`scope: "provider"`, Codex's main limit), or
  * every limit spent at once, makes the provider wait until the earliest
  * reset. Any other spent limit names one model (NaN reports one per model,

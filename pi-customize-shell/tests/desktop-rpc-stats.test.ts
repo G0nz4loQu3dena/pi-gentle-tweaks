@@ -28,7 +28,7 @@ import { isolatedConfigEnv, removeIsolatedConfigHomes } from "./isolated-config-
 after(removeIsolatedConfigHomes);
 
 // get_usage_stats: the Desktop read over the same loader and aggregation the
-// /gentle:stats panel uses. Fixtures are session files written into a fresh
+// /qs:stats panel uses. Fixtures are session files written into a fresh
 // temp sessions root outside the worktree, read by the real gentle-stats owner
 // through the real Desktop transport.
 
@@ -147,7 +147,7 @@ function harness(t: test.TestContext, options: { roots?: readonly string[]; owne
 		listeners,
 		async fire(event: string) { for (const handler of handlers.get(event) ?? []) await handler({}, ctx); },
 		async invoke(requestId: string, params: Record<string, unknown>, method = "get_usage_stats") {
-			await commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
+			await commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId, method, params }), ctx);
 		},
 		responses() { return widgets.map((line) => JSON.parse(line)); },
 	};

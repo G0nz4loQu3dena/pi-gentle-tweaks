@@ -427,7 +427,7 @@ export function reconcileGeneratedRuntimeSources(packageRoot, sources, paths) {
   return { drifted };
 }
 
-// Gentle Tower: /gentle:tower serves this built web app. It is a build output
+// Gentle Tower: /qs:tower serves this built web app. It is a build output
 // (gitignored), so it is required only when the caller built it first:
 // prepack and prepublishOnly pass --with-built-web right after `pnpm build:tower`.
 export const builtWebPaths = Object.freeze(["web/tower/dist/index.html"]);

@@ -298,7 +298,7 @@ test("P9: a permission-mode change while the marker check runs blocks instead of
 		for (const fn of handlers.get("tool_call") ?? []) { const next = await fn({ toolName: "bash", toolCallId: "probe", input: { command } }, ctx); if (next !== undefined) output = next; }
 		return output as { block?: boolean; reason?: string } | undefined;
 	};
-	await commands.get("gentle:mode").handler("yolo", ctx);
+	await commands.get("qs:mode").handler("yolo", ctx);
 	assert.equal(await call("git commit -m clean"), undefined, "stable mode: a clean commit is allowed");
 	// Hold the marker check's first diff (its candidate pathspec is unique to the guard) and change the mode meanwhile.
 	const original = childProcess.execFile;
@@ -316,7 +316,7 @@ test("P9: a permission-mode change while the marker check runs blocks instead of
 	t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
 	const pending = call("git commit -m clean");
 	await Promise.race([reached, new Promise((_, reject) => setTimeout(() => reject(new Error("marker check never reached")), 3000))]);
-	await commands.get("gentle:mode").handler("normal", ctx);
+	await commands.get("qs:mode").handler("normal", ctx);
 	release();
 	const result = await pending;
 	assert.equal(result?.block, true, "a decision made under the earlier mode must not be returned");

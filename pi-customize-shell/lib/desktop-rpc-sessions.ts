@@ -237,7 +237,7 @@ export function desktopSessionsErrorLine(requestId: string | null, error: { code
 	return JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, kind: "response", requestId, ok: false, error: { code: error.code, message: error.message } });
 }
 
-/** The correlation id of a raw `/gentle:desktop` request, or `null` when it has none. */
+/** The correlation id of a raw `/qs:desktop` request, or `null` when it has none. */
 export function desktopRequestId(raw: string): string | null {
 	try {
 		const value: unknown = JSON.parse(raw);

@@ -368,7 +368,7 @@ function desktopHarness(t: test.TestContext, owner?: DesktopReviewService) {
 	let next = 0;
 	const invoke = async (method: string, params: Record<string, unknown> = {}) => {
 		next += 1;
-		await commands.get("gentle:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: `review-${next}`, method, params }), ctx);
+		await commands.get("qs:desktop")!.handler(JSON.stringify({ schema: DESKTOP_RPC_SCHEMA, requestId: `review-${next}`, method, params }), ctx);
 	};
 	return { lines, invoke };
 }

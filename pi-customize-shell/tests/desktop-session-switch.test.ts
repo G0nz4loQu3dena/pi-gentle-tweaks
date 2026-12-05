@@ -227,7 +227,7 @@ test("gentle-inspector: a refusal stays with its session and is gone once anothe
 	const render = () => { host.drawn.length = 0; inspector.render(host.cx); return host.drawn; };
 
 	render();
-	inspector.command("agent-1", "/gentle:agents", host.cx);
+	inspector.command("agent-1", "/qs:agents", host.cx);
 	assert.ok(render().includes(refusal));
 	assert.ok(render().includes(refusal), "the refusal stays while its session shows");
 

@@ -208,15 +208,15 @@ function facts(v, p) {
   const model = [prettyModel(s?.model?.id ?? f.model), s?.model?.effort ?? (s ? null : f.thinking), s?.model?.profile?.name]
     .filter(Boolean).join(" · ");
   // Model opens the profiles menu (S12: list, active, per-agent models, Apply); Persona opens the
-  // TUI's own screen (/gentle:persona) in the Terminal.
+  // TUI's own screen (/qs:persona) in the Terminal.
   // A narrow card keeps a compact "Model ▾" so the profiles menu stays one click away.
   const modelFact = (compact) => profileMenu(v, p, fact("f-model", [k("Model"), ...(compact ? [] : [model ? div().child(model) : none()]), icon("down", 13).text_color(p.muted)],
     compact ? `Model · ${model || "—"} (switch profile)` : "Model · effort · profile (switch profile)").cursor_pointer().hover((st) => st.bg(p.selected))
     .when(v.busy === "profile", (el) => el.opacity(0.6)));
   const persona = personaLabel(s?.persona);
   const personaFact = fact("f-persona", [icon("user", 13).text_color(p.muted), persona ? div().child(persona) : none("No persona")],
-    "Persona (opens /gentle:persona in the Terminal)").cursor_pointer().hover((st) => st.bg(p.selected))
-    .on_click((_e, cx) => v.command("persona", "/gentle:persona", cx));
+    "Persona (opens /qs:persona in the Terminal)").cursor_pointer().hover((st) => st.bg(p.selected))
+    .on_click((_e, cx) => v.command("persona", "/qs:persona", cx));
 
   const ctx = s?.context;
   const pct = Number.isFinite(ctx?.percent) ? Math.max(0, Math.min(100, Math.round(ctx.percent))) : null;
@@ -259,7 +259,7 @@ export function bar(p, pct, color, width) {
 }
 
 // .perm + .perm-menu (l.102-112): the four live modes. Choosing one asks the session's permission
-// owner (the one /gentle:mode uses); Super-YOLO asks first.
+// owner (the one /qs:mode uses); Super-YOLO asks first.
 function permission(v, p) {
   const perm = v.snap?.permission;
   const cur = PERM.find((m) => m.mode === perm?.mode);
@@ -293,9 +293,9 @@ function permission(v, p) {
 }
 
 // The profiles menu (S12), in the permission menu's look (.perm-menu l.102-112): the saved
-// profiles (/gentle:profiles' store) with the session's one checked, the per-agent models of the
+// profiles (/qs:profiles' store) with the session's one checked, the per-agent models of the
 // hovered (or selected) profile, Apply ("Use in this session", through the session's own
-// /gentle:profiles apply), and "Manage in Terminal" (the TUI screen, Herdr sessions only).
+// /qs:profiles apply), and "Manage in Terminal" (the TUI screen, Herdr sessions only).
 const PROFILE_ROWS = 12; // agent rows shown before "+N more"
 function profileMenu(v, p, trigger) {
   const list = v.snap?.profiles ?? null;
@@ -332,7 +332,7 @@ function profileMenu(v, p, trigger) {
     .when(Boolean(shown.orchestrator), (el) => el.child(route("orchestrator", shown.orchestrator, "prof-orch")))
     .children(shown.roles.slice(0, PROFILE_ROWS).map((r) => route(r.agent, r, `prof-role-${r.agent}`)))
     .when(shown.roles.length > PROFILE_ROWS || shown.truncated, (el) => el.child(div().px(8).py(2).text_size(11.5).text_color(p.faint)
-      .child(`+${Math.max(0, shown.roles.length - PROFILE_ROWS)} more in /gentle:profiles`)))
+      .child(`+${Math.max(0, shown.roles.length - PROFILE_ROWS)} more in /qs:profiles`)))
     .when(!shown.roles.length && !shown.orchestrator, (el) => el.child(div().px(8).py(2).text_size(12).text_color(p.muted)
       .child("No routing entries: every agent inherits its default model."))) : null;
   const canApply = Boolean(shown) && shown.name !== active && !v.busy;
@@ -340,16 +340,16 @@ function profileMenu(v, p, trigger) {
     .when(canApply, (el) => el.bg(p.accent).text_color(p.onAccent).cursor_pointer().hover((st) => st.opacity(0.88))
       .on_click((_e, cx) => v.applyProfile(shown.name, cx)))
     .when(!canApply, (el) => el.border(1).border_color(p.btnLine).text_color(p.faint))
-    .tooltip(shown && shown.name === active ? `${shown.name} is already this session's profile` : "Use this profile in this session (as /gentle:profiles does)")
+    .tooltip(shown && shown.name === active ? `${shown.name} is already this session's profile` : "Use this profile in this session (as /qs:profiles does)")
     .child(shown && shown.name === active ? "In use" : "Apply");
   const manage = !v.elsewhere()
     ? div().id("prof-manage").text_size(12).text_color(p.muted).cursor_pointer().hover((st) => st.text_color(p.accentSoft))
-      .tooltip("Opens /gentle:profiles in the Terminal").on_click((_e, cx) => { v.profOpen = false; v.command("model", "/gentle:profiles", cx); })
+      .tooltip("Opens /qs:profiles in the Terminal").on_click((_e, cx) => { v.profOpen = false; v.command("model", "/qs:profiles", cx); })
       .child("Manage in Terminal")
     : div().text_size(12).text_color(p.faint).child("Manage in that session's terminal");
   const empty = !list
     ? "This session publishes no profiles. Update Gentle Shell and restart it."
-    : "No saved profiles. Create them with /gentle:profiles.";
+    : "No saved profiles. Create them with /qs:profiles.";
   const menu = v_flex().mt(6).w(420).p(6).bg(p.raised).border(1).border_color(p.lineStrong).rounded(R.md).shadow_lg()
     .text_color(p.text)
     .child(h_flex().px(8).pt(2).pb(6).items_center().justify_between()
@@ -695,10 +695,10 @@ function subagentCard(v, p, call, key) {
           .child(stateLabel(p, kind, label))
           .when(Boolean(model), (el) => el.child(div().child(model)))
           .when(Number.isFinite(cost), (el) => el.child(num(money(cost))))))
-      // View opens the TUI's /gentle:agents; Stop asks the subagent owner (as desktop RPC
+      // View opens the TUI's /qs:agents; Stop asks the subagent owner (as desktop RPC
       // cancel_subagent). Only a subagent that still runs has them (the inspector's .acts, l.213).
       .when(running, (el) => el.child(h_flex().flex_none().gap(6).items_start()
-        .child(btn(p, `sub-view-${key}`, "View", { tip: "Open /gentle:agents in the Terminal", onClick: (_e, cx) => v.command(`view-${key}`, "/gentle:agents", cx) }))
+        .child(btn(p, `sub-view-${key}`, "View", { tip: "Open /qs:agents in the Terminal", onClick: (_e, cx) => v.command(`view-${key}`, "/qs:agents", cx) }))
         .when(Boolean(taskId), (el) => el.child(btn(p, `sub-stop-${key}`, stopping ? "Stopping…" : "Stop", {
           danger: true, iconName: "stop", tip: "Stop this subagent", onClick: (_e, cx) => v.stopAgent(taskId, cx),
         }))))))

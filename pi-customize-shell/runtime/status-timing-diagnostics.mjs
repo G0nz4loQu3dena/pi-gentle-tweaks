@@ -99,7 +99,7 @@ export class StatusTimingDiagnostics {
 			this.reset(ctx);
 			this.armed = !!this.session;
 			ctx.ui.notify(this.armed
-				? "STATUS timing armed for the next separately authorized STATUS-bearing tool call. No STATUS is invoked or retried. Use /gentle:status-timing show to consult the completed summary."
+				? "STATUS timing armed for the next separately authorized STATUS-bearing tool call. No STATUS is invoked or retried. Use /qs:status-timing show to consult the completed summary."
 				: "STATUS timing requires a live session.", "info");
 		} else if (action === "disable") {
 			this.reset(ctx);
@@ -107,7 +107,7 @@ export class StatusTimingDiagnostics {
 		} else if (action === "show") {
 			ctx.ui.notify(this.last ? JSON.stringify(this.last, null, 2) : `No completed STATUS timing summary. Diagnostic is ${this.armed ? "armed" : "off"}.`, "info");
 		} else {
-			ctx.ui.notify("Unknown /gentle:status-timing sub-action. Use enable, disable, or show.", "warning");
+			ctx.ui.notify("Unknown /qs:status-timing sub-action. Use enable, disable, or show.", "warning");
 		}
 	}
 	tool                                   (definition                                   )                                    {
