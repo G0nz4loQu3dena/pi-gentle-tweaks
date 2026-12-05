@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync, unlinkSync } from "node:fs";
+import { writeJsonAtomic } from "../../../extensions/history/atomic-write.ts";
 import { join } from "node:path";
 import { gentlePiConfigHome } from "../../agent-home.ts";
 import { BANNER_COLORS, DEFAULT_BANNER_CONFIG, readBannerConfigSync, writeBannerConfigSync, type BannerConfig } from "../../banner-config.ts";
@@ -79,6 +80,57 @@ export function readSetting(id: string, location: SettingsLocation): Result<Valu
 	}
 	catch (error) { return failure(message(error)); }
 }
+/** Validate and preflight the whole form before invoking any format owner.
+ * Atomic per file, with best-effort rollback across files; not a concurrent-writer transaction.
+ * Rollback failures are explicit and must never be presented as Saved.
+ */
+export function writeSettings(values: Record<string, unknown>, location: SettingsLocation): Result<{ needsReload: boolean }> {
+ const errors: string[] = [];
+ const entries: SettingEntry[] = [];
+ for (const [id, value] of Object.entries(values)) {
+  const entry = SETTINGS_REGISTRY.find(entry => entry.id === id);
+  if (!entry) { errors.push(`target.${id}: unknown setting`); continue; }
+  const reason = valueError(entry.type, value, entry.options);
+  if (reason) errors.push(`target.${id}: ${reason}`);
+  entries.push(entry);
+ }
+ if (errors.length) return failure(...errors);
+ const snapshots = new Map<string, unknown | undefined>();
+ try {
+  for (const entry of entries) {
+   const read = readSetting(entry.id, location);
+   if (!read.ok) return read;
+   const home = entry.storage === "agent" ? location.agentDir : location.configHome ?? gentlePiConfigHome();
+   const files = entry.enforcedBy ? [entry.file, entry.enforcedBy.file] : [entry.file];
+   for (const file of files) {
+    const path = join(home, file);
+    if (snapshots.has(path)) continue;
+    try {
+     if (!lstatSync(path).isFile()) throw new Error(`${file}: must be a regular non-symlink file`);
+     snapshots.set(path, JSON.parse(readFileSync(path, "utf8")));
+    } catch (error) {
+     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+     snapshots.set(path, undefined);
+    }
+   }
+  }
+ } catch (error) { return failure(message(error)); }
+ for (const entry of entries) {
+  const result = writeSetting(entry.id, values[entry.id], location);
+  if (result.ok) continue;
+  const rollbackErrors: string[] = [];
+  for (const [path, original] of [...snapshots].reverse()) {
+   try {
+    if (original === undefined) {
+     try { unlinkSync(path); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    } else if (!writeJsonAtomic(path, original)) throw new Error("atomic restore failed");
+   } catch (error) { rollbackErrors.push(`Rollback failed for ${path}: ${message(error)}`); }
+  }
+  return failure(...result.errors, ...(rollbackErrors.length ? rollbackErrors : ["Changes rolled back; nothing saved."]));
+ }
+ return success({ needsReload: entries.some(entry => entry.needsReload) });
+}
+
 /** Read-modify-write through the existing format owner; invalid stored documents are never repaired implicitly. */
 export function writeSetting(id: string, value: unknown, location: SettingsLocation): Result<Value> {
 	const entry = SETTINGS_REGISTRY.find(entry => entry.id === id);

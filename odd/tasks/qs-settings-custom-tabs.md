@@ -15,8 +15,8 @@ Branch: `feat/customize-shell` (base b5da18b). Package: `pi-customize-shell/`. B
 ## Tasks
 
 - T1 · S2, S4, S5 · worker · tab spec schema + validator, settings allowlist registry, preference/skill model, versioned store (draft/save/undo/history/delete) · commit: 596e0ab + next (done)
-- T2 · S2, S6 · worker · render custom tabs in /qs:settings (tab strip incl. "+"), edit form values, apply to targets / preferences store · commit: pending
-- T3 · S5, S6 · worker · inject preferences (+ skill links) into the primary session at start · commit: pending
+- T2 · S2, S6 · worker · render custom tabs in /qs:settings (tab strip incl. "+"), edit form values, apply to targets / preferences store · commit: see git log (done)
+- T3 · S5, S6 · worker · inject preferences (+ skill links) into the primary session at start · commit: see git log (done)
 - T4 · S1, S3, S4 · worker · "+" wizard (description → name/suggest → confirm with resolved inherit model), background build via the session model, e/u/h/x/Del · commit: pending
 - T5 · all · parent · docs, full suite vs base, live check · commit: pending
 
@@ -28,3 +28,6 @@ Branch: `feat/customize-shell` (base b5da18b). Package: `pi-customize-shell/`. B
 - L4 decision (parent, technical): declarative specs only; the model returns JSON, our code validates and writes (enforces S2 technically, not by prompt). Build = one model call with the session model (inherit), no subagent file access.
 - L5 evidence T1: schema/registry/store, RED 8 fails → GREEN 10/10, qs-settings* 39/39. Registry v1 = 15 entries (banner.*, visual.*), all needsReload. Skipped theme/tuiMode/quietStartup (thought Pi-owned) — follow-up: the owner's real source is ~/.pi/agent/gentle-tweaks.json settings.values enforced by the root extensions/gentle-tweaks (it rewrites settings.json at start).
 - L6 evidence T1 follow-up: pi.theme / pi.tuiMode / pi.quietStartup write settings.json + gentle-tweaks.json settings.values (when present), atomic, siblings preserved; RED 4 → GREEN 6/6; qs-settings* 45/45.
+- L7 decisions (parent): T2 navigation A (Shortcuts keeps ←/→ columns; Tab/Shift+Tab switch tabs), save C (validated batch setter, best-effort rollback reported); T3 historical-skill opt-in only for the read-only consumer.
+- L8 evidence T2: tab strip Shortcuts · custom tabs (Draft/! markers) · "+"; forms for settings/preferences; s save via batch setter / values.json; RED 5 fails → GREEN 21/21; qs-settings* 56/56. T4 hook: tabs-view/new-tab.ts createNewTabView().
+- L9 evidence T3: extensions/qs-preferences.ts primary-only block "## Owner preferences (from /qs:settings)" with skill SKILL.md paths (Pi systemPromptOptions.skills), missing-skill note, 2048-byte cap; RED 10 → GREEN 10/10; golden prompt and budget unchanged.

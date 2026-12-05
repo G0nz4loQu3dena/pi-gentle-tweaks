@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import fs from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import { KeybindingsManager, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
+import settings from "../extensions/qs-settings.ts";
+import { CustomTabStore } from "../lib/qs-settings/custom-tabs/store.ts";
+import { SETTINGS_REGISTRY } from "../lib/qs-settings/custom-tabs/registry.ts";
+const TAB = "\t", BACK = "\x1b[Z", ENTER = "\r", ESC = "\x1b", DOWN = "\x1b[B", RIGHT = "\x1b[C", LEFT = "\x1b[D";
+const shell = { version: 1, name: "Shell", slug: "shell", kind: "settings", description: "Appearance", fields: [
+ { id: "mark", label: "Banner mark", type: "toggle", target: "banner.showRose", help: "Show the startup mark" },
+ { id: "theme", label: "Theme", type: "select", target: "pi.theme" },
+] };
+const prefs = { version: 1, name: "Commits", slug: "commits", kind: "preferences", description: "Personal workflow", fields: [
+ { id: "message", label: "Commit message", type: "text", default: "", skill: "qscommit", help: "How to write commits" },
+ { id: "style", label: "Style", type: "select", options: ["short", "long"], default: "short" },
+] };
+function ok(r: any): any { assert.equal(r.ok, true, JSON.stringify(r)); return r.value; }
+function setup(t: any) {
+ const home = mkdtempSync(join(tmpdir(), "qs-tabs-view-"));
+ t.after(() => rmSync(home, { recursive: true, force: true }));
+ const store = new CustomTabStore(home, { registry: SETTINGS_REGISTRY, installedSkills: ["qscommit"] });
+ function add(spec: any, draft = false) { ok(store.createDraft(spec, "initial")); if (!draft) ok(store.saveDraft(spec.slug)); }
+ async function run(keys: string[], width = 120, rows = 24) {
+  const frames: string[] = [], messages: any[] = []; let command: any;
+  const pi: any = { registerCommand(_n: string, c: any) { command = c; }, registerShortcut() {}, getCommands: () => [{ name: "qs:settings" }, { name: "skill:qscommit", source: "skill" }] };
+  settings(pi, { PI_CODING_AGENT_DIR: home, GENTLE_PI_CONFIG_HOME: home });
+  await command.handler("", { mode: "tui", hasUI: true, ui: { notify: (...a: any[]) => messages.push(a), custom: async (factory: any) => {
+   let closed = false;
+   const component = await factory({ terminal: { rows }, requestRender() {} }, { fg: (_r: string, s: string) => s }, new KeybindingsManager(TUI_KEYBINDINGS), () => { closed = true; });
+   const frame = () => { const lines = component.render(width); assert.equal(lines.length, rows); assert.ok(lines.every((s: string) => visibleWidth(s) <= width)); frames.push(lines.join("\n")); };
+   frame(); for (const key of keys) { assert.equal(closed, false); component.handleInput(key); frame(); } assert.equal(closed, true);
+  } } });
+  return { frames, messages };
+ }
+ return { home, store, add, run };
+}
+test("empty strip, saved names, draft and broken markers; switching and + hook", async t => {
+ const s = setup(t);
+ let r = await s.run([TAB, ESC]); assert.match(r.frames[0], /Shortcuts.*\+/); assert.match(r.frames[1], /New tab wizard — coming next/);
+ s.add(shell); s.add(prefs, true);
+ writeFileSync(join(s.home, "qs-settings/tabs/shell/current"), "broken");
+ r = await s.run([TAB, RIGHT, RIGHT, BACK, LEFT, ESC]);
+ assert.match(r.frames[0], /Shortcuts.*Commits.*Draft.*shell.*!.*\+/);
+ assert.match(r.frames[1], /Commit message.*qscommit/); assert.match(r.frames[2], /current/);
+ assert.match(r.frames[3], /New tab wizard — coming next/); assert.match(r.frames[4], /current/); assert.match(r.frames[5], /Commit message/);
+});
+test("settings toggle and select save registry targets and both Pi files", async t => {
+ const s = setup(t); s.add(shell);
+ writeFileSync(join(s.home, "gentle-tweaks.json"), JSON.stringify({ settings: { values: { theme: "dark" } }, sibling: true }));
+ const r = await s.run([TAB, " ", DOWN, ENTER, DOWN, ENTER, "s", ESC]);
+ assert.match(r.frames[1], /Banner mark/); assert.match(r.frames[2], /Unsaved/);
+ assert.equal(JSON.parse(readFileSync(join(s.home, "banner.json"), "utf8")).showRose, false);
+ const disk = JSON.parse(readFileSync(join(s.home, "settings.json"), "utf8"));
+ const enforcing = JSON.parse(readFileSync(join(s.home, "gentle-tweaks.json"), "utf8"));
+ assert.equal(disk.theme, enforcing.settings.values.theme); assert.notEqual(disk.theme, "dark"); assert.equal(enforcing.sibling, true);
+ assert.match(r.frames.at(-1)!, /Run \/reload to apply/); assert.doesNotMatch(r.frames.at(-1)!, /Unsaved/);
+ t.diagnostic(`Settings 120 columns:\n${r.frames.at(-1)}`);
+});
+test("preferences inline edit, cancel, select, reset and save only values", async t => {
+ const s = setup(t); s.add(prefs);
+ const r = await s.run([TAB, ENTER, "Use conventional commits", ENTER, DOWN, ENTER, DOWN, ENTER, "s", ENTER, ESC, ESC]);
+ assert.deepEqual(ok(s.store.readValues("commits")), { message: "Use conventional commits", style: "long" });
+ assert.equal(existsSync(join(s.home, "settings.json")), false);
+ assert.match(r.frames.at(-1)!, /qscommit/); assert.match(r.frames.at(-1)!, /Saved/);
+ t.diagnostic(`Preferences 120 columns:\n${r.frames.at(-1)}`);
+ await s.run([TAB, ENTER, "discard", ENTER, "r", "s", ESC]);
+ assert.deepEqual(ok(s.store.readValues("commits")), { message: "Use conventional commits", style: "long" });
+});
+test("failed apply reports rollback, remains Unsaved, and preserves files and counters", async t => {
+ const s = setup(t); s.add(shell);
+ const history = ok(s.store.history("shell"));
+ const owner = { settings: { values: { theme: "dark" } } };
+ writeFileSync(join(s.home, "gentle-tweaks.json"), JSON.stringify(owner));
+ writeFileSync(join(s.home, "settings.json"), JSON.stringify({ theme: "dark" }));
+ const rename = fs.renameSync; let failed = false;
+ t.mock.method(fs, "renameSync", (from: any, to: any) => {
+  if (!failed && to === join(s.home, "settings.json")) { failed = true; throw new Error("injected"); }
+  return rename(from, to);
+ });
+ const r = await s.run([TAB, "s", ESC]);
+ assert.match(r.frames.at(-1)!, /Unsaved/); assert.match(r.frames.at(-1)!, /rolled back/);
+ assert.equal(r.messages.at(-1)[1], "error");
+ assert.deepEqual(JSON.parse(readFileSync(join(s.home, "gentle-tweaks.json"), "utf8")), owner);
+ assert.deepEqual(JSON.parse(readFileSync(join(s.home, "settings.json"), "utf8")), { theme: "dark" });
+ assert.equal(existsSync(join(s.home, "banner.json")), false);
+ assert.deepEqual(ok(s.store.history("shell")), history);
+});
+
+test("tab switching preserves independent unsaved forms and editor owns tab/arrows", async t => {
+ const s = setup(t); s.add(prefs); s.add(shell);
+ const r = await s.run([TAB, ENTER, "pending", RIGHT, ESC, ENTER, "pending", ENTER, TAB, BACK, ESC]);
+ assert.match(r.frames[4], /Commit message/);
+ assert.match(r.frames.at(-1)!, /pending/); assert.match(r.frames.at(-1)!, /Unsaved/);
+ assert.deepEqual(ok(s.store.readValues("commits")), {});
+});
+
+test("invalid inline value leaves stored values and history unchanged", async t => {
+ const s = setup(t); s.add(prefs); const before = ok(s.store.readValues("commits")), history = ok(s.store.history("commits"));
+ const r = await s.run([TAB, ENTER, "x".repeat(501), ENTER, ESC, ESC]);
+ assert.match(r.frames.at(-3)!, /at most 500 characters/); assert.deepEqual(ok(s.store.readValues("commits")), before); assert.deepEqual(ok(s.store.history("commits")), history);
+});
+for (const width of [20, 45, 70]) test(`custom form has no overflow at ${width}`, async t => {
+ const s = setup(t); s.add(prefs); const r = await s.run([TAB, ENTER, "some text", ENTER, DOWN, ENTER, ESC, ESC], width);
+ assert.match(r.frames[1], /Saved/); assert.match(r.frames[4], /Unsaved/);
+ assert.match(r.frames[1], /\[ s · Save \]/); assert.match(r.frames[1], /\[ r · Reset \]/);
+});

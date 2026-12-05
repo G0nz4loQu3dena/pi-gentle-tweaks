@@ -7,7 +7,7 @@ export default function settings(pi: ExtensionAPI, env: NodeJS.ProcessEnv = proc
 	if (env.GENTLE_PI_AGENTS_CHILD === "1") return;
 	const agentDir = env === process.env ? getAgentDir() : env.PI_CODING_AGENT_DIR || getAgentDir();
 	pi.registerCommand("qs:settings", {
-		description: "Open responsive full-screen Shortcuts: ↑↓ command, ←→ column, / search commands, Enter record key, s save, d remove, Esc discard and close. Run /reload after saving.",
+		description: "Open full-screen settings: Tab/Shift+Tab switches Shortcuts, custom forms and +. Shortcuts: ↑↓ command, ←→ column, / search, Enter record, s save, d remove. Forms: ↑↓ field, Enter edit, space toggle, s save, r reset, ←→ tabs. Esc discard and close. Run /reload when indicated.",
 		handler: async (_args, ctx) => {
 			if (!ctx.hasUI || ctx.mode !== "tui") {
 				ctx.ui.notify("/qs:settings requires interactive TUI mode.", "warning");

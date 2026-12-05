@@ -6,8 +6,11 @@ import { sanitizeTerminalText } from "../terminal-theme.ts";
 import { panelFooterGap } from "../panel-footer.ts";
 import { readShortcuts, saveShortcuts } from "./store.ts";
 
-// New settings pages extend this tab registry, not an intermediate menu.
-const TABS = [{ id: "shortcuts", label: "Shortcuts" }];
+import { CustomTabStore } from "./custom-tabs/store.ts";
+import { SETTINGS_REGISTRY } from "./custom-tabs/registry.ts";
+import { TabForm } from "./tabs-view/form.ts";
+
+import { createNewTabView } from "./tabs-view/new-tab.ts";
 const GROUPS = [
 	{ label: "VIEWS", commands: ["agents", "panel", "commands", "changes", "stats", "usage", "jobs", "images"] },
 	{ label: "MODELS & PROFILES", commands: ["profiles", "persona"] },
@@ -27,6 +30,25 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 		let cursor = 0, recording = false, searching = false, notice = "";
 		const warnings: Record<string, string> = {};
 		const search = new Input();
+		const tabStore = new CustomTabStore(agentDir, { registry: SETTINGS_REGISTRY, installedSkills: pi.getCommands().filter(command => command.source === "skill" || command.name.startsWith("skill:")).map(command => command.name.replace(/^skill:/, "")) });
+		const tabs = tabStore.listTabs().sort((a, b) => (a.name ?? a.slug).localeCompare(b.name ?? b.slug));
+		const newTabView = createNewTabView();
+		let tabIndex = 0;
+		const forms = new Map<string, TabForm>();
+		const tabLabels = () => ["Shortcuts", ...tabs.map(tab => `${tab.name ?? tab.slug}${tab.status === "draft" ? " · Draft" : tab.status === "broken" ? " · !" : ""}`), "+"];
+		const tabStrip = () => tabLabels().map((label, index) => index === tabIndex ? `[ ${label} ]` : label).join("    ");
+		function customForm() {
+			const tab = tabs[tabIndex - 1];
+			if (!tab || tab.status === "broken") return;
+			if (!forms.has(tab.slug)) {
+				const result = tabStore.readTab(tab.slug);
+				if (!result.ok) { tab.status = "broken"; tab.error = result.errors.join("; "); return; }
+				const spec = result.value.draft?.spec ?? result.value.spec;
+				if (spec) forms.set(tab.slug, new TabForm(spec, tabStore, { agentDir, configHome: env.GENTLE_PI_CONFIG_HOME }, report, !!result.value.draft));
+			}
+			return forms.get(tab.slug);
+		}
+		function moveTab(delta: number) { tabIndex = (tabIndex + delta + tabs.length + 2) % (tabs.length + 2); }
 		const groupOf = (name: string) => GROUPS.findIndex(group => group.commands.includes(name.slice(3)) || group.label === "OTHER");
 		const commands = pi.getCommands().filter(c => c.name.startsWith("qs:")).sort((a, b) => groupOf(a.name) - groupOf(b.name) || a.name.localeCompare(b.name));
 		const filtered = () => fuzzyFilter(commands, search.getValue(), c => `${c.name} ${c.description ?? ""}`);
@@ -111,7 +133,19 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 					}
 					return [...lines, line];
 				};
-				const lines = [text(`  ${TABS.map(tab => tab.label).join("    ")}  `, "accent"), text("━".repeat(Math.min(13, inner)), "accent") + text("─".repeat(Math.max(0, inner - 13)), "border")];
+				// Keep the active tab visible even when the complete strip exceeds the viewport.
+				let strip = tabStrip();
+				const activeLabel = `[ ${tabLabels()[tabIndex]} ]`;
+				if (visibleWidth(strip) > inner && tabIndex > 0) strip = strip.slice(strip.indexOf(activeLabel));
+				const lines = [text(`  ${strip}  `, "accent"), text("━".repeat(Math.min(13, inner)), "accent") + text("─".repeat(Math.max(0, inner - 13)), "border")];
+				if (tabIndex > 0) {
+					const form = customForm(), tab = tabs[tabIndex - 1];
+					const body = form ? form.render(inner, Math.max(0, available - lines.length), theme) : tabIndex === tabs.length + 1 ? newTabView.render(inner, Math.max(0, available - lines.length), theme) : [text(`! ${tab?.error ?? "Tab unavailable"}`, "warning")];
+					lines.push(...body);
+					while (lines.length < available) lines.push("");
+					const border = (s: string) => text(s, "border");
+					return [border(`╭${"─".repeat(inner + 2)}╮`), ...lines.slice(0, available).map(s => border("│ ") + fit(s, inner) + border(" │")), border(`╰${"─".repeat(inner + 2)}╯`)].slice(0, tui.terminal.rows).map(s => truncateToWidth(s, width));
+				}
 				lines.push(searching ? text("Search: ", "accent") + search.render(Math.max(1, inner - 8))[0] : text(search.getValue() ? `Filter: ${search.getValue()} · / to edit` : "Assign keys to /qs:* commands", "muted"));
 				const command = selected();
 				const current = `Current ${command ? stored[command.name] ?? "none" : "none"}`;
@@ -188,7 +222,15 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 					else { search.handleInput(data); cursor = 0; }
 					return;
 				}
+				const form = tabIndex === tabs.length + 1 ? newTabView : tabIndex > 0 ? customForm() : undefined;
+				if (form?.insideField) { form.handleInput(data); return; }
+				if (matchesKey(data, "tab") || matchesKey(data, "shift+tab")) { moveTab(matchesKey(data, "shift+tab") ? -1 : 1); return; }
 				if (matchesKey(data, "escape")) { done(); return; }
+				if (tabIndex > 0) {
+					if (matchesKey(data, "left") || matchesKey(data, "right")) moveTab(matchesKey(data, "left") ? -1 : 1);
+					else form?.handleInput(data);
+					return;
+				}
 				if (keybindings.matches(data, "tui.select.up")) cursor = Math.max(0, cursor - 1);
 				else if (keybindings.matches(data, "tui.select.down")) cursor = Math.min(Math.max(0, filtered().length - 1), cursor + 1);
 				else if (matchesKey(data, "left") || matchesKey(data, "right")) {
@@ -203,7 +245,7 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 				else if (data === "s") save();
 				else if (data === "d" && selected() && (stored[selected()!.name] || draft[selected()!.name])) save(selected()!.name);
 			},
-			invalidate() { search.invalidate(); },
+			invalidate() { search.invalidate(); newTabView.invalidate(); for (const form of forms.values()) form.invalidate(); },
 		};
 		const container = createNativeFullscreenInteraction({ keyboardTarget: panel, requestRender: () => tui.requestRender() });
 		container.addChild(panel);

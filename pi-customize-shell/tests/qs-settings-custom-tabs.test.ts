@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
+import fs from "node:fs";
 import { join } from "node:path";
 import { validateTabSpec, validateValues, slugFromName } from "../lib/qs-settings/custom-tabs/schema.ts";
 import { SETTINGS_REGISTRY, readSetting, writeSetting } from "../lib/qs-settings/custom-tabs/registry.ts";
+import * as registry from "../lib/qs-settings/custom-tabs/registry.ts";
 import { CustomTabStore } from "../lib/qs-settings/custom-tabs/store.ts";
 
 const context = { registry: SETTINGS_REGISTRY, installedSkills: ["qscommit"] };
@@ -13,6 +15,48 @@ const settings = () => ({ version: 1, name: "Shell", slug: "shell", description:
 function scratch(t: any) { const dir = mkdtempSync(join(tmpdir(), "qs-custom-tabs-")); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; }
 function ok(result: any) { assert.equal(result.ok, true, JSON.stringify(result)); return result.value; }
 function error(spec: unknown, message: string) { assert.deepEqual(validateTabSpec(spec, context), { ok: false, errors: [message] }); }
+
+test("batch validates all inputs and preflights every target before writing", t => {
+ const dir = scratch(t), location = { agentDir: dir, configHome: dir };
+ ok(writeSetting("banner.showRose", true, location));
+ const before = readFileSync(join(dir, "banner.json"), "utf8");
+ const batch = (registry as any).writeSettings;
+ assert.equal(typeof batch, "function", "registry must expose validated batch writes");
+ assert.deepEqual(batch({ "banner.showRose": false, "pi.theme": "invalid" }, location), { ok: false, errors: ["target.pi.theme: must be one of the options"] });
+ assert.equal(readFileSync(join(dir, "banner.json"), "utf8"), before);
+ writeFileSync(join(dir, "settings.json"), "{broken");
+ assert.equal(batch({ "banner.showRose": false, "pi.theme": "dark" }, location).ok, false);
+ assert.equal(readFileSync(join(dir, "banner.json"), "utf8"), before);
+ assert.equal(readFileSync(join(dir, "settings.json"), "utf8"), "{broken");
+ writeFileSync(join(dir, "settings.json"), "{}");
+ ok(batch({ "banner.showRose": false, "pi.theme": "dark" }, location));
+ assert.equal(ok(readSetting("banner.showRose", location)), false);
+ assert.equal(ok(readSetting("pi.theme", location)), "dark");
+});
+
+test("batch rolls back partial Pi and prior field writes; rollback failures are explicit", t => {
+ const dir = scratch(t), location = { agentDir: dir, configHome: dir };
+ const owner = { settings: { values: { theme: "dark" } }, sibling: true };
+ writeFileSync(join(dir, "gentle-tweaks.json"), JSON.stringify(owner));
+ writeFileSync(join(dir, "settings.json"), JSON.stringify({ theme: "dark", sibling: true }));
+ const rename = fs.renameSync;
+ let failed = false, denyRollback = false;
+ t.mock.method(fs, "renameSync", (from: any, to: any) => {
+  if (to === join(dir, "settings.json") && !failed) { failed = true; throw new Error("injected write failure"); }
+  if (denyRollback && failed && to === join(dir, "gentle-tweaks.json")) throw new Error("injected rollback failure");
+  return rename(from, to);
+ });
+ const batch = (registry as any).writeSettings;
+ let result = batch({ "banner.showRose": false, "pi.theme": "light" }, location);
+ assert.equal(result.ok, false); assert.match(result.errors.join("; "), /Changes rolled back; nothing saved/);
+ assert.deepEqual(JSON.parse(readFileSync(join(dir, "gentle-tweaks.json"), "utf8")), owner);
+ assert.deepEqual(JSON.parse(readFileSync(join(dir, "settings.json"), "utf8")), { theme: "dark", sibling: true });
+ assert.equal(existsSync(join(dir, "banner.json")), false);
+ failed = false; denyRollback = true;
+ result = batch({ "pi.theme": "light" }, location);
+ assert.equal(result.ok, false); assert.match(result.errors.join("; "), /Rollback failed for .*gentle-tweaks.json/);
+ assert.doesNotMatch(result.errors.join("; "), /nothing saved/);
+});
 
 test("validator accepts both kinds and installed skill; registry owns settings options", () => {
 	ok(validateTabSpec(preferences(), context)); ok(validateTabSpec(settings(), context));
