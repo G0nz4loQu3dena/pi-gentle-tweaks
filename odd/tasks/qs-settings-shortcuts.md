@@ -19,7 +19,7 @@ Branch: `feat/customize-shell` (base 00252d1). Package: `pi-customize-shell/`.
 - T0 · — · parent · commit functional unbranding work · commit: 00252d1 (done)
 - T1 · S2 · parent inline · SUPER YOLO status text + test · commit: see git log (done)
 - T2 · S1 · worker · `/qs:settings` with Shortcuts section, persistence, collision warnings, tests, help text · commit: see git log (done)
-- T3 · S3 · worker · documentation refresh · commit: pending
+- T3 · S3 · worker · documentation refresh · commit: see git log (done)
 - T5 · S5 · worker + independent verify (Risk item 2: permissions) · children inherit SUPER YOLO outside-read waiver · commit: a599893 (done, verify met)
 - T6 · S6 · worker · panel agent selection opens /qs:agents focused on it · commit: see git log (done)
 - T4 · S4 · parent · full suite vs base in /tmp copies, live check, ff main, push · commit: pending
@@ -35,3 +35,4 @@ Branch: `feat/customize-shell` (base 00252d1). Package: `pi-customize-shell/`.
 - L7 (user, verbatim): "Algo que quisiera modficiar para no ser tan redundante es que si bien te pedi que en qs:panel pueda seleccionar un agente y al dar clic ver lo que trabaja, que es lo mismo (O ESO CREO) que hace en qs:agents, pues sería que si doy desde panel clic a un agente, este me redireccione a agents a ese agente especificamente, porque pues.. al final, vería lo mismo no?"
 - L8 evidence T5 verify (independent, commit a599893): S5 met on all 5 checks (no-prompt reads; no self-grant via crafted relay/env/spoofed mode/revocation; private paths incl. case variants, symlinked .ssh, ../ blocked; writes keep consent, waived reads record no consent; normal/YOLO/auto unchanged). Notes, not blockers: (A) in SUPER YOLO a child's grep/find of an ordinary outside folder containing a hidden .env can read it (same as the SUPER YOLO parent; private check is path-based); (B) mixed parent/child versions would show a raw query dialog; (C) in-process agent path has no committed test (follow-up).
 - L9 evidence T6: panel live view and /qs:agents share openOverlay/AgentsView/store (extensions/gentle-agents.ts:2452-2495); panel now closes then opens /qs:agents focused on the agent; Esc stays within Agents. RED 5 fails → GREEN 7/7; panel-* 23/23, shell-panel* 26/26, gentle-agents* 404/404, agents-widget 37/37.
+- L10 evidence T3: FORK.md rewritten as fork entry point; docs/qs-commands.md lists all 37 /qs:* commands (matches registrations); root README section only; 14 links resolve; docs tests 68/68; root npm test 102/102. Stale upstream docs noted: docs/readme-reference.md:183 (rose/text-logo intro).

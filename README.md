@@ -217,7 +217,9 @@ Example: keep every default and also exclude one personal skill:
 
 ## pi-customize-shell (owner's copy of gentle-shell)
 
-`pi-customize-shell/` holds the owner's own copy of [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell) (the `gentle-pi` package), imported with `git subtree` so upstream changes can still be pulled. It carries personal changes (Quedena Studio startup banner, Peruvian Spanish persona). It is unofficial and not part of the `pi-gentle-tweaks` package: installing this repository with `pi install` loads only the extensions listed in the root `package.json`. See [pi-customize-shell/FORK.md](pi-customize-shell/FORK.md).
+`pi-customize-shell/` is the owner's unofficial copy of gentle-shell (`gentle-pi`), maintained here with subtree-based upstream sync. It includes Quedena branding, `/qs:*` commands, shortcuts, agent/profile panels and permission customizations.
+
+Start with the [owner's guide](pi-customize-shell/FORK.md) for live loading, differences, rollback, tests and rebuilds; use the [command reference](pi-customize-shell/docs/qs-commands.md) for daily navigation. Installing the root repository with `pi install` still loads only the root tweak extensions, not this fork.
 
 ## Development
 

@@ -1,55 +1,128 @@
-# pi-customize-shell
+# pi-customize-shell: owner's guide
 
-Personal, unofficial copy of [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell) (the `gentle-pi` Pi package), maintained by G0nz4loQu3dena. It is based on gentle-shell and is not official, sponsored, or endorsed by its maintainers. See [TRADEMARKS.md](TRADEMARKS.md) and [LICENSE](LICENSE) (MIT).
+This is G0nz4loQu3dena's copy of [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell) (the `gentle-pi` Pi package), maintained inside `pi-gentle-tweaks`. It is unofficial, not sponsored or endorsed by upstream. The internal package id remains `gentle-pi`; see [TRADEMARKS.md](TRADEMARKS.md) and [LICENSE](LICENSE) (MIT).
 
-## Upstream base
+**Start here:** [command reference](docs/qs-commands.md) · [settings and shortcuts](docs/qs-settings.md) · [permission modes](docs/permission-modes.md).
 
-Imported with `git subtree --squash` from upstream `main` at `a71b949` (gentle-pi 5.1.0). To pull newer upstream changes from the repository root:
+## What to open in Pi
 
-```bash
+| Need | Command / action |
+| --- | --- |
+| Assign a key to a command | `/qs:settings` → Shortcuts → search a command → press a combination → `/reload` |
+| See activity and review status | `/qs:panel` |
+| Inspect an agent | Select it in Panel and press Enter or click; `/qs:agents` opens focused on that agent |
+| Set models and fallback chains | `/qs:profiles` → select an agent → Enter for model, `f` for fallbacks |
+| Choose permissions | `/qs:mode` (normal, auto, yolo, super-yolo) |
+| Choose the fork's theme | Set `"theme": "Quedena-Dark"` in Pi settings |
+
+## How the live copy is loaded
+
+The owner's live Pi was switched from the npm package to this local folder. This is separate from installing the root `pi-gentle-tweaks` package: the root manifest loads only its two tweak extensions, not this fork.
+
+1. **Back up configuration before switching.** In `~/.pi/agent/settings.json`, replace the `npm:gentle-pi` entry in `packages` with the absolute path to this checkout's `pi-customize-shell` directory. Keep only one active copy. Preserve any resource filters intentionally, but do not exclude `extensions/startup-banner.ts` if you want the Quedena banner.
+2. **Provide dependencies.** Pi does not install dependencies for a local package. The owner's setup uses a `node_modules` symlink farm pointing to an existing Pi + gentle-pi installation. Keep those targets available; use [package.json](package.json) for the dependency list. Do not run an installer merely to refresh documentation: the package's `postinstall` downloads the native binary.
+3. **Copy the native binary directory, do not symlink it.** From this package directory, the activation used:
+   ```sh
+   cp -Rp ~/.pi/agent/npm/node_modules/gentle-pi/.gentle-ai ./
+   ```
+4. **Restart Pi.** The recorded activation resolved extensions from this copy, with one startup banner and none from the npm gentle-pi package. Disable any separate local Quedena banner extension to avoid duplication. Keep the npm installation as the dependency/binary source and rollback target.
+
+**Unavailable checkout:** if the volume is unmounted or the folder is missing, Pi can load no gentle-pi extensions from that entry. **Rollback:** restore the pre-switch settings backup (including any changed `gentle-tweaks.json` filters/preferences), then restart Pi. Do not use `pi remove npm:gentle-pi` to switch sources: that uninstalls the retained npm package.
+
+These are the recorded activation arrangements, not a fresh inspection of personal settings. After moving the checkout or updating Pi, verify the resolved package source and check for duplicate extensions again.
+
+## Differences from upstream
+
+### Branding and UI
+
+- **Quedena Studio startup lockup**, without a tagline: left-to-right Q reveal and letter-by-letter text, with a roughly one-second intro. Stats use the `quedena` palette, align under the lockup and adapt their columns to terminal width. Unchanged startup asset refreshes preserve saved routing and avoid redundant writes/notices.
+- **Quedena-Dark theme:** navy surfaces, slate text and blue accents; success/warning/error use Tailwind 400 green/amber/red because those colors are not specified by the brand.
+- **Neutral visible wording:** startup/profile notices and empty states no longer present the app as Gentle Shell or el Gentleman. Internal identifiers, upstream attribution, agent names, tool names and `GENTLE_PI_*` variables remain for compatibility.
+- **Removed:** the GitHub star prompt and Gentle Tower, including `/qs:tower`, its web app, runtime modules and Tower-only dependencies. There is no Tower build step.
+- Panels have height-aware spacing between body, actions and hints; extra gaps yield before content is cut.
+
+Banner controls: `showTextLogo` toggles the lockup; `showRose` is a compatibility setting with no visual effect; `color` tints stats, not the art. The art follows terminal background detection (`COLORFGBG`); override with `QS_BANNER_THEME=light|dark`. For a logo change, regenerate with `python3 scripts/quedena-banner/gen.py lib/quedena-lockup.ts /path/to/Inter[opsz,wght].ttf` using the Inter variable font, then inspect the generated header.
+
+### Commands and shortcuts
+
+Slash commands use **`/qs:*`**, not the former `/gentle:*` namespace; old names are not aliases. See the complete [command table](docs/qs-commands.md).
+
+`/qs:settings` currently contains **Shortcuts**. Search any registered `/qs:*` command, choose it, then press a combination to assign or change it; remove it from the same screen. Conflicts with Pi bindings, saved command shortcuts and existing package shortcuts are refused with a warning. Assignments persist in `qs-settings-shortcuts.json` in the Pi agent directory and apply after `/reload` or restart. Existing package bindings remain separate. Alt+P requires unambiguous terminal reporting (Kitty keyboard support); legacy Esc+P can be read as Alt+Up. See [shortcut details](docs/qs-settings.md).
+
+### Panel and agents
+
+`/qs:panel` works with `GENTLE_PI_SHELL=off` without enabling the rest of the Shell UI. It separates **ACTIVITY** (Todos, Jobs, Agents) from **STATUS** (Changes, Review, Integrations), with height-aware gaps.
+
+- Tab switches Agents/Review; ↑↓ selects. Enter or a click on an agent closes Panel and opens `/qs:agents` focused on that exact agent. There is no duplicate Panel live view; Esc then behaves as it normally does in Agents.
+- Review is read-only: automatic-review status, in-progress/recent local reviews and retained findings/advisories. Opening details neither starts a review nor changes ODD, consent or review lifecycle; the display makes no model calls.
+- With Shell off, Changes and Integrations are unavailable; Todos, Jobs, Agents and Review use available session feeds. Empty/unavailable data uses neutral wording.
+
+### Profiles, fallbacks and approval
+
+`/qs:profiles` is a **master-detail** screen: grouped agents on the left, selected agent's model, effort, tier and fallback chain on the right. Groups are Orchestrator, Core, Review, Judgment Day and Other. Narrow terminals stack the detail below the list. Profile tabs and Use/Default/Save remain; `a` sets All Fast where supported.
+
+Enter selects a model; `e` effort; `t` tier; `w` orchestrator workflow mode. `f` opens a **full-screen fallback editor** to add, reorder or remove secondary models; Esc returns. Adding a fallback saves the profile automatically; the primary model is not offered as its own fallback. Unpinned orchestrators explicitly show the current Pi session model; inherited agent models show their resolved model when available.
+
+**Every automatic fallback needs approval**, for subagents (launch-time and mid-run) and the main session. The dialog identifies agent, failed model/category, proposed model and thinking level. Reject, dismiss or no interactive approval capability means no switch; the agent stops rather than silently continuing. This gate also applies in SUPER YOLO. The launch-time error wording caveat is recorded below.
+
+### SUPER YOLO and private paths
+
+SUPER YOLO displays exactly `💥 SUPER YOLO ON`. Non-sensitive reads, listings and searches outside the workspace do not ask for approval, including delegated workers while their parent session is in SUPER YOLO. The parent decides each child waiver from its live mode; it is not durable outside-path consent. Outside writes keep their existing rules; other modes retain their own policies.
+
+**Private paths still stay blocked in every mode.** The guard checks lexical and canonical paths (including symlinks), covering `.env` files, credential stores and common private-key names/extensions. This is a path-based guard, not a guarantee that ordinary files contain no secrets: a search of an ordinary directory can encounter private content nested within it. See [permission modes](docs/permission-modes.md) and [sensitive-path policy](lib/sensitive-paths.ts).
+
+### Persona
+
+The `gentleman` persona uses Peruvian Spanish with **tú**, without voseo or Argentine slang, without meaningfully growing the prompt. `neutral` is unchanged. Select with `/qs:persona`.
+
+## Native review advisories
+
+The fallback approval work was accepted with these non-blocking advisories; do not mistake them for permission to bypass approval:
+
+| Advisory | Remaining caveat |
+| --- | --- |
+| R3-001 | `awaitingFallback` is not cleared on an exhausted chain. |
+| R3-002 | Launch-time rejection reports the cooldown category rather than the original provider error text. |
+| R4-001 | A rejected fallback remains in the episode's tried set, so a retry does not offer it again. |
+
+A pending approval dialog is not closed when its task is cancelled; a late answer has no effect.
+
+## Test and rebuild
+
+Run from `pi-customize-shell/` with the existing dependencies available. Unset `GENTLE_PI_AGENTS_CHILD`: inherited worker identity suppresses UI registrations and can invalidate UI test results.
+
+```sh
+# Focused docs/package checks (expand only globs that exist in your checkout)
+env -u GENTLE_PI_AGENTS_CHILD node --experimental-strip-types --test tests/*docs*.test.ts tests/package-manifest*.test.ts
+# Runtime integration harness
+env -u GENTLE_PI_AGENTS_CHILD node --experimental-strip-types tests/runtime-harness.mjs
+# Full package suite: unit tests, provider contract and runtime harness
+env -u GENTLE_PI_AGENTS_CHILD pnpm test
+```
+
+From the repository root, `npm test` checks the separate root tweaks package, not the fork suite.
+
+**Compare failures, not just totals.** Paths containing spaces (such as `40.- workshop`) have caused URL/path-encoding failures in theme/customize tests; long temp paths can also affect Unix sockets, and timing checks can be load-sensitive. For a baseline comparison, have the orchestrator materialize the chosen base and candidate in separate fresh `/tmp` directories with no spaces, provide the same dependencies, and run the same command/environment in each. Compare exact failed test names and errors. Historical base failures are not proof that a new failure is harmless; Tower-only tests no longer belong in the current comparison.
+
+After changing TypeScript sources used by generated runtime modules:
+
+```sh
+node scripts/build-runtime-modules.mjs --write
+node scripts/build-runtime-modules.mjs --check
+node scripts/verify-package-files.mjs
+```
+
+The generator owns `runtime/*.mjs`; do not edit generated files directly. The package verifier checks required resources, generated-runtime consistency and pinned contract/binary metadata; it does not run the test suite. `docs/` is included by the package manifest. Restart Pi or `/reload` after source changes as appropriate.
+
+## Sync upstream deliberately
+
+The upstream base is `a71b949` (`gentle-pi` 5.1.0), imported with `git subtree --squash`. From the repository root:
+
+```sh
+# Once, if the remote is missing:
+git remote add upstream-gentle-shell https://github.com/Gentleman-Programming/gentle-shell.git
 git fetch upstream-gentle-shell main
 git subtree pull --prefix=pi-customize-shell upstream-gentle-shell main --squash
 ```
 
-(`git remote add upstream-gentle-shell https://github.com/Gentleman-Programming/gentle-shell.git` if the remote is missing.)
-
-## Changes from upstream
-
-| Area | Change | Files |
-| --- | --- | --- |
-| Startup banner | The rose and GENTLE text logo are replaced by the Quedena Studio lockup (Figma Brand-Identity node 4:9): the Q mark sweeps in left to right, then "Quedena Studio" appears letter by letter. Wall-clock animation with a short settle delay, quantized fades and minimal color escapes for smooth rendering. The stats table and the `/qs:guide` reminder are unchanged. | `extensions/startup-banner.ts`, `lib/quedena-lockup.ts`, `scripts/quedena-banner/gen.py`, `tests/startup-banner.test.ts` |
-| Model fallback approval | Every automatic fallback to a secondary model (configured per agent in `/qs:profiles` → `f`) now asks first: "Approve model fallback — {agent}: {from} failed ({category}). Continue the same task on {to} (thinking: …)? Approve to continue; reject to stop with the original error." Applies to subagents (launch-time swap and mid-run switch) and the main session. Reject, dismiss or no interactive UI → no switch, the agent stops with its original error. | `lib/agents-runner.ts`, `lib/orchestrator-fallback.ts`, `lib/model-fallback-policy.ts`, `extensions/gentle-agents.ts`, tests |
-| Theme | `Quedena-Dark` theme from the Figma Brand-Identity dark-mode tokens (navy surface, slate text, blue accents; success/warning/error use Tailwind 400 green/amber/red, which the brand does not define). Select with `"theme": "Quedena-Dark"` in Pi settings. | `themes/Quedena-Dark.json`, `tests/quedena-theme.test.ts` |
-| Startup | Stats table under the banner uses the new default `quedena` banner palette (slate labels, light values) instead of pink; intro is ~1 s with no settle wait; the startup asset refresh keeps saved agent routing and writes only changed files, so an unchanged start writes nothing and shows no "assets ready" notice. | `lib/banner-config.ts`, `extensions/startup-banner.ts`, `lib/agent-assets.ts`, `extensions/gentle-ai.ts` |
-| /qs:profiles | Visible `Fallback` column (first fallback +N, or "— f to add"); hint "f fallback model"; adding a fallback saves the profile automatically instead of failing with "Save the profile first"; the row's own model is not offered as its fallback. | `extensions/gentle-ai.ts`, `tests/routing-table-fallbacks.test.ts` |
-| Persona | The `gentleman` persona answers Spanish in Peruvian Spanish with tú, never voseo or Argentine slang (same prompt size as upstream). `neutral` is unchanged. | `extensions/gentle-ai.ts`, persona tests, golden fixture, `docs/readme-reference.md` |
-
-### Banner settings
-
-- `showTextLogo` toggles the Quedena lockup; `showRose` is kept for compatibility and has no effect; `color` still tints the stats table.
-- Palette: dark terminals by default; light when `COLORFGBG` reports a light background. Force it with `QS_BANNER_THEME=light|dark`.
-- Regenerate the lockup grid after a logo change: `python3 scripts/quedena-banner/gen.py lib/quedena-lockup.ts /path/to/Inter[opsz,wght].ttf` (Inter variable font from Google Fonts), then fix the generated header if needed.
-
-## Pending
-
-- Internal package id is still `gentle-pi` (the launcher, update and review code identify the package by that name). Renaming it and the remaining "Gentle Shell" UI strings to a distinct name is a follow-up.
-- Fallback approval advisories from native review (non-blocking): a rejected fallback stays in the episode's tried set, so the same fallback is not offered again after a retry; launch-time rejection reports the cooldown category instead of the original provider text; a pending dialog is not closed when its task is cancelled (the answer has no effect).
-
-## Using this copy as your Pi package
-
-In `~/.pi/agent/settings.json`, replace the `npm:gentle-pi` entry in `packages` with the absolute path of this folder and keep the npm package installed (Pi never deletes it on a settings edit). Pi does not install dependencies for local packages: provide `node_modules` (a symlink farm to an existing Pi + gentle-pi install works) and copy, not symlink, the package-local Gentle AI binary: `cp -Rp ~/.pi/agent/npm/node_modules/gentle-pi/.gentle-ai ./`. If the folder is missing (for example an unmounted volume), Pi silently loads no gentle-pi. Rollback: restore the settings backup and restart Pi. Do not use `pi remove npm:gentle-pi` (it uninstalls the npm package).
-
-## Development
-
-Tests need the package dependencies. Without installing (the `postinstall` downloads the gentle-ai binary), a local `node_modules` of symlinks to an existing Pi + gentle-pi install works for focused runs:
-
-```bash
-node --experimental-strip-types --test tests/startup-banner.test.ts tests/persona-*.test.ts
-node --experimental-strip-types tests/runtime-harness.mjs
-```
-
-Known upstream failure at import time: `tests/gentle-shell.test.ts` › "customize previews installed source palette without selecting until Enter" also fails on the unmodified import.
-
-## `/qs:panel` with Gentle Shell off
-
-`/qs:panel` is available even with `GENTLE_PI_SHELL=off`: it opens the panel overlay (Todos, Jobs, Agents, Review) without turning on the rest of the Gentle Shell UI. Changes and Integrations show as unavailable while Shell is off.
+Expect conflicts where upstream still uses `/gentle:*`: preserve `/qs:*` registrations, callers, hints, prompt assets, docs and tests consistently, without renaming unrelated internal keys. Keep Tower and the star prompt removed. Recheck permission guards, fallback approval, local loading and the command table; rebuild generated runtime modules and compare tests against the selected base before delivery. Internal package/launcher naming is still upstream-compatible, not a completed package-id rename.
