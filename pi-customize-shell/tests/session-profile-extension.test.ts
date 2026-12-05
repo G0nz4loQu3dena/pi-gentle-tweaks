@@ -761,7 +761,7 @@ for (const active of [undefined, "team"] as const)
   assert.deepEqual(data(f.family()[0]), active === undefined
    ? { kind: "clear", startup: "none" }
    : { kind: "bind", origin: "global", name: active, modelProfiles: f.profiles[active] });
-  if (active) assert.ok(f.notices.some((n) => n.text.includes('profile "team" has no orchestrator model; this session keeps its current model.')));
+  if (active) assert.ok(f.notices.some((n) => n.text.includes('profile "team" has no orchestrator model; this session keeps its current model: openai/gpt-4o · off.')));
   else assert.equal(f.notices.some((n) => /orchestrator|current model|now runs/.test(n.text)), false);
   f.settingsUnchanged();
  });

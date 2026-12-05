@@ -64,7 +64,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { PROVIDER_REVIEW_ROLES, builtinAgentDirectories, discoverAgents, loadAgentsConfig, unmatchedProfileKeys } from "../lib/agents-config.ts";
+import { PROVIDER_REVIEW_ROLES, builtinAgentDirectories, discoverAgents, loadAgentsConfig, unmatchedProfileKeys, resolveAgentProfile, withPinnedModelProfiles, formatModelRef, type AgentDefinition, type AgentsConfig } from "../lib/agents-config.ts";
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -77,7 +77,7 @@ import type {
 	ToolResultEvent,
 	ToolResultEventResult,
 } from "@earendil-works/pi-coding-agent";
-import { Text, isKeyRelease, matchesKey, truncateToWidth, visibleWidth, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
+import { Text, isKeyRelease, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
 import { resolveGentlePiAgentHome, gentlePiConfigHome } from "../lib/agent-home.ts";
 import {
 	BACKGROUND_SUBAGENTS_FILE,
@@ -4655,6 +4655,9 @@ class RoutingTablePanel implements OverlayComponent {
 	/** Configuration problems the screen must not hide: pins that do not resolve, keys no agent matches. */
 	private notices: string[];
 	private readonly switchProfile: RoutingProfileSwitcher | undefined;
+	private readonly sessionModel: string | undefined;
+	private readonly sessionThinking: ThinkingLevel | undefined;
+	private readonly agentModelContext: { agents: AgentDefinition[]; config: AgentsConfig } | undefined;
 
 	constructor(
 		draft: AgentModelConfig,
@@ -4676,8 +4679,14 @@ class RoutingTablePanel implements OverlayComponent {
 			fallbacks?: RoutingFallbacks;
 			modeDraft?: OrchestratorMode;
 			controlledEngineeringDraft?: boolean;
+			sessionModel?: string;
+			sessionThinking?: ThinkingLevel;
+			agentModelContext?: { agents: AgentDefinition[]; config: AgentsConfig };
 		} = {},
 	) {
+		this.sessionModel = options.sessionModel;
+		this.sessionThinking = options.sessionThinking;
+		this.agentModelContext = options.agentModelContext;
 		this.switchProfile = options.switchProfile;
 		this.fallbacks = options.fallbacks;
 		this.thinkingSupport = options.thinkingSupport ?? {};
@@ -4763,6 +4772,27 @@ class RoutingTablePanel implements OverlayComponent {
 		// so in short, the cards spell it out.
 		if (isProviderReviewRole(key)) return this.draft[key]?.model ?? ROUTING_PI_DEFAULT;
 		return this.draft[key]?.model ?? routingDefaultLabel(key, "model");
+	}
+
+	/** Display only: never materialize an inherited route into the profile draft. */
+	private detailModelValue(key: string): string {
+		const value = this.modelValue(key);
+		if (this.draft[key]?.model) return value;
+		if (key === PROFILE_ORCHESTRATOR_KEY) return this.sessionModel
+			? `${value} → current session model: ${this.sessionModel}${this.sessionThinking ? ` · ${this.sessionThinking}` : ""}` : value;
+		if (isProviderReviewRole(key)) {
+			const resolved = reviewHostRelaySelection(key, this.draft).selection;
+			return resolved ? `${value} → ${resolved}` : value;
+		}
+		if (value !== "inherit") return value; // Review lenses remain fail-closed.
+		const context = this.agentModelContext;
+		const agent = context?.agents.find(agent => agent.name === key);
+		if (!context || !agent) return value;
+		const resolved = resolveAgentProfile(agent, withPinnedModelProfiles(context.config, this.draft)).model;
+		// Same final fallback as resolveEffectiveAgentModel: only an unresolved
+		// definition/default inherits the orchestrator's session model.
+		const model = resolved ? formatModelRef(resolved) : this.draft.orchestrator?.model ?? this.sessionModel;
+		return model ? `${value} → ${model}` : value;
 	}
 
 	private effortValue(key: string): string {
@@ -5549,13 +5579,15 @@ class RoutingTablePanel implements OverlayComponent {
 		const detail: Array<{ text: string; action?: RoutingTableMouseAction }> = [];
 		const add = (text: string, tone: PanelTone = "text", action?: RoutingTableMouseAction) =>
 			detail.push({ text: this.renderText(text, tone), action });
-		const field = (name: string, value: string, action?: RoutingTableMouseAction, edited = false) =>
-			detail.push({ text: this.renderText(name.padEnd(10), "muted") + this.renderText(value, edited ? "edited" : "text"), action });
+		const field = (name: string, value: string, action?: RoutingTableMouseAction, edited = false) => {
+			const wrapped = wrapTextWithAnsi(sanitizeTerminalText(value), Math.max(1, detailWidth - 10));
+			wrapped.forEach((line, index) => detail.push({ text: this.renderText((index === 0 ? name : "").padEnd(10), "muted") + this.renderText(line, edited ? "edited" : "text"), action }));
+		};
 		const spacious = available >= (split ? 30 : 40);
 		add(agentLabel(key), "title");
 		if (spacious) add("");
-		field("Model", this.modelValue(key), { kind: "row", row: key }, this.isEdited(key, "model"));
-		field("Effort", this.effortValue(key) || "—", { kind: "effort", row: key }, this.isEdited(key, "thinking"));
+		field("Model", this.detailModelValue(key), { kind: "row", row: key }, this.isEdited(key, "model"));
+		field("Effort", (key === PROFILE_ORCHESTRATOR_KEY && !this.draft[key]?.model ? this.sessionThinking : this.effortValue(key)) || "—", { kind: "effort", row: key }, this.isEdited(key, "thinking"));
 		const tier = this.draft[key]?.model && this.fastModels.has(this.draft[key]!.model!)
 			? this.draft[key]?.tier === "fast" ? "Fast" : "Standard" : "—";
 		field("Tier", tier, { kind: "tier", row: key }, this.isEdited(key, "tier"));
@@ -5569,11 +5601,14 @@ class RoutingTablePanel implements OverlayComponent {
 		if (chain.length === 0) add("none · f to add", "dim", { kind: "fallbacks", row: key });
 		else chain.forEach((step, index) => add(`${index + 1}. ${step.model} · ${step.thinking ?? "inherit"}`, "text", { kind: "fallbacks", row: key }));
 		add("enter model · e effort · t tier · f fallback", "dim");
+		if (key === PROFILE_ORCHESTRATOR_KEY && !this.draft[key]?.model) {
+			for (const line of wrapTextWithAnsi("The profile does not pin an orchestrator model; this session keeps the model selected in Pi (ctrl+l / model selector). Press enter to pin one.", detailWidth)) add(line, "muted");
+		}
 
 		// Reserve the actions, keyboard hints and two feedback lines before
 		// allocating either pane. Short terminals scroll the list around focus.
 		const room = Math.max(0, available - lines.length - 5);
-		const detailRoom = Math.min(detail.length, split ? room : Math.max(0, room - 3));
+		const detailRoom = Math.min(detail.length, split ? room : Math.max(0, room - 4));
 		const details = detail.slice(0, detailRoom);
 		if (detail.length > detailRoom && detailRoom >= 6) {
 			// Keep the fallback section and its first value when a long chain scrolls out.
@@ -6018,6 +6053,9 @@ function renderRoutingTableForTesting(
 		notices?: string[];
 		fallbacks?: RoutingFallbacks;
 		switchProfile?: RoutingProfileSwitcher;
+		sessionModel?: string;
+		sessionThinking?: ThinkingLevel;
+		agentModelContext?: { agents: AgentDefinition[]; config: AgentsConfig };
 	} = {},
 ): string[] {
 	const panel = new RoutingTablePanel(
@@ -6147,6 +6185,7 @@ function routingScreenNotices(
 
 async function showRoutingTablePanel(
 	ctx: ExtensionContext,
+	live: LiveSession,
 	request: RoutingTablePanelRequest,
 ): Promise<RoutingTableResult> {
 	const modelOptions = await getPiModelOptions(ctx);
@@ -6156,6 +6195,8 @@ async function showRoutingTablePanel(
 		fastModels = (await ctx.modelRegistry.getAvailable()).filter(supportsOpenAIFast).map((model) => `${model.provider}/${model.id}`);
 	} catch { /* Unknown catalog entries do not claim Fast compatibility. */ }
 	const agents = modelAssignmentNames(ctx.cwd);
+	const roots = { cwd: ctx.sessionManager?.getCwd?.() ?? ctx.cwd, home: homedir(), agentHome: resolveGentlePiAgentHome() };
+	const agentModelContext = { agents: discoverAgents(roots).agents, config: loadAgentsConfig(roots) };
 	return ctx.ui.custom<RoutingTableResult>(
 		(tui, theme, _keybindings, done) => {
 			const panel = new RoutingTablePanel(
@@ -6168,6 +6209,9 @@ async function showRoutingTablePanel(
 				() => Math.max(0, tui.terminal.rows),
 				{
 					file: request.file,
+					sessionModel: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined,
+					sessionThinking: live.getThinkingLevel?.(),
+					agentModelContext,
 					sessionBoundName: request.sessionBoundName,
 					pinWinner: request.pinWinner,
 					feedback: request.feedback,
@@ -7398,7 +7442,7 @@ async function openProfilesPanelLoop(
 			authorityAvailable = openingAuthority ?? sessionProfileAuthorityAvailable(ctx);
 			openingAuthority = undefined;
 			const launch = sessionLaunchProfile(ctx, authorityAvailable);
-			const result = await step(() => showRoutingTablePanel(ctx, {
+			const result = await step(() => showRoutingTablePanel(ctx, live, {
 				name: shown,
 				config: draftOverride ?? stored,
 				file,
@@ -13121,7 +13165,7 @@ function createGentleAiExtensionForTesting(
 				const note = orchestrator?.model
 					? await switchLiveOrchestrator(ctx, pi, orchestrator, current)
 						|| "\nThe profile's orchestrator model is invalid; this session keeps its current model."
-					: `\nprofile "${startupProfile.name}" has no orchestrator model; this session keeps its current model.`;
+					: `\nprofile "${startupProfile.name}" has no orchestrator model; this session keeps its current model${ctx.model ? `: ${ctx.model.provider}/${ctx.model.id}${pi.getThinkingLevel?.() ? ` · ${pi.getThinkingLevel()}` : ""}` : ""}.`;
 				if (!current()) return;
 				// A headless session (pi -p) has no notify surface: the startup note
 				// falls back to stderr, the same channel Pi's own startup notifications

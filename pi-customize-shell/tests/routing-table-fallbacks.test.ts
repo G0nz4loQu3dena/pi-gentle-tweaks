@@ -7,6 +7,7 @@ import { __testing } from "../extensions/gentle-ai.ts";
 import { bootstrapProfilesFile, updateProfile, writeProfilesFileSync } from "../lib/agent-profiles.ts";
 import { chainFor, fallbacksFilePath, readFallbacksFile } from "../lib/model-fallback-store.ts";
 import { stripAnsi } from "../lib/terminal-theme.ts";
+import { parseAgentsConfig, type AgentDefinition } from "../lib/agents-config.ts";
 import { visibleWidth } from "@earendil-works/pi-tui";
 
 const draft = { orchestrator: { model: "p/main", thinking: "high" as const }, worker: { model: "p/main" }, explore: {} };
@@ -17,6 +18,52 @@ const fake = { chain: (_profile: string, key: string) => key === "worker" ? [{ m
 function render(inputs: string[] = [], width = 100, options: object = {}) {
 	return __testing.routingTablePanel(draft, ["p/main", "p/backup", "p/last"], ["worker", "explore"], width, theme, 30, inputs, [], [], { file, profileName: name, fallbacks: fake, ...options }).map(stripAnsi);
 }
+
+test("effective routing detail explains untouched, pinned and inherited models", t => {
+	const sessionModel = "anthropic/claude-opus-5-5";
+	const explanation = "The profile does not pin an orchestrator model; this session keeps the model selected in Pi (ctrl+l / model selector). Press enter to pin one.";
+	const screen = (config = {}, inputs: string[] = [], width = 120, rows = 40) => __testing.routingTablePanel(
+		config, [], ["worker", "review-refuter"], width, theme, rows, inputs, [], [],
+		{ sessionModel, sessionThinking: "medium", agentModelContext: {
+			agents: [{ name: "worker" } as AgentDefinition], config: parseAgentsConfig({}, {}),
+		} },
+	).map(stripAnsi);
+	const untouched = screen();
+	assert.match(untouched.join("\n"), /current session model: anthropic\/claude-opus-5-5/);
+	assert.match(untouched.join("\n"), /Effort\s+medium/);
+	assert.ok(untouched.map(line => line.split("│").at(-2)?.trim() ?? "").join(" ").replace(/\s+/g, " ").includes(explanation));
+	t.diagnostic(`S2 Orchestrator 120 cols\n${untouched.join("\n")}`);
+	const pinned = screen({ orchestrator: { model: "p/pinned", thinking: "high" } });
+	assert.match(pinned.join("\n"), /Model\s+p\/pinned/);
+	assert.doesNotMatch(pinned.join("\n"), /current session model|claude-opus|does not pin/);
+	const inherited = screen({}, ["j", "j", "j"]);
+	assert.match(inherited.join("\n"), /inherit → anthropic\/claude-opus-5-5/);
+	t.diagnostic(`S2 inherit agent 120 cols\n${inherited.join("\n")}`);
+	assert.match(screen({ orchestrator: { model: "p/pinned" } }, ["j", "j"]).join("\n"), /Pi default → p\/pinned/);
+	for (const width of [24, 80, 120]) for (const rows of [8, 24, 40]) {
+		const lines = screen({}, [], width, rows);
+		assert.ok(lines.length <= rows);
+		assert.ok(lines.every(line => visibleWidth(line) <= width));
+		if (rows >= 24 && width >= 80) for (const label of ["Model", "Effort", "Fallbacks", "s · Save"]) assert.match(lines.join("\n"), new RegExp(label));
+	}
+});
+
+test("inherited detail preserves definition and subagents default precedence without pinning the draft", () => {
+	const config = { orchestrator: { model: "p/orchestrator" } };
+	for (const definition of [undefined, { provider: "p", id: "definition" }]) {
+		const agentModelContext = {
+			agents: [{ name: "worker", model: definition } as AgentDefinition],
+			config: parseAgentsConfig({ default_model: "p/default" }, {}),
+		};
+		const result: Parameters<typeof __testing.routingTablePanel>[8] = [];
+		const lines = __testing.routingTablePanel(config, [], ["worker"], 120, theme, 40, ["j", "j", "s"], [], result, {
+			sessionModel: "p/session", sessionThinking: "medium", agentModelContext,
+		}).map(stripAnsi);
+		assert.match(lines.join("\n"), new RegExp(`inherit → p/${definition ? "definition" : "default"}`));
+		assert.deepEqual(config, { orchestrator: { model: "p/orchestrator" } });
+		assert.equal(result.length, 0, "display adds no unsaved route to save");
+	}
+});
 
 test("master-detail groups agents in order and stacks below 90 columns", t => {
 	const agents = ["review-risk", "jd-judge-a", "gentle-ai-worker", "custom"];
