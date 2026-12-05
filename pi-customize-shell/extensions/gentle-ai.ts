@@ -5526,14 +5526,14 @@ class RoutingTablePanel implements OverlayComponent {
 			return safe + " ".repeat(Math.max(0, agentCol - visibleWidth(safe)));
 		};
 		const tierRoom = Object.values(this.draft).some((entry) => entry.model && this.fastModels.has(entry.model)) ? 12 : 0;
-		// Reserve a real fallback column before spending space on tier/mode chips.
+		// Reserve both interactive tier controls and the visible fallback column.
 		const rowKeys = [PROFILE_ORCHESTRATOR_KEY, ...this.agents];
 		// Keep the effort dropdown and clamped-level explanations intact whenever
 		// the terminal can hold them; do not impose a 24-column model ceiling.
 		const effortCol = Math.max(9, Math.min(10, Math.floor(inner * 0.15)), ...rowKeys.map((key) => visibleWidth(this.effortValue(key)) + 1));
 		const wantedModelCol = Math.min(40, Math.max(24, ...rowKeys.map((key) => visibleWidth(this.modelValue(key)) + 1)));
-		const fallbackCol = Math.min(28, Math.max(11, Math.min(Math.floor(inner * 0.25), inner - 2 - agentCol - effortCol - wantedModelCol)));
-		const modelCol = Math.max(2, Math.min(wantedModelCol, inner - 2 - agentCol - effortCol - fallbackCol));
+		const fallbackCol = Math.min(28, Math.max(11, Math.min(Math.floor(inner * 0.25), inner - 2 - agentCol - effortCol - wantedModelCol - tierRoom)));
+		const modelCol = Math.max(2, Math.min(wantedModelCol, inner - 2 - agentCol - effortCol - fallbackCol - tierRoom));
 		const effortStart = 2 + agentCol + modelCol;
 		const fallbackStart = effortStart + effortCol;
 		const cell = (text: string, width: number) => {
@@ -5544,7 +5544,7 @@ class RoutingTablePanel implements OverlayComponent {
 			const focused = this.rows[this.cursor] === key;
 			const model = this.modelValue(key);
 			const effort = this.effortValue(key);
-			const tier = this.draft[key]?.model && this.fastModels.has(this.draft[key]!.model!) ? `  ${this.draft[key]?.tier === "fast" ? "Fast" : "Standard"} ▾` : "";
+			const tier = this.draft[key]?.model && this.fastModels.has(this.draft[key]!.model!) ? `${this.draft[key]?.tier === "fast" ? "Fast" : "Standard"} ▾` : "";
 			const modelTone: PanelTone = this.isEdited(key, "model")
 				? "edited"
 				: model === LEAVE_ORCHESTRATOR_UNTOUCHED || model === "inherit" || model === ROUTING_PI_DEFAULT ? "dim" : "text";
@@ -5559,22 +5559,22 @@ class RoutingTablePanel implements OverlayComponent {
 				? truncateToWidth(`↪ ${sanitizeTerminalText(chain[0]!.model)}`, fallbackCol - 1 - visibleWidth(suffix), "…") + suffix
 				: "— f to add";
 			const fallbackCell = cell(fallback, fallbackCol);
-			const chipRoom = inner - fallbackStart - visibleWidth(fallback) - 1;
-			const shownTier = visibleWidth(tier) <= chipRoom ? tier : "";
-			const chip = chips.find((form) => visibleWidth(form.text) <= chipRoom - visibleWidth(shownTier));
-			const tail = shownTier + (chip?.text ?? "");
+			const tierCell = tierRoom ? cell(tier, tierRoom) : "";
+			const chipRoom = inner - fallbackStart - visibleWidth(fallback) - 1 - visibleWidth(tierCell);
+			const chip = chips.find((form) => visibleWidth(form.text) <= chipRoom);
+			const tail = chip?.text ?? "";
 			// Compact fallback text leaves its unused padding available to chips.
-			const fallbackText = tail ? fallback + " " : fallbackCell;
-			const plain = `${focused ? "▸ " : "  "}${padLabel(label)}${cell(model, modelCol)}${cell(effort, effortCol)}${fallbackText}${tail}`;
+			const fallbackText = tierCell || tail ? fallback + " " : fallbackCell;
+			const plain = `${focused ? "▸ " : "  "}${padLabel(label)}${cell(model, modelCol)}${cell(effort, effortCol)}${fallbackText}${tierCell}${tail}`;
 			const styled =
 				this.renderText(focused ? "▸ " : "  ", "accent")
 				+ this.renderText(padLabel(label), labelTone)
 				+ this.renderText(cell(model, modelCol), modelTone)
 				+ this.renderText(cell(effort, effortCol), effortTone)
 				+ this.renderText(fallbackText, "dim")
-				+ this.renderText(shownTier, this.isEdited(key, "tier") ? "edited" : "status")
+				+ this.renderText(tierCell, this.isEdited(key, "tier") ? "edited" : "status")
 				+ (chip ? this.renderText(chip.text, ORCHESTRATOR_MODE_CHIP_TONE) : "");
-			if (shownTier) region({ kind: "tier", row: key }, fallbackStart + visibleWidth(fallbackText), fallbackStart + visibleWidth(fallbackText + shownTier));
+			if (tier) region({ kind: "tier", row: key }, fallbackStart + visibleWidth(fallbackText), fallbackStart + visibleWidth(fallbackText + tierCell));
 			if (effort) region({ kind: "effort", row: key }, effortStart, fallbackStart);
 			region({ kind: "row", row: key }, 0, inner);
 			lines.push(this.hoverWrap(`row:${key}`, styled, plain, inner));
@@ -5586,7 +5586,7 @@ class RoutingTablePanel implements OverlayComponent {
 		// The header doubles as the "every agent" row: Model ▾ and Effort ▾.
 		const headerFocused = this.rows[this.cursor] === ROUTING_ALL_ROW;
 		const headerBase = `${headerFocused ? "▸ " : "  "}${cell("Agent", agentCol)}${cell("Model ▾", modelCol)}${cell("Effort ▾", effortCol)}${cell("Fallback", fallbackCol)}`;
-		const allFast = tierRoom && visibleWidth(`${headerBase}  All Fast`) <= inner ? "  All Fast" : "";
+		const allFast = tierRoom ? cell("All Fast", tierRoom) : "";
 		const headerNote = visibleWidth(`${headerBase}${allFast}   set every agent`) <= inner ? "   set every agent" : "";
 		const headerPlain = `${headerBase}${allFast}${headerNote}`;
 		region({ kind: "effort", row: ROUTING_ALL_ROW }, effortStart, effortStart + "Effort ▾".length);
@@ -13208,6 +13208,7 @@ function createGentleAiExtensionForTesting(
 		await refreshReviewSessionPermissionStatus(ctx);
 		await surfaceDevBinaryOverride(ctx);
 		try {
+			const hadAssets = hasPackageAssetOwnerInstallation("delegation") || hasPackageAssetOwnerInstallation("review");
 			const installResult = installPackageAssets(ctx.cwd, true, ["delegation", "review"], undefined, { preserveManagedAgentRouting: true });
 			migrateLegacyProjectModelOverrides(ctx.cwd);
 			const modelResult = await applySavedModelConfig(ctx);
@@ -13218,7 +13219,9 @@ function createGentleAiExtensionForTesting(
 				);
 				return;
 			}
-			if (ctx.hasUI && (modelResult.updated > 0 || installResult.agents + installResult.chains + installResult.support > 0)) {
+			// Bootstrap stays silent without routing changes; report actual upgrades
+			// to an existing installation, not the first materialization of assets.
+			if (ctx.hasUI && (modelResult.updated > 0 || (hadAssets && installResult.agents + installResult.chains + installResult.support > 0))) {
 				ctx.ui.notify(
 					`el Gentleman applied saved model config (${modelResult.updated} routing update(s)). Global delegation/review assets ready: ${installResult.agents} new agent(s), ${installResult.chains} new chain(s), ${installResult.support} new support file(s).`,
 					"info",

@@ -144,11 +144,15 @@ test("tier and fallback controls coexist at narrow and wide widths", () => {
   const clicked = __testing.routingTablePanel(draft, [model], [], width, undefined, undefined, [], [{ type: "click", x: tierX, y: row }], [], options);
   assert.match(clicked.join("\n"), /Fast ▾/);
   assert.match(clicked.join("\n"), /↑↓ agent/);
-  if (width === 72) assert.doesNotMatch(clicked.join("\n"), /t tier/);
-  else assert.match(clicked.join("\n"), /t tier/);
+  // S3 prioritizes the fallback hint and agent navigation; the shorter hint
+  // set now also leaves room for the tier shortcut at 72 columns.
+  assert.match(clicked.join("\n"), /t tier/);
+  assert.match(clicked.join("\n"), /f fallback model/);
+  assert.match(clicked.join("\n"), /Fallback/);
  }
  const wide = __testing.routingTablePanel(draft, [model], [], 120, undefined, undefined, ["t"], [], [], { fastModels: [model], fallbacks });
- assert.match(wide.join("\n"), /Fast ▾\s+↪ fallback\/model/);
+ // S3 makes fallback a real column before the tier/mode controls.
+ assert.match(wide.join("\n"), /↪ fallback\/model\s+Fast ▾/);
  const fallbackCard = __testing.routingTablePanel(draft, [model], [], 120, undefined, undefined, ["f"], [], [], { fastModels: [model], fallbacks });
  assert.match(fallbackCard.join("\n"), /Fallbacks for the orchestrator/);
 });

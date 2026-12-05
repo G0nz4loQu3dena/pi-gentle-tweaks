@@ -71,6 +71,15 @@ function startupFixture(t: test.TestContext) {
  return { root, home, config, save, ctx, start, notices, writes };
 }
 
+test("first startup without saved routing installs assets silently", async t => {
+ const f = startupFixture(t);
+ fs.writeFileSync(join(process.env.GENTLE_PI_CONFIG_HOME!, "models.json"), "{}");
+ await f.start();
+ assert.ok(fs.existsSync(join(f.home, "agents/gentle-ai-worker.md")));
+ assert.ok(f.writes.length > 0, "silent startup still installs the required assets");
+ assert.deepEqual(f.notices, []);
+});
+
 test("consecutive startups with saved profiles perform no second agent writes or notice", async t => {
  const f = startupFixture(t);
  await f.start();
