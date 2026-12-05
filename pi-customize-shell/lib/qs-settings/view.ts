@@ -3,6 +3,7 @@ import { Input, fuzzyFilter, isKeyRelease, matchesKey, truncateToWidth, visibleW
 import { keyFromInput, keymapLabel, keymapOwner, loadKeymaps, normalizeKeyId, KEYMAP_RELOAD_NOTICE } from "../keymaps.ts";
 import { createNativeFullscreenInteraction } from "../native-fullscreen-interaction.ts";
 import { sanitizeTerminalText } from "../terminal-theme.ts";
+import { panelFooterGap } from "../panel-footer.ts";
 import { readShortcuts, saveShortcuts } from "./store.ts";
 
 // New settings pages extend this tab registry, not an intermediate menu.
@@ -127,7 +128,22 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 					wrap(notice || "Esc closes and discards unsaved changes.").map(s => text(s, "muted")),
 				];
 				const footerRows = footerGroups.reduce((count, group) => count + group.length, 0);
-				const listRoom = Math.max(1, available - lines.length - footerRows - detail.length - 1);
+				// Budget against the complete list before windowing: decorative gaps
+				// yield before any command row. Drop order: subtitle, description,
+				// hints/notice, actions/hints, detail/actions, columns/detail.
+				let reserved = lines.length + listHeight + detail.length;
+				const gap = () => {
+					const rows = panelFooterGap(available, reserved, footerRows);
+					reserved += rows;
+					return rows;
+				};
+				const detailGap = gap();
+				const footerGaps = footerGroups.map(() => gap());
+				const descriptionGap = command ? gap() : 0;
+				const subtitleGap = gap();
+				if (descriptionGap) detail.splice(2, 0, "");
+				if (subtitleGap) lines.push("");
+				const listRoom = Math.max(1, available - lines.length - footerRows - detail.length - detailGap - footerGaps.reduce((sum, rows) => sum + rows, 0));
 				const focus = Math.max(0, ...columns.map(c => c.findIndex(row => row.name === command?.name)));
 				const start = Math.max(0, Math.min(focus - Math.floor(listRoom / 2), listHeight - listRoom));
 				for (let row = start; row < Math.min(listHeight, start + listRoom); row++) {
@@ -138,11 +154,16 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 						return fit(text(fit(`${active ? "▸ " : "  "}${cell.label}`, Math.max(0, columnWidth - visibleWidth(key) - 2)) + `  ${key}`, active ? "accent" : "text"), columnWidth);
 					}).join("   "));
 				}
-				// Keep the detail adjacent to a short list, rather than inserting a
-				// large empty panel. When scrolling, the reserved footer fills the bottom.
-				lines.push("", ...detail);
-				for (const group of footerGroups) lines.push(...group);
-				while (lines.length < available) lines.push("");
+				// Unused list viewport rows keep the detail and footer pinned at the
+				// bottom; they never consume room needed by command content.
+				const tailRows = detail.length + detailGap + footerRows + footerGaps.reduce((sum, rows) => sum + rows, 0);
+				while (lines.length < available - tailRows) lines.push("");
+				if (detailGap) lines.push("");
+				lines.push(...detail);
+				for (const [index, group] of footerGroups.entries()) {
+					if (footerGaps[index]) lines.push("");
+					lines.push(...group);
+				}
 				if (tui.terminal.rows < 2) return lines.slice(0, tui.terminal.rows).map(s => truncateToWidth(s, width));
 				const border = (s: string) => text(s, "border");
 				return [border(`╭${"─".repeat(inner + 2)}╮`), ...lines.slice(0, available).map(s => border("│ ") + fit(s, inner) + border(" │")), border(`╰${"─".repeat(inner + 2)}╯`)].map(s => truncateToWidth(s, width));

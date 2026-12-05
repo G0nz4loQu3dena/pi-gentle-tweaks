@@ -95,6 +95,49 @@ for (const [width, count] of [[180, 3], [148, 3], [147, 2], [130, 2], [120, 2], 
 	if ([180, 120, 70].includes(width)) t.diagnostic(`Realistic ${width}:\n${frame}`);
 });
 
+const contentRows = (frame: string) => frame.split("\n").slice(1, -1).map(row => row.slice(2, -2).trimEnd());
+
+for (const height of [45, 37, 24]) test(`spacing yields before command content at 120x${height}`, async t => {
+	const { boot } = setup(t), r = boot(false, 120, height, REALISTIC);
+	await r.run([ESC]);
+	const rows = contentRows(r.frames[0]);
+	const subtitle = rows.indexOf("Assign keys to /qs:* commands");
+	const detail = rows.indexOf("/qs:agents");
+	const actions = rows.findIndex(row => row.startsWith(ACTIONS));
+	assert.equal(rows.at(-1), "Esc closes and discards unsaved changes.", "notice pinned above bottom border");
+	if (height === 45) {
+		assert.equal(rows[subtitle + 1], "", "subtitle gap");
+		assert.match(rows[subtitle + 2], /VIEWS/);
+		assert.equal(rows[detail - 1], "", "columns/detail gap");
+		assert.deepEqual(rows.slice(detail, actions), ["/qs:agents", "Open qs:agents", "", "Current none · Pending none", ""]);
+		assert.deepEqual(rows.slice(actions + 1), ["", HINTS, "", "Esc closes and discards unsaved changes."]);
+		assert.ok(rows.some((row, i) => row.includes("MODELS & PROFILES") && rows[i - 1].slice(0, 56).trim() === ""), "existing gap within the first column");
+	} else {
+		assert.match(rows[subtitle + 1], /VIEWS/, "subtitle gap yields");
+		assert.deepEqual(rows.slice(detail, actions), ["/qs:agents", "Open qs:agents", "Current none · Pending none"]);
+		assert.deepEqual(rows.slice(actions + 1), [HINTS, "Esc closes and discards unsaved changes."]);
+		assert.notEqual(rows[detail - 1], "", "columns/detail gap yields before scrolling");
+		if (height === 37) for (const name of REALISTIC) assert.match(r.frames[0], new RegExp(`/${name}\\s`), `keep ${name} before spending rows on gaps`);
+		else assert.match(rows[detail - 1], /\/qs:profiles/, "reclaimed gap displays one more command row");
+	}
+	t.diagnostic(`Bottom 14 rows at 120x${height}:\n${r.frames[0].split("\n").slice(-14).join("\n")}`);
+});
+
+test("gaps yield in a defined order before the complete list needs scrolling", async t => {
+	const { boot } = setup(t);
+	for (let height = 37; height <= 43; height++) {
+		const r = boot(false, 120, height, REALISTIC);
+		await r.run([ESC]);
+		const rows = contentRows(r.frames[0]);
+		const before = (text: string) => rows[rows.findIndex(row => row.startsWith(text)) - 1] === "";
+		assert.deepEqual([
+			before("/qs:agents"), before(ACTIONS), before(HINTS),
+			before("Esc closes"), before("Current"), before("VIEWS"),
+		], Array.from({ length: 6 }, (_, i) => i < height - 37), `gap priority at ${height} rows`);
+		for (const name of REALISTIC) assert.match(r.frames[0], new RegExp(`/${name}\\s`));
+	}
+});
+
 test("column navigation follows contiguous visual order and nearest adjacent row", async t => {
 	const { boot } = setup(t), r = boot(false, 180, 40, REALISTIC);
 	await r.run(["\x1b[C", "\x1b[D", DOWN, "\x1b[A", ...Array(10).fill(DOWN), "\x1b[A", ESC]);
