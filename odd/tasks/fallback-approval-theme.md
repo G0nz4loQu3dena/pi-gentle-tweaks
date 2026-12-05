@@ -11,10 +11,10 @@ Branch: `feat/customize-shell` (continues pi-customize-shell). Existing per-agen
 
 ## Tasks
 
-- T1 · S2 · parent · `themes/Quedena-Dark.json` (+ theme test if the suite pins bundled themes); also drop the banner's 50 ms setHeader delay (flash fix) · commit: pending
-- T2 · S1 · worker · approval gate before the subagent mid-run and launch-time fallback and before the orchestrator fallback; decline stops with the quota error; tests · commit: pending
-- T3 · S3 · parent · switch live Pi to the local copy (backup settings, deps, gentle-tweaks filters, remove local quedena-banner extension, theme Quedena-Dark), verify startup · commit: docs only
-- T4 · S1-S3 · parent · docs (FORK.md) and push · commit: pending
+- T1 · S2 · parent · `themes/Quedena-Dark.json` (+ theme test if the suite pins bundled themes); also drop the banner's 50 ms setHeader delay (flash fix) · commit: f083e4f (done)
+- T2 · S1 · worker · approval gate before the subagent mid-run and launch-time fallback and before the orchestrator fallback; decline stops with the quota error; tests · commit: d65ef85 + 708036a (done)
+- T3 · S3 · parent · switch live Pi to the local copy (backup settings, deps, gentle-tweaks filters, remove local quedena-banner extension, theme Quedena-Dark), verify startup · commit: docs only (done)
+- T4 · S1-S3 · parent · docs (FORK.md) and push · commit: this docs commit (done)
 
 ## Log
 
@@ -22,3 +22,4 @@ Branch: `feat/customize-shell` (continues pi-customize-shell). Existing per-agen
 - L2 evidence: fallback chains exist (lib/model-fallback-store.ts profile-fallbacks.json; RoutingTablePanel `f` card in extensions/gentle-ai.ts ~4555-4898). Child switch: lib/agents-runner.ts launchRequest ~969 and fallBack ~995 (set_model + continue prompt, no confirmation). Orchestrator: lib/orchestrator-fallback.ts onSettled 32-75 (setModel + resume, notify only), wired gentle-agents.ts ~2089. Approval primitives: answerThroughUi gentle-agents.ts:741, ctx.ui.confirm precedent :2307. Profiles screen colors come from the active Pi theme (PANEL_TONE_COLOR gentle-ai.ts:4384). Owner has no profile-fallbacks.json yet.
 - L3 decisions: scope subagents + main session; decline stops the agent; dark theme only; implement in the copy and activate it in the live Pi.
 - L4 pending ODD toggle (/odd off|lite|on) proposal stays for after this feature.
+- L5 evidence: T1 Quedena-Dark loads with Pi's loadThemeFromPath; theme + banner tests 26/26. T2 worker 555/555 focused, runtime-harness exit 0 (parent shell); independent verify: S1 met (A1 a turn started by a background notice does not cancel a pending main-session approval; A2 stale dialog/wording); 5 verify probe tests added (163/163). Native review lineage review-848980a8d55e4f0f (resilience+reliability, escalate item 4): approved and acknowledged; advisories R3-001 awaitingFallback flag not cleared on exhausted chain, R3-002 launch rejection message uses cooldown category, R4-001 rejected fallback stays in tried set. T3: backups settings.json/gentle-tweaks.json.pre-customize-shell-20261204-235438; .gentle-ai binary copied; settings packages[0] = local path, theme Quedena-Dark; local quedena-banner moved to ~/.pi/agent/quedena-banner.disabled; Pi resolver shows 34 extensions from the copy, none from npm gentle-pi, single startup-banner; real pty start of pi shows the Quedena lockup, no errors. Startup stats table (GIT/PATH/MCP...) is visible again because the copy keeps upstream's stats under the art.

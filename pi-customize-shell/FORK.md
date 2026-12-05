@@ -18,6 +18,8 @@ git subtree pull --prefix=pi-customize-shell upstream-gentle-shell main --squash
 | Area | Change | Files |
 | --- | --- | --- |
 | Startup banner | The rose and GENTLE text logo are replaced by the Quedena Studio lockup (Figma Brand-Identity node 4:9): the Q mark sweeps in left to right, then "Quedena Studio" appears letter by letter. Wall-clock animation with a short settle delay, quantized fades and minimal color escapes for smooth rendering. The stats table and the `/gentle:guide` reminder are unchanged. | `extensions/startup-banner.ts`, `lib/quedena-lockup.ts`, `scripts/quedena-banner/gen.py`, `tests/startup-banner.test.ts` |
+| Model fallback approval | Every automatic fallback to a secondary model (configured per agent in `/gentle:profiles` → `f`) now asks first: "Approve model fallback — {agent}: {from} failed ({category}). Continue the same task on {to} (thinking: …)? Approve to continue; reject to stop with the original error." Applies to subagents (launch-time swap and mid-run switch) and the main session. Reject, dismiss or no interactive UI → no switch, the agent stops with its original error. | `lib/agents-runner.ts`, `lib/orchestrator-fallback.ts`, `lib/model-fallback-policy.ts`, `extensions/gentle-agents.ts`, tests |
+| Theme | `Quedena-Dark` theme from the Figma Brand-Identity dark-mode tokens (navy surface, slate text, blue accents; success/warning/error use Tailwind 400 green/amber/red, which the brand does not define). Select with `"theme": "Quedena-Dark"` in Pi settings. | `themes/Quedena-Dark.json`, `tests/quedena-theme.test.ts` |
 | Persona | The `gentleman` persona answers Spanish in Peruvian Spanish with tú, never voseo or Argentine slang (same prompt size as upstream). `neutral` is unchanged. | `extensions/gentle-ai.ts`, persona tests, golden fixture, `docs/readme-reference.md` |
 
 ### Banner settings
@@ -29,7 +31,11 @@ git subtree pull --prefix=pi-customize-shell upstream-gentle-shell main --squash
 ## Pending
 
 - Internal package id is still `gentle-pi` (the launcher, update and review code identify the package by that name). Renaming it and the remaining "Gentle Shell" UI strings to a distinct name is a follow-up.
-- Pi still runs `npm:gentle-pi`; switching the live install to this copy is a separate step.
+- Fallback approval advisories from native review (non-blocking): a rejected fallback stays in the episode's tried set, so the same fallback is not offered again after a retry; launch-time rejection reports the cooldown category instead of the original provider text; a pending dialog is not closed when its task is cancelled (the answer has no effect).
+
+## Using this copy as your Pi package
+
+In `~/.pi/agent/settings.json`, replace the `npm:gentle-pi` entry in `packages` with the absolute path of this folder and keep the npm package installed (Pi never deletes it on a settings edit). Pi does not install dependencies for local packages: provide `node_modules` (a symlink farm to an existing Pi + gentle-pi install works) and copy, not symlink, the package-local Gentle AI binary: `cp -Rp ~/.pi/agent/npm/node_modules/gentle-pi/.gentle-ai ./`. If the folder is missing (for example an unmounted volume), Pi silently loads no gentle-pi. Rollback: restore the settings backup and restart Pi. Do not use `pi remove npm:gentle-pi` (it uninstalls the npm package).
 
 ## Development
 
