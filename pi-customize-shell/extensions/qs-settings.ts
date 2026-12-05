@@ -7,7 +7,7 @@ export default function settings(pi: ExtensionAPI, env: NodeJS.ProcessEnv = proc
 	if (env.GENTLE_PI_AGENTS_CHILD === "1") return;
 	const agentDir = env === process.env ? getAgentDir() : env.PI_CODING_AGENT_DIR || getAgentDir();
 	pi.registerCommand("qs:settings", {
-		description: "Open settings > Shortcuts: search /qs:* commands, press a combination to assign, change or remove a key. Run /reload after saving.",
+		description: "Open full-screen Shortcuts: / search commands, Enter record key, s save, d remove, Esc discard and close. Run /reload after saving.",
 		handler: async (_args, ctx) => {
 			if (!ctx.hasUI || ctx.mode !== "tui") {
 				ctx.ui.notify("/qs:settings requires interactive TUI mode.", "warning");

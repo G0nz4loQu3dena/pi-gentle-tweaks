@@ -1,29 +1,31 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { KeybindingsManager, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
+import { KeybindingsManager, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
 import settings from "../extensions/qs-settings.ts";
 
-const ENTER = "\r", ESC = "\x1b", DOWN = "\x1b[B";
-const open = (name = "panel") => [ENTER, ...name, ENTER, ENTER];
-const close = [ESC, ESC, ESC];
+const ENTER = "\r", ESC = "\x1b", DOWN = "\x1b[B", ALT_P = "\x1b[112;3u";
+const select = (name = "panel") => ["/", ...name, ENTER];
+const record = (name = "panel", key = ALT_P) => [...select(name), ENTER, key];
+const ACTIONS = "[ enter · Record key ]  [ s · Save ]  [ d · Remove ]";
+const HINTS = "↑↓ command  / search  enter record key  s save  d remove  esc close";
 
 function setup(t: TestContext) {
 	const home = mkdtempSync(join(tmpdir(), "qs-settings-test-"));
 	t.after(() => rmSync(home, { recursive: true, force: true }));
 	const env = { PI_CODING_AGENT_DIR: home, GENTLE_PI_CONFIG_HOME: home };
 	const path = join(home, "qs-settings-shortcuts.json");
-	function boot(child = false) {
+	function boot(child = false, width = 120, rows = 30) {
 		const commands = new Map<string, any>(), shortcuts = new Map<string, any>();
 		const messages: [string, string][] = [], sent: unknown[] = [], frames: string[] = [];
-		let inputs: string[] = [];
+		let inputs: string[] = [], options: any;
 		const pi = {
-			registerCommand: (name: string, options: unknown) => commands.set(name, options),
-			registerShortcut: (key: string, options: unknown) => shortcuts.set(key, options),
-			getCommands: () => ["qs:panel", "qs:agents", "qs:other", "unrelated", ...commands.keys()].map(name => ({ name, description: `Open ${name}` })),
+			registerCommand: (name: string, value: unknown) => commands.set(name, value),
+			registerShortcut: (key: string, value: unknown) => shortcuts.set(key, value),
+			getCommands: () => ["qs:panel", "qs:agents", "qs:profiles", "qs:mode", "qs:other", "unrelated", ...commands.keys()].map(name => ({ name, description: `Open ${name}` })),
 			sendUserMessage: (...args: unknown[]) => sent.push(args),
 		} as unknown as ExtensionAPI;
 		settings(pi, { ...env, ...(child ? { GENTLE_PI_AGENTS_CHILD: "1" } : {}) });
@@ -31,106 +33,160 @@ function setup(t: TestContext) {
 			mode: "tui", hasUI: true, isIdle: () => true,
 			ui: {
 				notify: (message: string, level: string) => messages.push([message, level]),
-				custom: async (factory: any) => {
+				custom: async (factory: any, config: any) => {
+					options = config;
 					let done = false;
-					const theme = { fg: (_: string, text: string) => text, bold: (s: string) => s };
-					const component = await factory({ terminal: { rows: 30 }, requestRender() {} }, theme, new KeybindingsManager({ ...TUI_KEYBINDINGS, "app.clear": { defaultKeys: "ctrl+c", description: "Clear" } }), () => { done = true; });
-					frames.push(component.render(90).join("\n"));
+					const theme = { fg: (_: string, text: string) => text, bg: (_: string, text: string) => text, bold: (s: string) => s };
+					const component = await factory({ terminal: { rows }, requestRender() {} }, theme, new KeybindingsManager({ ...TUI_KEYBINDINGS, "app.clear": { defaultKeys: "ctrl+c", description: "Clear" } }), () => { done = true; });
+					const frame = () => {
+						const lines = component.render(width);
+						assert.equal(lines.length, rows, "full-screen height");
+						assert.ok(lines.every((line: string) => visibleWidth(line) <= width), "no horizontal overflow");
+						frames.push(lines.join("\n"));
+					};
+					frame();
 					for (const input of inputs) {
 						assert.equal(done, false, "dialog must still own the input");
 						component.handleInput(input);
-						frames.push(component.render(90).join("\n"));
+						frame();
 					}
 					assert.equal(done, true, "script must close the settings view");
 				},
 			},
 		};
-		return { commands, shortcuts, messages, frames, sent, ctx,
+		return { commands, shortcuts, messages, frames, sent, ctx, get options() { return options; },
 			async run(keys: string[]) {
 				inputs = keys;
-				assert.ok(commands.has("qs:settings"));
 				await commands.get("qs:settings").handler("", ctx);
 			} };
 	}
-	return { boot, path, env };
+	return { boot, path };
 }
 
-test("capture, save, restart and execute a registered qs command", async t => {
+for (const width of [120, 70]) test(`full-screen Shortcuts tab, grouped commands, actions and hints at ${width} columns`, async t => {
 	const { boot } = setup(t);
-	const first = boot();
-	assert.ok(first.commands.has("qs:settings"));
-	await first.run([...open(), "\x1b[112;3u", ...close]);
-	assert.match(first.frames.join("\n"), /Press.*combination/);
-	assert.deepEqual(first.messages, [["/qs:panel: alt+p. Run /reload to apply it.", "info"]]);
-	assert.equal(first.shortcuts.size, 0, "new keys require reload");
+	const r = boot(false, width);
+	await r.run([ESC]);
+	assert.deepEqual(r.options, { overlay: true, overlayOptions: { anchor: "center", width: "100%", maxHeight: "100%", margin: 0 } });
+	const frame = r.frames[0];
+	for (const text of ["Shortcuts", "VIEWS", "MODELS & PROFILES", "SESSION", "OTHER", "/qs:panel", "Open qs:agents", "Current", "Pending", ACTIONS]) assert.ok(frame.includes(text), text);
+	assert.ok(frame.replace(/[│\n]/g, " ").replace(/\s+/g, " ").includes(HINTS.replace(/\s+/g, " ")), "complete hints, wrapped only on narrow screens");
+	if (width === 120) assert.ok(frame.includes(HINTS), "exact wide hint row");
+	assert.doesNotMatch(frame, /Settings >|unrelated|Gentle Shell|Gentleman/);
+	assert.match(frame, /▸ \/qs:agents/);
+	assert.equal(frame.includes("│  /qs:agents"), width === 120, "detail alongside only above profiles breakpoint");
+	t.diagnostic(`Shortcuts ${width} columns:\n${frame}`);
+});
+
+test("recording stages a key until s saves; restart dispatches the command", async t => {
+	const { boot, path } = setup(t);
+	const pending = boot();
+	await pending.run([...record(), ESC]);
+	assert.match(pending.frames.join("\n"), /Recording: press a key combination/);
+	assert.match(pending.frames.join("\n"), /Pending\s+alt\+p/);
+	assert.match(pending.frames.join("\n"), /Unsaved/);
+	assert.equal(existsSync(path), false, "Esc discards unsaved changes");
+	const saved = boot();
+	await saved.run([...record(), "s", ESC]);
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { schema: 1, bindings: { "qs:panel": "alt+p" } });
+	assert.match(saved.frames.at(-1)!, /Saved/);
+	assert.match(saved.frames.at(-1)!, /Run \/reload to apply it\./);
+	assert.equal(saved.shortcuts.size, 0, "new keys require reload");
 	const restarted = boot();
 	assert.deepEqual([...restarted.shortcuts.keys()], ["alt+p"]);
 	await restarted.shortcuts.get("alt+p").handler(restarted.ctx);
 	assert.deepEqual(restarted.sent, [["/qs:panel", { expandPromptTemplates: true }]]);
 });
 
-test("missing and corrupt files are empty and never crash", async t => {
+test("change, cancel recording without losing draft, save and remove", async t => {
+	const { boot, path } = setup(t);
+	await boot().run([...record(), "s", ESC]);
+	const r = boot();
+	await r.run([...record("panel", "\x1bq"), ENTER, ESC, "s", ESC]);
+	assert.match(r.frames.at(-1)!, /Current\s+alt\+q/);
+	assert.deepEqual([...boot().shortcuts.keys()], ["alt+q"]);
+	const removed = boot();
+	await removed.run([...select(), "d", ESC]);
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { schema: 1, bindings: {} });
+	assert.match(removed.frames.at(-1)!, /Saved/);
+});
+
+for (const [key, owner] of [["\x03", "Pi (tui.input.copy)"], ["\x1ba", "Subagents overlay"], ["\x1bu", "Subscription usage"], ["\x1b[1;4A", "Todo scroll up"]]) {
+	test(`collision refuses ${owner} with no persistence change`, async t => {
+		const { boot, path } = setup(t);
+		await boot().run([...record("panel", "\x1bq"), "s", ESC]);
+		const before = readFileSync(path, "utf8"), r = boot();
+		await r.run([...record("panel", key), "s", ESC]);
+		assert.equal(r.messages.length, 1);
+		assert.equal(r.messages[0][1], "warning");
+		assert.ok(r.messages[0][0].includes(`is used by ${owner}; choose another key.`));
+		assert.ok(r.frames.at(-1)!.includes(r.messages[0][0]));
+		assert.equal(readFileSync(path, "utf8"), before);
+		assert.deepEqual([...boot().shortcuts.keys()], ["alt+q"]);
+	});
+}
+
+test("saved and pending shortcut collisions are refused", async t => {
+	const { boot, path } = setup(t);
+	await boot().run([...record(), "s", ESC]);
+	const before = readFileSync(path, "utf8"), r = boot();
+	await r.run([...record("other"), "s", ESC]);
+	assert.deepEqual(r.messages, [["alt+p is used by /qs:panel; choose another key.", "warning"]]);
+	assert.equal(readFileSync(path, "utf8"), before);
+	const draft = boot();
+	await draft.run([...record("panel", "\x1bq"), ...record("other", "\x1bq"), ESC]);
+	assert.deepEqual(draft.messages, [["alt+q is used by /qs:panel; choose another key.", "warning"]]);
+	assert.equal(readFileSync(path, "utf8"), before);
+	const stillSaved = boot();
+	await stillSaved.run([...record("panel", "\x1bq"), ...record("other"), ESC]);
+	assert.deepEqual(stillSaved.messages, [["alt+p is used by /qs:panel; choose another key.", "warning"]]);
+	assert.equal(readFileSync(path, "utf8"), before);
+});
+
+test("remove persists only the selected command, leaving another draft unsaved", async t => {
+	const { boot, path } = setup(t);
+	await boot().run([...record(), "s", ESC]);
+	const r = boot();
+	await r.run([...record("other", "\x1bq"), ...select(), "d", ESC]);
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { schema: 1, bindings: {} });
+	assert.match(r.frames.at(-1)!, /Unsaved/);
+});
+
+for (const width of [120, 70]) test(`short terminal keeps selected command, recording and footer at ${width} columns`, async t => {
+	const { boot } = setup(t);
+	const r = boot(false, width, 20);
+	await r.run([...select(), ENTER, ESC, ESC]);
+	assert.match(r.frames.at(-3)!, /Recording: press a key combination/);
+	assert.ok(r.frames.at(-3)!.includes(ACTIONS));
+	assert.match(r.frames.at(-3)!, /▸ \/qs:panel/);
+});
+
+test("Esc recording cancels, search filters, arrows select and empty results disable recording", async t => {
+	const { boot, path } = setup(t);
+	const r = boot();
+	await r.run([...select(), ENTER, ESC, DOWN, ESC]);
+	assert.equal(existsSync(path), false);
+	assert.deepEqual(r.messages, []);
+	const empty = boot();
+	await empty.run(["/", ..."zzzz", ENTER, ENTER, "s", "d", ESC]);
+	assert.match(empty.frames.at(-1)!, /No matching commands/);
+	assert.equal(existsSync(path), false);
+	const arrows = boot();
+	await arrows.run([DOWN, ESC]);
+	assert.match(arrows.frames.at(-1)!, /▸ \/qs:panel/);
+});
+
+test("missing/corrupt files stay unchanged on cancellation; children register nothing", async t => {
 	const { boot, path } = setup(t);
 	assert.equal(boot().shortcuts.size, 0);
 	for (const content of ["{bad", "[]", '{"bindings":{"qs:panel":42}}']) {
 		writeFileSync(path, content);
 		const r = boot();
 		assert.equal(r.shortcuts.size, 0);
-		await r.run([...open(), ESC, ...close]);
-		assert.equal(readFileSync(path, "utf8"), content, "cancellation preserves even invalid data");
+		await r.run([...select(), ENTER, ESC, ESC]);
+		assert.equal(readFileSync(path, "utf8"), content);
 	}
-});
-
-test("changing and removing a shortcut survives restart", async t => {
-	const { boot } = setup(t);
-	await boot().run([...open(), "\x1b[112;3u", ...close]);
-	const changed = boot();
-	await changed.run([...open(), "\x1bq", ...close]);
-	assert.deepEqual([...boot().shortcuts.keys()], ["alt+q"]);
-	const removed = boot();
-	await removed.run([ENTER, ..."panel", ENTER, DOWN, ENTER, ...close]);
-	assert.deepEqual(removed.messages, [["/qs:panel: none. Run /reload to apply it.", "info"]]);
-	assert.equal(boot().shortcuts.size, 0);
-});
-
-for (const [key, label] of [["\x03", "Pi"], ["\x1ba", "Subagents"], ["\x1bu", "Subscription usage"], ["\x1b[1;4A", "Todo"]]) {
-	test(`collision refuses ${label} and preserves saved data`, async t => {
-		const { boot, path } = setup(t);
-		await boot().run([...open(), "\x1bq", ...close]);
-		const before = readFileSync(path, "utf8");
-		const r = boot();
-		await r.run([...open(), key, ...close]);
-		assert.equal(r.messages.length, 1);
-		assert.equal(r.messages[0][1], "warning");
-		assert.match(r.messages[0][0], new RegExp(label, "i"));
-		assert.equal(readFileSync(path, "utf8"), before);
-		assert.deepEqual([...boot().shortcuts.keys()], ["alt+q"]);
-	});
-}
-
-test("another saved shortcut collision is refused, not displaced", async t => {
-	const { boot, path } = setup(t);
-	await boot().run([...open(), "\x1b[112;3u", ...close]);
-	const before = readFileSync(path, "utf8");
-	const r = boot();
-	await r.run([...open("other"), "\x1b[112;3u", ...close]);
-	assert.deepEqual(r.messages, [["alt+p is used by /qs:panel; choose another key.", "warning"]]);
-	assert.equal(readFileSync(path, "utf8"), before);
-});
-
-test("search only lists qs commands; Esc capture cancels without registering", async t => {
-	const { boot } = setup(t);
-	const r = boot();
-	await r.run([...open(), ESC, ...close]);
-	assert.equal(r.shortcuts.size, 0);
-	assert.deepEqual(r.messages, []);
-	assert.doesNotMatch(r.frames.join("\n"), /unrelated/);
-	assert.match(r.frames.join("\n"), /Shortcuts/);
-});
-
-test("child session registers nothing, even with saved shortcuts", async t => {
-	const { boot } = setup(t);
-	await boot().run([...open(), "\x1b[112;3u", ...close]);
+	await boot().run([...record(), "s", ESC]);
 	const child = boot(true);
 	assert.equal(child.commands.size, 0);
 	assert.equal(child.shortcuts.size, 0);

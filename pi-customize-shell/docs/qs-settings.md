@@ -1,13 +1,23 @@
 # Settings and command shortcuts
 
-Run `/qs:settings` in Pi's interactive TUI, or choose **Settings · shortcuts** in the command palette. Settings currently contains **Shortcuts**; more sections can be added without changing the shortcut editor.
+Run `/qs:settings` in Pi's interactive TUI, or choose **Settings · shortcuts** in the command palette. It opens an independent full-screen master-detail overlay, styled like `/qs:profiles`, directly on the **Shortcuts** tab (no intermediate menu). Future settings sections can use additional tabs.
 
-1. Open **Shortcuts** and type to search registered `/qs:*` commands, including `/qs:panel` and `/qs:agents` when available.
-2. Use Up/Down and Enter to choose a command, then **Set / change shortcut**.
-3. **Press** the combination (for example Alt+P), rather than typing its name. Esc cancels capture. Use Ctrl, Alt or Super combinations, or F1–F12; plain typing keys cannot be assigned.
-4. Run `/reload` after saving. New assignments, changes and removals take effect after reload or restart, not live. Until then, previous bindings still apply.
+The left pane groups registered `/qs:*` commands into **VIEWS**, **MODELS & PROFILES**, **SESSION** and **OTHER**, showing each saved key. The right pane shows the selected command's description, current key, pending key and recording state. Below 90 columns the panes stack; the list scrolls around the selection and long hints wrap.
 
-Choose **Remove shortcut** on the same command to remove its saved assignment. Esc goes back or closes settings. Removing an assignment here does not remove shortcuts owned by other extensions (for example the existing Alt+A agents shortcut).
+1. Use ↑↓ to select a command, or `/` to search names and descriptions. Enter ends search; Esc leaves search without closing the view. Press `/` again to clear/edit the filter.
+2. Press **Enter** to record, then **press** the combination (for example Alt+P), rather than typing its name. Esc cancels recording without changing the draft. Use Ctrl, Alt or Super combinations, or F1–F12; plain typing keys cannot be assigned.
+3. The pending key and **Unsaved** status show the draft. Press **s** to save all pending assignments. **Saved** confirms persistence.
+4. Press **d** to immediately remove the selected command's shortcut from disk and its draft; other commands' pending edits remain unsaved. Removing here does not remove shortcuts owned by other extensions (for example the existing Alt+A agents shortcut).
+5. **Esc closes and discards all unsaved changes**, without confirmation. Already saved assignments and removals remain.
+6. Run `/reload` after saving or removing. New assignments, changes and removals take effect after reload or restart, not live. Until then, previous bindings still apply.
+
+The action bar is `[ enter · Record key ]  [ s · Save ]  [ d · Remove ]`, with **Saved**/**Unsaved** right-aligned and unavailable actions dimmed. The dim hint row reads:
+
+```text
+↑↓ command  / search  enter record key  s save  d remove  esc close
+```
+
+Collision warnings and the reload notice also appear inside the overlay.
 
 Conflicts are **refused with a warning**, without changing saved data: Pi's configured built-in keybindings, another command's saved shortcut, and this package's existing shortcuts (including keymap/environment overrides, prompt history and Todo scrolling). Choose a different key. `/hotkeys` shows Pi's active bindings. Terminal protocols can report some combinations ambiguously: Pi interprets legacy Esc+P as Alt+Up; use a terminal with Kitty keyboard support for an unambiguous Alt+P. Super combinations also require terminal support.
 

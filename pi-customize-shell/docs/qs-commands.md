@@ -1,6 +1,6 @@
 # /qs:* command reference
 
-Use `/qs:settings` → **Shortcuts** to assign, change or remove a key for any registered `/qs:*` command. Press the combination, then `/reload`; see [settings and shortcuts](qs-settings.md) for persistence, conflict warnings and terminal limitations. For fork setup and differences, start with the [owner's guide](../FORK.md).
+Use `/qs:settings` → **Shortcuts** to assign, change or remove a key for any registered `/qs:*` command. Press Enter to record the combination, `s` to save, then `/reload`; see [settings and shortcuts](qs-settings.md) for persistence, conflict warnings and terminal limitations. For fork setup and differences, start with the [owner's guide](../FORK.md).
 
 This table follows registrations in `extensions/*.ts`, including their registration helpers in `lib/`. **—** means no default command-opening key; collapse/stop/push-to-talk keys are not command shortcuts. Defaults can be overridden or disabled. Availability depends on loaded extensions, session type and Shell mode; `/qs:settings` lists commands registered in the current session. `/qs:panel` also works with Shell off; Shell-only commands such as `/qs:commands`, `/qs:customize` and `/qs:changes` do not.
 
@@ -32,7 +32,7 @@ This table follows registrations in `extensions/*.ts`, including their registrat
 | `/qs:review-mode` | Show or set the receipt-driven development switch (`status`, `enable`, `disable`); user-initiated only. | — |
 | `/qs:review-session-permission` | Show or revoke in-memory review permission for this exact session/repository (`status`, `revoke`). | — |
 | `/qs:scratch` | List or clean the session scratch directory and recorded clones/worktrees (`list`, `clean`). | — |
-| `/qs:settings` | Open Settings → Shortcuts; search commands and capture a key combination. | — |
+| `/qs:settings` | Open the full-screen Shortcuts tab with grouped commands and key details; `/` search, Enter record, `s` save, `d` remove, Esc discard and close. | — |
 | `/qs:stats` | Show local activity, tokens, cost and models; `r` changes range, `s` project scope. | — |
 | `/qs:status` | Show package status for this project. | — |
 | `/qs:status-timing` | Arm next authorized STATUS-call timing or inspect/clear it (`enable`, `disable`, `show`); never invokes STATUS itself. | — |
