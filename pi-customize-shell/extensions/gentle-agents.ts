@@ -1,5 +1,5 @@
 import { fallbackNotice, MODEL_FALLBACK_ENTRY, profileFallbackChain, type FallbackChange } from "../lib/model-fallback-notice.ts";
-import { sharedCooldown } from "../lib/model-fallback-policy.ts";
+import { fallbackApprovalQuestion, sharedCooldown } from "../lib/model-fallback-policy.ts";
 import { createOrchestratorFallback } from "../lib/orchestrator-fallback.ts";
 import type { ThinkingLevel } from "../lib/model-routing-authority.ts";
 import { agentsViewKey, agentsCollapseKey, agentsStopKey } from "../lib/agents-keys.ts";
@@ -843,6 +843,12 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 				try { return typeof pi.getThinkingLevel === "function" ? pi.getThinkingLevel() as ThinkingLevel : undefined; }
 				catch { return undefined; }
 			},
+			approve: async (change, thinking) => {
+				if (!ctx.hasUI || ctx.mode === "print" || ctx.mode === "json") return false;
+				const approved = await ctx.ui.confirm("Approve model fallback", fallbackApprovalQuestion("main session", change.from, change.category, change.to, thinking));
+				return approved === true && activeSessionId() === sessionId && widgetCtx?.sessionManager === ctx.sessionManager;
+			},
+			declined: () => ctx.ui.notify(ctx.hasUI && ctx.mode !== "print" && ctx.mode !== "json" ? "Model fallback rejected or dismissed; main session stopped with the original error." : "Model fallback approval unavailable (no interactive UI); main session stopped with the original error.", "warning"),
 			announce: (change) => announceFallback(change, undefined),
 			resume: (message) => pi.sendUserMessage(message, { deliverAs: "followUp" }),
 			cooldown: sharedCooldown(),
@@ -2110,7 +2116,12 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 	});
 
 	const runner = new AgentRunner(store, loadAgentsConfig({ cwd: process.cwd(), home: deps.home, agentHome }), deps, {
-		askUser: (_taskId, ask, raw) => answerThroughUi(ui, ask, raw),
+		askUser: async (taskId, ask, raw) => {
+			const task = store.get(taskId);
+			const ownerUi = task?.parentSessionId === activeSessionId() && widgetCtx?.mode !== "print" && widgetCtx?.mode !== "json" ? ui : undefined;
+			const answer = await answerThroughUi(ownerUi, ask, raw);
+			return ownerUi === ui && task?.parentSessionId === activeSessionId() ? answer : { cancelled: true };
+		},
 		onNotification: (task, message) => {
 			if (activeSessionId() !== task.parentSessionId || isFinished(task.status)) return false;
 			messages.enqueueNotification(task, message, deps.now());

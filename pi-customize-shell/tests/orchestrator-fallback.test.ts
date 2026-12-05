@@ -6,7 +6,7 @@ import { createOrchestratorFallback } from "../lib/orchestrator-fallback.ts";
 const failed = (errorMessage: string) => [{ role: "user", content: "hi" }, { role: "assistant", content: [], stopReason: "error", errorMessage }];
 const ok = [{ role: "assistant", content: [{ type: "text", text: "done" }], stopReason: "stop" }];
 
-function setup(options: { chain?: Array<{ model: string; thinking?: "low" | "high" }>; catalog?: string[]; refuse?: string[]; throwing?: string[] } = {}) {
+function setup(options: { chain?: Array<{ model: string; thinking?: "low" | "high" }>; catalog?: string[]; refuse?: string[]; throwing?: string[]; approve?: () => Promise<boolean> } = {}) {
 	let current = "orc/primary";
 	const log: string[] = [];
 	const fallback = createOrchestratorFallback({
@@ -24,11 +24,34 @@ function setup(options: { chain?: Array<{ model: string; thinking?: "low" | "hig
 		announce: (change) => log.push(`notice ${change.from}->${change.to} ${change.category}`),
 		resume: (message) => log.push(`resume ${/continue/i.test(message)}`),
 		thinking: () => "medium",
+		approve: options.approve ?? (async () => true),
+		declined: () => log.push("declined"),
 		cooldown: new ModelCooldown(),
 		now: () => 1000,
 	});
 	return { fallback, log, current: () => current };
 }
+
+test("fallback waits for approval and rejection preserves the failed session", async () => {
+	let answer!: (approved: boolean) => void;
+	const { fallback, log, current } = setup({ approve: () => new Promise(resolve => { answer = resolve; }) });
+	const pending = fallback.onSettled(failed("insufficient_quota"));
+	assert.deepEqual(log, []);
+	answer(false);
+	assert.equal(await pending, false);
+	assert.equal(current(), "orc/primary");
+	assert.deepEqual(log, ["declined"]);
+});
+
+test("aborting while approval is pending prevents a late approval from resuming", async () => {
+	let answer!: (approved: boolean) => void;
+	const { fallback, log } = setup({ approve: () => new Promise(resolve => { answer = resolve; }) });
+	const pending = fallback.onSettled(failed("rate limit exceeded"));
+	await fallback.onSettled([], { aborted: true });
+	answer(true);
+	assert.equal(await pending, false);
+	assert.deepEqual(log, ["declined"]);
+});
 
 test("an orchestrator turn that hits its usage limit switches the session model and resumes", async () => {
 	const { fallback, log, current } = setup();

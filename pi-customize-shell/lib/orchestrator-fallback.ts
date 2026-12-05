@@ -21,6 +21,9 @@ export interface OrchestratorFallbackDeps {
 	setThinking(level: ThinkingLevel): void;
 	/** The session's effort when the episode began: a step without its own effort runs at it. */
 	thinking(): ThinkingLevel | undefined;
+	/** Missing approval capability is a rejection, never implicit consent. */
+	approve?(change: FallbackChange, thinking: ThinkingLevel | undefined): Promise<boolean>;
+	declined?(): void;
 	announce(change: FallbackChange): void;
 	resume(message: string): void;
 	cooldown: ModelCooldown;
@@ -32,14 +35,19 @@ type AssistantLike = { role?: unknown; stopReason?: unknown; errorMessage?: unkn
 export function createOrchestratorFallback(deps: OrchestratorFallbackDeps) {
 	const tried = new Set<string>();
 	let episodeThinking: ThinkingLevel | undefined;
+	let awaitingApproval = false;
+	let generation = 0;
 	return {
 		/** Handles a settled run (its last attempt's messages); true when the session moved to a fallback and resumed. */
 		async onSettled(messages: readonly unknown[], settled: { aborted?: boolean } = {}): Promise<boolean> {
 			if (settled.aborted) {
+				generation++;
 				// The user stopped the run: never resume it on another model.
 				tried.clear();
 				return false;
 			}
+			if (awaitingApproval) return false;
+			const episode = generation;
 			const last = [...messages].reverse().find((message) => (message as AssistantLike)?.role === "assistant") as AssistantLike | undefined;
 			const category = assistantErrorCategory(last);
 			if (category === undefined) {
@@ -61,10 +69,16 @@ export function createOrchestratorFallback(deps: OrchestratorFallbackDeps) {
 				if (!pick?.fallback || !pick.model) return false;
 				tried.add(pick.model);
 				if (!deps.available(pick.model)) continue;
+				const level = pick.thinking ?? episodeThinking;
+				awaitingApproval = true;
+				let approved = false;
+				try { approved = await deps.approve?.({ agent: "main session", from: current ?? "default", to: pick.model, category }, level) === true; }
+				catch { /* An unavailable dialog is not consent. */ }
+				finally { awaitingApproval = false; }
+				if (!approved || episode !== generation) { deps.declined?.(); return false; }
 				// Pi may refuse or throw (an expired login): the next step gets its turn.
 				const switched = await deps.setModel(pick.model).catch(() => false);
 				if (!switched) continue;
-				const level = pick.thinking ?? episodeThinking;
 				if (level) deps.setThinking(level);
 				deps.announce({ agent: "orchestrator", from: current ?? "default", to: pick.model, category });
 				deps.resume(fallbackContinuePrompt(current, pick.model, category));

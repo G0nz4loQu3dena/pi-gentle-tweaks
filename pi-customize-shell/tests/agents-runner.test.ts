@@ -11,6 +11,7 @@ import { AGENT_MODE, parseAgentsConfig, resolveAgentProfile, type AgentDefinitio
 import { MISSING_TOOLS_NOTE_PREFIX, TASK_STATUS, TaskStore, THREAD_ITEM, type TaskRecord } from "../lib/agents-protocol.ts";
 import { AgentRunner, childArguments, JsonLines, piCommand, abortReasonText, REQUESTED_TOOLS_ENV, CHILD_SKILLS_CATALOG_ENV, type ChildLike, type RunnerDeps, type RunnerHooks, type TaskRequest } from "../lib/agents-runner.ts";
 import { fakeChild, type FakeChild } from "./agents-fake-child.ts";
+import { sharedCooldown } from "../lib/model-fallback-policy.ts";
 import { INTERACTIVE_HOST_ENV } from "../lib/rpc-host.ts";
 
 // Gentle Agents runner: every subagent is a child `pi --mode rpc` process.
@@ -34,7 +35,7 @@ interface Harness {
 	advance(ms: number): void;
 }
 
-function harness(options: { resolvePi?: RunnerDeps["resolvePi"]; failStart?: boolean; process?: RunnerDeps["process"]; pid?: number; maxConcurrency?: number; stallTimeoutMs?: number; toolStallTimeoutMs?: number; cleanupTimeoutMs?: number; drainTimeoutMs?: number; answer?: Record<string, unknown>; exitOnKill?: boolean; exitOnStdinEnd?: boolean; state?: Record<string, unknown>; stateSuccess?: boolean; onNotification?: RunnerHooks["onNotification"]; onSuccessfulMutation?: RunnerHooks["onSuccessfulMutation"]; onFinish?: RunnerHooks["onFinish"]; onFallback?: RunnerHooks["onFallback"]; reject?: (command: Record<string, unknown>) => boolean; hold?: (command: Record<string, unknown>) => boolean } = {}): Harness {
+function harness(options: { askUser?: RunnerHooks["askUser"]; resolvePi?: RunnerDeps["resolvePi"]; failStart?: boolean; process?: RunnerDeps["process"]; pid?: number; maxConcurrency?: number; stallTimeoutMs?: number; toolStallTimeoutMs?: number; cleanupTimeoutMs?: number; drainTimeoutMs?: number; answer?: Record<string, unknown>; exitOnKill?: boolean; exitOnStdinEnd?: boolean; state?: Record<string, unknown>; stateSuccess?: boolean; onNotification?: RunnerHooks["onNotification"]; onSuccessfulMutation?: RunnerHooks["onSuccessfulMutation"]; onFinish?: RunnerHooks["onFinish"]; onFallback?: RunnerHooks["onFallback"]; reject?: (command: Record<string, unknown>) => boolean; hold?: (command: Record<string, unknown>) => boolean } = {}): Harness {
 	const children: FakeChild[] = [];
 	const timers: Harness["timers"] = [];
 	const asks: Harness["asks"] = [];
@@ -76,10 +77,10 @@ function harness(options: { resolvePi?: RunnerDeps["resolvePi"]; failStart?: boo
 	};
 	const store = new TaskStore();
 	const runner = new AgentRunner(store, { maxConcurrency: options.maxConcurrency ?? 2, stallTimeoutMs: options.stallTimeoutMs ?? 10_000, toolStallTimeoutMs: options.toolStallTimeoutMs, cleanupTimeoutMs: options.cleanupTimeoutMs, drainTimeoutMs: options.drainTimeoutMs }, deps, {
-		askUser: async (taskId, ask) => {
+		askUser: options.askUser ?? (async (taskId, ask) => {
 			asks.push({ taskId, method: ask.method });
-			return options.answer ?? { value: "yes" };
-		},
+			return options.answer ?? { value: "yes", confirmed: true };
+		}),
 		onFinish: (task, observations) => { finishes.push(task.id); options.onFinish?.(task, observations); },
 		onNotification: options.onNotification,
 		onSuccessfulMutation: options.onSuccessfulMutation,
@@ -2619,6 +2620,71 @@ test("errors another model would repeat, or an exhausted chain, fail the subagen
 	assert.equal(exhausted.status, TASK_STATUS.FAILED, "the last model failing ends the task");
 	assert.match(exhausted.error ?? "", /quota/);
 	assert.equal(spent.children[0].written.filter((command) => command.type === "set_model").length, 1);
+});
+
+for (const answer of [{ confirmed: false }, { cancelled: true }]) {
+	test(`fallback rejection stops with original error (${JSON.stringify(answer)})`, async () => {
+		const h = harness({ answer });
+		const task = h.runner.run(request({ model: { provider: "approval", id: "cancelled" in answer ? "unavailable" : "declined" }, fallbacks: [{ model: "approval/backup" }] }));
+		await tick();
+		const child = h.children[0];
+		child.emit({ type: "agent_end", messages: [{ role: "assistant", content: [], stopReason: "error", errorMessage: "insufficient_quota: original error" }] });
+		child.emit({ type: "agent_settled" });
+		await tick(); await tick();
+		assert.equal(child.written.filter(c => c.type === "set_model").length, 0);
+		const done = await h.runner.waitFor(task.id);
+		assert.equal(done.status, TASK_STATUS.FAILED);
+		assert.equal(done.error, "assistant reported an error (quota)", "preserves the existing classified failure path");
+		assert.equal(h.asks.length, 1);
+		assert.ok(h.store.thread(task.id)?.items.some(item => item.kind === THREAD_ITEM.NOTE && item.text.includes("cancelled" in answer ? "approval unavailable" : "Fallback rejected")));
+	});
+}
+
+for (const approve of [true, false, undefined]) {
+	test(`launch fallback waits for explicit approval (${approve})`, async () => {
+		const primary = `launch-approval/primary-${approve}`;
+		sharedCooldown().mark(primary, "quota", 1000);
+		let resolve!: (answer: { confirmed?: boolean; cancelled?: boolean }) => void;
+		const h = harness({ maxConcurrency: 1, askUser: async (_id, ask, raw) => {
+			assert.equal(ask.method, "confirm");
+			assert.equal(raw.message, `explore: ${primary} failed (quota). Continue the same task on launch-approval/backup (thinking: low)? Approve to continue; reject to stop with the original error.`);
+			return new Promise(done => { resolve = done; });
+		} });
+		const task = h.runner.run(request({ model: { provider: "launch-approval", id: `primary-${approve}` }, fallbacks: [{ model: "launch-approval/backup", thinking: "low" }] }));
+		const queued = h.runner.run(request());
+		await tick();
+		assert.equal(h.children.length, 0, "no spawn and no slot released while approval is pending");
+		assert.equal(h.store.get(task.id)?.model, primary);
+		resolve(approve === undefined ? { cancelled: true } : { confirmed: approve });
+		await tick();
+		if (approve) {
+			assert.equal(h.spawnOptions[0].args[h.spawnOptions[0].args.indexOf("--model") + 1], "launch-approval/backup:low");
+			h.runner.cancel(task.id);
+		} else {
+			assert.equal((await h.runner.waitFor(task.id)).status, TASK_STATUS.FAILED);
+			assert.equal(h.store.get(task.id)?.model, primary);
+			assert.match(h.store.get(task.id)?.error ?? "", /quota.*approval unavailable/);
+		}
+		h.runner.cancel(queued.id); await tick();
+	});
+}
+
+test("mid-run fallback waits without switching or resuming until approval", async () => {
+	let resolve!: (answer: { confirmed: boolean }) => void;
+	const h = harness({ askUser: () => new Promise(done => { resolve = done; }) });
+	const task = h.runner.run(request({ model: { provider: "wait-approval", id: "primary" }, fallbacks: [{ model: "wait-approval/backup" }] }));
+	await tick();
+	const child = h.children[0];
+	child.emit({ type: "agent_end", messages: [{ role: "assistant", content: [], stopReason: "error", errorMessage: "rate limit exceeded" }] });
+	child.emit({ type: "agent_settled" });
+	await tick();
+	h.advance(20_000);
+	assert.equal(child.written.filter(c => c.type === "set_model").length, 0);
+	assert.equal(child.written.filter(c => c.type === "prompt").length, 1);
+	resolve({ confirmed: true }); await tick(); await tick();
+	assert.equal(child.written.filter(c => c.type === "set_model").length, 1);
+	assert.equal(child.written.filter(c => c.type === "prompt").length, 2);
+	h.runner.cancel(task.id); await tick();
 });
 
 test("a launch whose primary model is cooling down starts on the first usable fallback", async () => {

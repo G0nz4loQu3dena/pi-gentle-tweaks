@@ -132,6 +132,11 @@ export function sharedCooldown(): ModelCooldown {
 	return (host[SHARED] ??= new ModelCooldown());
 }
 
+/** Shared approval copy: approval always authorizes only this proposed switch. */
+export function fallbackApprovalQuestion(agent: string, from: string, category: TerminalErrorCategory, to: string, thinking?: string): string {
+	return `${agent}: ${from} failed (${category}). Continue the same task on ${to} (thinking: ${thinking ?? "default"})? Approve to continue; reject to stop with the original error.`;
+}
+
 export type ModelPick = { model: string | undefined; thinking?: ThinkingLevel; fallback: boolean };
 
 /**

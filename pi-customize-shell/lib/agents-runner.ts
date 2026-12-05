@@ -1,4 +1,4 @@
-import { pickModel, sharedCooldown, shouldFallBack, type ModelCooldown } from "./model-fallback-policy.ts";
+import { fallbackApprovalQuestion, pickModel, sharedCooldown, shouldFallBack, type ModelCooldown } from "./model-fallback-policy.ts";
 import type { FallbackChain } from "./model-fallback-store.ts";
 import { fallbackContinuePrompt } from "./model-fallback-notice.ts";
 import { isSessionChangeEvidence, type SessionChangeEvidence } from "./session-changes.ts";
@@ -218,6 +218,8 @@ interface LiveTask {
 	sawRunEvent: boolean;
 	/** The category of the last failed final response, for the fallback decision. */
 	errorCategory?: TerminalErrorCategory;
+	awaitingFallback?: boolean;
+	waitingForApproval?: boolean;
 	/** Models this run already used or tried, so a chain never loops. */
 	triedModels?: Set<string>;
 	observations?: ChildObservationBuffer;
@@ -589,6 +591,7 @@ export class AgentRunner {
 	private readonly hooks: RunnerHooks;
 	private readonly processControl: ProcessControl;
 	private readonly queue: Array<{ task: TaskRecord; request: TaskRequest }> = [];
+	private readonly preparing = new Set<string>();
 	private readonly live = new Map<string, LiveTask>();
 	private readonly waiters = new Map<string, Array<(task: TaskRecord) => void>>();
 	private readonly queryWaiters = new Map<string, Array<(query: TaskQuery | undefined) => void>>();
@@ -723,6 +726,11 @@ export class AgentRunner {
 			this.finish(id, TASK_STATUS.CANCELLED, `${reason} before start`);
 			return true;
 		}
+		if (this.preparing.delete(id)) {
+			this.finish(id, TASK_STATUS.CANCELLED, `${reason} before start`);
+			this.pump();
+			return true;
+		}
 		if (!this.live.has(id)) return false;
 		this.requestStop(id, TASK_STATUS.CANCELLED, reason, true);
 		return true;
@@ -736,7 +744,7 @@ export class AgentRunner {
 	}
 
 	cancelAll(reason = "cancelled"): number {
-		const ids = [...this.queue.map((entry) => entry.task.id), ...this.live.keys()];
+		const ids = [...this.queue.map((entry) => entry.task.id), ...this.preparing, ...this.live.keys()];
 		return ids.filter((id) => this.cancel(id, reason)).length;
 	}
 
@@ -748,17 +756,28 @@ export class AgentRunner {
 	}
 
 	private pump(): void {
-		while (this.live.size < this.limits.maxConcurrency && this.queue.length > 0) {
+		while (this.live.size + this.preparing.size < this.limits.maxConcurrency && this.queue.length > 0) {
 			const entry = this.queue.shift();
 			if (!entry) continue;
 			const { task, request } = entry;
-			this.launch(task.id, request);
+			const primary = request.model ? formatModelRef(request.model) : undefined;
+			if (!primary || !request.fallbacks?.length || (this.deps.cooldown ?? sharedCooldown()).available(primary, this.deps.now())) {
+				this.launch(task.id, request);
+				continue;
+			}
+			this.preparing.add(task.id);
+			void this.launchRequest(task.id, request).then((launch) => {
+				if (!this.preparing.delete(task.id)) return;
+				if (launch) this.launch(task.id, request, launch.announce, launch.request);
+				else this.finish(task.id, TASK_STATUS.FAILED, `${formatModelRef(request.model!)} is cooling down (${(this.deps.cooldown ?? sharedCooldown()).reason(formatModelRef(request.model!), this.deps.now())}); fallback rejected or approval unavailable`);
+				this.pump();
+			});
 		}
 	}
 
 	// A child that cannot start (missing pi, bad cwd) fails only its task:
 	// spawn exceptions and process errors settle without uncaught host errors.
-	private launch(id: string, request: TaskRequest): void {
+	private launch(id: string, request: TaskRequest, announce?: () => void, initialRequest = request): void {
 		try { request.beforeSpawn?.(); }
 		catch (error) {
 			this.store.update(id, { status: TASK_STATUS.RUNNING, startedAt: this.deps.now(), lastStep: "starting" });
@@ -836,10 +855,9 @@ export class AgentRunner {
 			if (this.processControl.platform === "win32") { env.TMP = scratchDir; env.TEMP = scratchDir; }
 		} catch { scratchDir = undefined; }
 		let child: ChildLike;
-		const launch = this.launchRequest(id, request);
 		try {
 			const pi = this.deps.resolvePi?.() ?? this.deps.pi;
-			child = this.deps.spawn(pi.command, [...pi.args, ...childArguments(launch.request, instructionsTransportPath)], {
+			child = this.deps.spawn(pi.command, [...pi.args, ...childArguments(initialRequest, instructionsTransportPath)], {
 				cwd: request.cwd,
 				env,
 				detached,
@@ -855,7 +873,7 @@ export class AgentRunner {
 			this.finish(id, TASK_STATUS.FAILED, `could not start pi: ${error instanceof Error ? error.message : String(error)}`);
 			return;
 		}
-		launch.announce?.();
+		announce?.();
 		const processGroup = detached && typeof child.pid === "number" && child.pid > 0 ? child.pid : undefined;
 		const live: LiveTask = { child, sawRunEvent: false, mutationStarts: new Map(), inFlightTools: new Map(), argumentProgress: new ToolArgumentProgress(), pending: new Map(), queries: new Map(), replies: new Map(), cancelStall: () => {}, cancelGrace: () => {}, processGroup, terminal: undefined, childExit: undefined, childExitSignal: undefined, instructionsTransportDir, scratchDir, cleanupDeadlineAt: undefined, quarantined: false, nextId: 0, ipcClosed: false, acknowledgedIpcIds: new Set(), acknowledgedIpcOrder: [], stderrTail: "" };
 		if (request.prepareResponseObservations) {
@@ -946,6 +964,7 @@ export class AgentRunner {
 	// A finished tool call returns the task to idle silence.
 	private armStall(id: string, live: LiveTask): void {
 		live.cancelStall();
+		if (live.waitingForApproval) return;
 		const tool = live.inFlightTools.values().next().value;
 		const base = tool === undefined ? this.limits.stallTimeoutMs : Math.max(this.limits.toolStallTimeoutMs ?? this.limits.stallTimeoutMs, this.limits.stallTimeoutMs);
 		const now = this.deps.now();
@@ -965,7 +984,7 @@ export class AgentRunner {
 	}
 
 	/** The request a child starts with: a primary model that is cooling down gives way to its first usable fallback. */
-	private launchRequest(id: string, request: TaskRequest): { request: TaskRequest; announce?: () => void } {
+	private async launchRequest(id: string, request: TaskRequest): Promise<{ request: TaskRequest; announce?: () => void } | undefined> {
 		const chain = request.fallbacks ?? [];
 		if (!chain.length || !request.model) return { request };
 		const cooldown = this.deps.cooldown ?? sharedCooldown();
@@ -974,8 +993,10 @@ export class AgentRunner {
 		const pick = pickModel(primary, chain, { cooldown, now });
 		const model = pick?.fallback && pick.model ? parseModelRef(pick.model) : undefined;
 		if (!model?.provider || !pick?.model) return { request };
+		const category = cooldown.reason(primary, now)!;
+		if (!await this.approveFallback(id, request, primary, pick.model, category, pick.thinking ?? request.thinking)) return undefined;
+		if (!this.preparing.has(id)) return undefined;
 		const updated = this.store.update(id, { model: pick.model, fallbackFrom: primary, ...(pick.thinking ? { thinking: pick.thinking } : {}) });
-		const category = cooldown.reason(primary, now);
 		const to = pick.model;
 		// Announced by the caller once the child actually started.
 		const announce = () => {
@@ -985,6 +1006,20 @@ export class AgentRunner {
 		return { request: { ...request, model, thinking: pick.thinking ?? request.thinking }, announce };
 	}
 
+	private async approveFallback(id: string, request: TaskRequest, from: string, to: string, category: TerminalErrorCategory, thinking?: string): Promise<boolean> {
+		const title = "Approve model fallback";
+		const message = fallbackApprovalQuestion(request.agent.name, from, category, to, thinking);
+		this.store.apply(id, { type: TASK_EVENT.NOTE, text: message }, this.deps.now());
+		try {
+			const answer = await this.hooks.askUser(id, { id: `fallback-${id}`, method: "confirm", title }, { message });
+			if (answer.confirmed === true && !answer.cancelled) return true;
+			this.store.apply(id, { type: TASK_EVENT.NOTE, text: answer.cancelled ? "Fallback approval unavailable or dismissed; stopping with the original error." : "Fallback rejected; stopping with the original error." }, this.deps.now());
+		} catch {
+			this.store.apply(id, { type: TASK_EVENT.NOTE, text: "Fallback approval unavailable; stopping with the original error." }, this.deps.now());
+		}
+		return false;
+	}
+
 	/**
 	 * After a failed final response, moves the live child to the next usable
 	 * model of its chain and asks it to continue the same conversation. False
@@ -992,6 +1027,7 @@ export class AgentRunner {
 	 * then fails the task as before.
 	 */
 	private fallBack(id: string, request: TaskRequest, live: LiveTask): boolean {
+		if (live.awaitingFallback) return true;
 		const chain = request.fallbacks ?? [];
 		const category = live.errorCategory;
 		if (!chain.length || live.terminal || !shouldFallBack(category)) return false;
@@ -1015,13 +1051,21 @@ export class AgentRunner {
 		};
 		let pick = next();
 		if (!pick) return false;
-		live.errorCategory = undefined;
-		this.store.update(id, { error: null, result: null, lastStep: `↪ ${pick.model}` });
+		const originalError = task?.error ?? `assistant reported an error (${category})`;
+		live.awaitingFallback = true;
+		live.cancelStall();
 		const alive = () => this.live.get(id) === live && !live.terminal;
 		const fail = (reason: string) => { if (alive()) this.settleOrderly(id, TASK_STATUS.FAILED, reason); };
 		void (async () => {
 			// Pi may refuse a step (no key, unknown model): the next one gets its turn.
 			for (;;) {
+				live.waitingForApproval = true;
+				live.cancelStall();
+				const approved = await this.approveFallback(id, request, current ?? "default", pick.model!, category!, pick.thinking ?? request.thinking);
+				live.waitingForApproval = false;
+				if (!approved) return fail(originalError);
+				if (!alive()) return;
+				this.armStall(id, live);
 				const target = parseModelRef(pick.model!)!;
 				const switched = await this.send(id, { type: "set_model", provider: target.provider, modelId: target.id });
 				if (!alive()) return;
@@ -1032,6 +1076,10 @@ export class AgentRunner {
 				pick = following;
 				this.store.update(id, { lastStep: `↪ ${pick.model}` });
 			}
+			live.awaitingFallback = false;
+			live.errorCategory = undefined;
+			this.store.update(id, { error: null, result: null });
+			this.armStall(id, live);
 			const to = pick.model!;
 			// Pi accepted the model: the record follows at once, even if the run stops next.
 			const level = pick.thinking ?? request.thinking;
@@ -1279,7 +1327,7 @@ export class AgentRunner {
 				else this.settleOrDrain(id, TASK_STATUS.FAILED, "assistant settled without a final report", live);
 			}
 		}
-		if (!live.terminal && progress) this.armStall(id, live);
+		if (!live.terminal && !live.awaitingFallback && progress) this.armStall(id, live);
 	}
 
 	// Task-mode subagents may ask the human through the host; background ones
