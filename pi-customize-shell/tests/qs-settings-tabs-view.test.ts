@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import fs from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { stripVTControlCharacters } from "node:util";
 import { KeybindingsManager, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
 import settings from "../extensions/qs-settings.ts";
 import { CustomTabStore } from "../lib/qs-settings/custom-tabs/store.ts";
@@ -41,18 +42,54 @@ function setup(t: any) {
 test("visual + is never a tab stop; n alone opens the wizard", async t => {
  const s = setup(t);
  let r = await s.run([TAB, BACK, "n", ESC, ESC]);
- assert.match(r.frames[0], /Shortcuts.*\+ n/);
+ assert.match(r.frames[0], /Shortcuts.*\+/);
+ assert.doesNotMatch(r.frames[0].split("\n")[1], /\+ n/);
  for (const frame of r.frames.slice(0, 3)) { assert.match(frame, /\[ Shortcuts \]/); assert.doesNotMatch(frame, /What should this tab do\?/); }
  assert.match(r.frames[3], /What should this tab do\?/);
  s.add(shell); s.add(prefs, true);
  writeFileSync(join(s.home, "qs-settings/tabs/shell/current"), "broken");
  r = await s.run([TAB, RIGHT, RIGHT, BACK, LEFT, TAB, TAB, TAB, TAB, "n", ESC, ESC]);
- assert.match(r.frames[0], /Shortcuts.*Commits.*Draft.*shell.*!.*\+ n/);
+ assert.match(r.frames[0], /Shortcuts.*Commits.*Draft.*shell.*!.*\+/);
  for (const index of [1, 5, 8]) assert.match(r.frames[index], /Commit message.*qscommit/);
  for (const index of [2, 4, 6, 9]) assert.match(r.frames[index], /current/);
  for (const index of [3, 7]) assert.match(r.frames[index], /\[ Shortcuts \]/);
  for (const frame of r.frames.slice(0, 10)) assert.doesNotMatch(frame, /What should this tab do\?/);
  assert.match(r.frames[10], /What should this tab do\?/);
+});
+
+function stripRows(frame: string) { return frame.split("\n").slice(1, 3).map(row => stripVTControlCharacters(row).slice(2, -2)); }
+function expectedStrip(strip: string, start: number, length: number, width = 120) {
+ const inner = width - 4;
+ return [strip.padEnd(inner), "─".repeat(start) + "━".repeat(length) + "─".repeat(inner - start - length)];
+}
+test("Shortcuts strip shows only + and underlines the complete bracketed label", async t => {
+ const s = setup(t), r = await s.run([ESC]);
+ assert.deepEqual(stripRows(r.frames[0]), expectedStrip("  [ Shortcuts ]    +  ", 2, 13));
+ assert.match(r.frames[0], /n new tab/);
+ assert.deepEqual(r.messages, []);
+});
+test("first, middle and last real tabs underline exactly their own rendered label", async t => {
+ const s = setup(t); s.add(shell); s.add(prefs);
+ const r = await s.run([TAB, TAB, TAB, ESC]);
+ const expected = [
+  expectedStrip("  [ Shortcuts ]    Commits    Shell    +  ", 2, 13),
+  expectedStrip("  Shortcuts    [ Commits ]    Shell    +  ", 15, 11),
+  expectedStrip("  Shortcuts    Commits    [ Shell ]    +  ", 26, 9),
+ ];
+ for (let i = 0; i < 3; i++) assert.deepEqual(stripRows(r.frames[i]), expected[i]);
+ assert.deepEqual(stripRows(r.frames[3]), expected[0]);
+ assert.deepEqual(r.messages, []);
+});
+for (const width of [20, 12, 8]) test(`narrow strip scrolls and clips underline with the active label at ${width}`, async t => {
+ const s = setup(t); s.add(shell); s.add(prefs);
+ const r = await s.run([TAB, TAB, ESC], width);
+ const labels = ["[ Shortcuts ]", "[ Commits ]", "[ Shell ]"];
+ for (let i = 0; i < 3; i++) {
+  const inner = width - 4, label = labels[i];
+  const strip = `  ${label}`.padEnd(inner).slice(0, inner - 1) + "…";
+  assert.deepEqual(stripRows(r.frames[i]), expectedStrip(strip, 2, Math.min(label.length, inner - 2), width));
+ }
+ assert.deepEqual(r.messages, []);
 });
 
 test("n belongs to inline text editing, not new-tab navigation", async t => {

@@ -65,8 +65,7 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 			},
 		});
 		unsubscribe = builder.subscribe(() => { refresh(); tui.requestRender(); });
-		const tabLabels = () => ["Shortcuts", ...tabs.map(tab => `${tab.name ?? tab.slug}${tab.status === "draft" ? " · Draft" : tab.status === "building" ? " · Building…" : tab.status === "error" ? ` · ! ${sanitizeTerminalText(tab.error ?? "Build failed").replace(/\s+/g, " ")}` : tab.status === "broken" ? " · !" : ""}`), "+ n"];
-		const tabStrip = () => tabLabels().map((label, index) => index === tabIndex && index <= tabs.length ? `[ ${label} ]` : label).join("    ");
+		const tabLabels = () => ["Shortcuts", ...tabs.map(tab => `${tab.name ?? tab.slug}${tab.status === "draft" ? " · Draft" : tab.status === "building" ? " · Building…" : tab.status === "error" ? ` · ! ${sanitizeTerminalText(tab.error ?? "Build failed").replace(/\s+/g, " ")}` : tab.status === "broken" ? " · !" : ""}`), "+"];
 		function customForm() {
 			const tab = tabs[tabIndex - 1];
 			if (!tab || tab.status === "broken" || tab.status === "building" || tab.status === "error") return;
@@ -174,11 +173,18 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 					}
 					return [...lines, line];
 				};
-				// Keep the active tab visible even when the complete strip exceeds the viewport.
-				let strip = tabStrip();
-				const activeLabel = `[ ${tabLabels()[tabIndex]} ]`;
-				if (visibleWidth(strip) > inner && tabIndex > 0 && tabIndex <= tabs.length) strip = strip.slice(strip.indexOf(activeLabel));
-				const lines = [text(`  ${strip}  `, "accent"), text("━".repeat(Math.min(13, inner)), "accent") + text("─".repeat(Math.max(0, inner - 13)), "border")];
+				// Derive both rows from the same rendered labels and viewport origin.
+				const labels = tabLabels().map((label, index) => index === tabIndex && index <= tabs.length ? `[ ${label} ]` : label);
+				let strip = labels.join("    ");
+				let activeStart = visibleWidth(labels.slice(0, tabIndex).join("    ")) + (tabIndex > 0 ? 4 : 0);
+				if (visibleWidth(`  ${strip}  `) > inner && tabIndex > 0 && tabIndex <= tabs.length) {
+					strip = labels.slice(tabIndex).join("    ");
+					activeStart = 0;
+				}
+				strip = truncateToWidth(`  ${strip}  `, inner, "…");
+				const underlineStart = Math.min(inner, activeStart + 2);
+				const underlineWidth = tabIndex <= tabs.length ? Math.max(0, Math.min(visibleWidth(labels[tabIndex]), visibleWidth(strip) - underlineStart)) : 0;
+				const lines = [text(strip, "accent"), text("─".repeat(underlineStart), "border") + text("━".repeat(underlineWidth), "accent") + text("─".repeat(inner - underlineStart - underlineWidth), "border")];
 				if (tabIndex > 0) {
 					const form = changing || tabIndex === tabs.length + 1 ? newTabView : customForm(), tab = tabs[tabIndex - 1];
 					if (form) form.focused = focused;
