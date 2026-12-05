@@ -2568,17 +2568,20 @@ function isSensitiveToolTarget(path: string, toolName: string, env: NodeJS.Proce
 	if (isSensitivePath(path, env, cwd)) return true;
 	try {
 		const target = canonicalizeTarget(path, cwd, toolName);
-		const root = realpathSync.native(cwd);
+		const root = canonicalizeTarget(".", cwd, "ls");
 		const policyPath = isWithinPath(root, target) ? relative(root, target) : target;
 		return matchesSensitivePathPattern(normalizePolicyPath(policyPath)) || isDesktopActionPath(target, env, cwd);
 	} catch (error) { throw new ToolPathResolutionError(path, error); }
 }
 
 function looksLikeShellPath(path: string, cwd = process.cwd()): boolean {
-	if (/[./\\\\]/.test(path)) return true;
-	// Bare aliases still need protection, but words such as `log` and long data
-	// arguments are not paths. lstat does not follow the alias or read its bytes.
-	try { return lstatSync(resolve(cwd, path)).isSymbolicLink(); }
+	if (/[/\\\\]/.test(path)) return true;
+	// A dotted command/version is not a path unless an entry exists in cwd.
+	// lstat keeps dangling aliases visible without resolving PATH commands.
+	try {
+		const entry = lstatSync(resolve(cwd, path));
+		return entry.isFile() || entry.isSymbolicLink();
+	}
 	catch { return false; }
 }
 

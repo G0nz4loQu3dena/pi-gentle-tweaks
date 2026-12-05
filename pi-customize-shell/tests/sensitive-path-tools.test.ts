@@ -706,6 +706,19 @@ test("S2 workspace ancestors do not taint relative targets; absolute lexical den
 	assert.deepEqual(await call("bash", { command: `cat ${absolute}` }), { block: true, reason: reason(absolute) });
 });
 
+test("S2 absent shell operands and PATH command names do not require a real cwd", async t => {
+	const root = mkdtempSync(join(tmpdir(), "absent-shell-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const cwd = join(root, "missing", "workspace"), call = toolCall({ mode: "super-yolo", cwd });
+	// A missing cwd cannot bind elevated mode; use unguarded commands here.
+	// rdd-delivery-warning.test.ts separately pins the confirmed git-push route.
+	for (const command of ['cmd.exe /c "git status"', "node --version", "git status", "cat 1.2.3", "cat missing/file.txt", "cat ./README.md"]) {
+		assert.equal(await call("bash", { command }), undefined, command);
+	}
+	for (const tool of pathTools) assert.equal(await call(tool, { path: "new/note.txt" }), undefined, tool);
+	assert.deepEqual(await call("bash", { command: "cat .npmrc" }), { block: true, reason: reason(".npmrc") });
+});
+
 test("S2 resolution failures are distinct; non-path shell arguments are not resolved", async () => {
 	const call = toolCall({ mode: "super-yolo" }), long = "a".repeat(1024), path = `docs/${long}.txt`;
 	for (const tool of pathTools) assert.deepEqual(await call(tool, { path }), { block: true, reason: resolutionReason(path, "name too long") }, tool);

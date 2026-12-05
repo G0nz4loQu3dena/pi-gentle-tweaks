@@ -140,7 +140,7 @@ test("S1 Safety clause exempts non-sensitive outside reads only under active YOL
 test("Safety clause exempts the OS temp directory and keeps the ask-first rule for every other outside path", () => {
 	const line = renderPrimaryPrompt().split("\n").find(candidate => candidate.startsWith("- Keep session work inside the project root"));
 	assert.ok(line, "confinement clause is delivered");
-	assert.ok(line.includes("OS temp (`TMPDIR`, `/tmp`, `/var/tmp`) reads/writes need no ask; without asking delete only session/tool creations."), "missing the temp-directory exemption");
+	assert.ok(line.includes("OS temp (`TMPDIR`, `/tmp`, `/var/tmp`) reads/writes exempt; without asking delete only session/tool creations."), "missing the temp-directory exemption");
 	assert.ok(!line.includes("session scratch"), "the temp exemption must not name session scratch, which also covers clones and worktrees outside the temp directory");
 	assert.ok(line.startsWith("- Keep session work inside the project root and registered same-clone worktrees; outside reads/writes ask with the absolute path. Exact resolved task skills need no read question in any mode."), "the ask-first outside-root rule changed");
 });
