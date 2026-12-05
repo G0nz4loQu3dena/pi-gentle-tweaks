@@ -19,9 +19,9 @@ export const GUIDE_TOOL_NAME = "gentle_guide";
 const GUIDE_MESSAGE_TYPE = "gentle-guide";
 const USAGE = "Usage: /qs:guide [local|stop]";
 
-export const GUIDE_AGENT_REQUEST = `The user ran /qs:guide. Give them the guided tour of Gentle Shell, one step per turn: call ${GUIDE_TOOL_NAME} with action "start", explain that step in two or three sentences in the user's language, and end your turn asking whether to continue or if they have a question. When they want to continue, call ${GUIDE_TOOL_NAME} with action "next" and do the same. If they ask something, answer it and stay on the current step. After the last step, call ${GUIDE_TOOL_NAME} with action "end".`;
+export const GUIDE_AGENT_REQUEST = `The user ran /qs:guide. Give them the guided tour of the shell, one step per turn: call ${GUIDE_TOOL_NAME} with action "start", explain that step in two or three sentences in the user's language, and end your turn asking whether to continue or if they have a question. When they want to continue, call ${GUIDE_TOOL_NAME} with action "next" and do the same. If they ask something, answer it and stay on the current step. After the last step, call ${GUIDE_TOOL_NAME} with action "end".`;
 
-export const GUIDE_PROMPT_HINT = `Gentle Shell guided tour: when the user asks how to use Gentle Shell or what it can do, offer /qs:guide; you can also drive it with the ${GUIDE_TOOL_NAME} tool (start, next, previous, show, end), one step per turn.`;
+export const GUIDE_PROMPT_HINT = `Shell guided tour: when the user asks how to use the shell or what it can do, offer /qs:guide; you can also drive it with the ${GUIDE_TOOL_NAME} tool (start, next, previous, show, end), one step per turn.`;
 
 const GuideParams = Type.Object({
 	action: Type.Union([Type.Literal("start"), Type.Literal("next"), Type.Literal("previous"), Type.Literal("show"), Type.Literal("end")], { description: "start opens the first step; next and previous move; show jumps to a step id; end closes the tour." }),
@@ -113,7 +113,7 @@ export default function gentleGuide(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 	};
 
 	pi.registerCommand(GUIDE_COMMAND_NAME, {
-		description: "Take a guided tour of what Gentle Shell can do, explained by the agent (local: step through it yourself with the arrow keys; stop: end it).",
+		description: "Take a guided tour of what the shell can do, explained by the agent (local: step through it yourself with the arrow keys; stop: end it).",
 		handler: async (args, ctx) => {
 			if (!ctx.hasUI) return;
 			const arg = args.trim().toLowerCase();
@@ -133,8 +133,8 @@ export default function gentleGuide(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 	pi.registerTool({
 		name: GUIDE_TOOL_NAME,
 		label: "Gentle guide",
-		description: "Drive the /qs:guide tour of Gentle Shell: start shows the first step as a popover beside the part of the screen it describes and returns its text to explain; next, previous and show (with a step id) move; end closes the popover. Show one step per turn and let the user ask questions between steps.",
-		promptSnippet: "Show the Gentle Shell guided tour one step at a time and explain each step.",
+		description: "Drive the /qs:guide tour of the shell: start shows the first step as a popover beside the part of the screen it describes and returns its text to explain; next, previous and show (with a step id) move; end closes the popover. Show one step per turn and let the user ask questions between steps.",
+		promptSnippet: "Show the shell guided tour one step at a time and explain each step.",
 		parameters: GuideParams,
 		prepareLoadout: hideBehindCodemode(GUIDE_TOOL_NAME),
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {

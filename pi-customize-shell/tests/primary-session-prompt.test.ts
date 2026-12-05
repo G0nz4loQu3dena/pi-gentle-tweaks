@@ -104,7 +104,7 @@ test("a changed mirrored routing block changes the rendered steps", () => {
 });
 
 test("a tampered or missing mirrored routing/pi.md fails closed with an explicit error", () => {
-	const unavailable = /Gentle Shell cannot render its ODD steps: the mirrored provider bundle's routing\/pi\.md is missing, unreadable, or fails digest verification/;
+	const unavailable = /Pi cannot render its ODD steps: the mirrored provider bundle's routing\/pi\.md is missing, unreadable, or fails digest verification/;
 	assert.throws(() => __testing.readMirroredOddProtocolSteps(tempRoutingMirror(mirroredRoutingText(), "0".repeat(64))), unavailable);
 	assert.throws(() => __testing.readMirroredOddProtocolSteps(join(scratch, "absent-mirror")), unavailable);
 });

@@ -502,7 +502,7 @@ test("the banner ends with a /qs:guide reminder on every start, only when the co
 		return lines;
 	};
 	const withGuide = await render([{ name: "qs:guide" }]);
-	assert.equal(withGuide.filter((line) => line.trim() !== "").at(-1)?.trim(), "Tip: run /qs:guide for a guided tour of Gentle Shell");
+	assert.equal(withGuide.filter((line) => line.trim() !== "").at(-1)?.trim(), "Tip: run /qs:guide for a guided tour of the shell");
 	assert.equal((await render([{ name: "qs:guide" }])).filter((line) => line.includes("/qs:guide")).length, 1, "shown again on the next start, once");
 	assert.equal((await render([])).some((line) => line.includes("/qs:guide")), false);
 });

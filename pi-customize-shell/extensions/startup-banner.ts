@@ -289,7 +289,7 @@ export function readGitBranch(cwd: string, run: typeof execFile = execFile, time
 // token decides. Flag values such as the package directory the Gentle Shell
 // launcher injects with `-e <dir>` must not be mistaken for a subcommand.
 const GUIDE_COMMAND = "qs:guide";
-export const GUIDE_REMINDER = "Tip: run /qs:guide for a guided tour of Gentle Shell";
+export const GUIDE_REMINDER = "Tip: run /qs:guide for a guided tour of the shell";
 
 export function isPiCliSubcommandInvocation(argv: readonly string[]): boolean {
   const first = argv[2];

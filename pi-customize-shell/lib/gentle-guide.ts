@@ -27,7 +27,7 @@ export interface GuideStep {
 }
 
 export const GUIDE_STEPS: readonly GuideStep[] = [
-	{ id: "welcome", title: "Welcome to Gentle Shell", region: "center",
+	{ id: "welcome", title: "Welcome to Pi", region: "center",
 		body: "el Gentleman is a coding agent harness: it explores before it writes, tracks larger work, delegates to subagents and checks its own changes. This tour shows where everything lives." },
 	{ id: "prompt", title: "The prompt", region: "editor",
 		body: "Ask for what you want in plain language. Slash commands start with /, and Esc stops the agent's current turn." },

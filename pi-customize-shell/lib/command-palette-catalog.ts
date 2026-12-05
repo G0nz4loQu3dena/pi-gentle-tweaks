@@ -35,7 +35,7 @@ export const COMMAND_PALETTE_CATALOG: readonly CommandPaletteCatalogGroup[] = [
 	{
 		title: "Session",
 		items: [
-			{ command: "qs:guide", label: "Guided tour of Gentle Shell" },
+			{ command: "qs:guide", label: "Guided tour of the shell" },
 			{ command: "qs:yolo", label: "🚀 YOLO 🔥 session permission" },
 			{ command: "qs:changes", label: "Browse changes" },
 			{ command: "qs:agents", label: "Subagents" },

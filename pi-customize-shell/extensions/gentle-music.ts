@@ -27,10 +27,10 @@ export const MUSIC_CONTROL_COMMANDS = ["next", "pause", "play", "stop", "status"
 export type MusicControlCommand = (typeof MUSIC_CONTROL_COMMANDS)[number];
 
 export const MUSIC_INSTALL_TITLE = "Install the music player?";
-export const MUSIC_INSTALL_OFFER = "Install the gentle-stream music player inside Gentle Shell? It downloads uv, Python 3.13 and the player (about 150 MB) into the Gentle Shell folder.";
+export const MUSIC_INSTALL_OFFER = "Install the gentle-stream music player inside Pi? It downloads uv, Python 3.13 and the player (about 150 MB) into the Pi folder.";
 // gentle-stream needs POSIX (fcntl locks, an AF_UNIX control socket, process
 // groups), so a native Windows Pi can neither install nor run it; WSL is Linux.
-export const MUSIC_WINDOWS_UNSUPPORTED = "/qs:music is not available on Windows yet: the gentle-stream player runs on macOS and Linux. It works when Gentle Shell runs inside WSL.";
+export const MUSIC_WINDOWS_UNSUPPORTED = "/qs:music is not available on Windows yet: the gentle-stream player runs on macOS and Linux. It works when Pi runs inside WSL.";
 const UV_INSTALL_URL = "https://docs.astral.sh/uv/getting-started/installation/";
 const CTL_TIMEOUT_MS = 30_000;
 const SHUTDOWN_TIMEOUT_MS = 2_000;
@@ -288,8 +288,8 @@ export default function gentleMusic(pi: ExtensionAPI, deps: GentleMusicDeps = {}
 		try {
 			const result = await player.install((line) => ctx.ui.notify(line, "info"));
 			ctx.ui.notify(result.samples
-				? "♪ gentle-stream installed inside Gentle Shell."
-				: "♪ gentle-stream installed inside Gentle Shell without the sample voices (they need the system FluidSynth library).", "info");
+				? "♪ gentle-stream installed inside Pi."
+				: "♪ gentle-stream installed inside Pi without the sample voices (they need the system FluidSynth library).", "info");
 			return { command: result.gentleStream, prefix: [] };
 		} catch (error) {
 			ctx.ui.notify(`/qs:music could not install gentle-stream: ${errorMessage(error)}`, "error");

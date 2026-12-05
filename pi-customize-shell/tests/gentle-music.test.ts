@@ -395,7 +395,7 @@ test("a bundled install without the player offers it; declining shows the hint a
 	const asked = withConfirm(context, false);
 	await commands.get(MUSIC_COMMAND_NAME)!.handler("", context.ctx);
 	assert.deepEqual(asked, [[MUSIC_INSTALL_TITLE, MUSIC_INSTALL_OFFER]]);
-	assert.equal(MUSIC_INSTALL_OFFER, "Install the gentle-stream music player inside Gentle Shell? It downloads uv, Python 3.13 and the player (about 150 MB) into the Gentle Shell folder.");
+	assert.equal(MUSIC_INSTALL_OFFER, "Install the gentle-stream music player inside Pi? It downloads uv, Python 3.13 and the player (about 150 MB) into the Pi folder.");
 	assert.equal(state.installs, 0);
 	assert.deepEqual(context.notices, [[PREVIOUS_HINT, "warning"]]);
 	assert.equal(spawned.length, 0);
@@ -418,7 +418,7 @@ test("accepting the offer installs the player with progress, then starts the mus
 });
 
 test("on Windows /qs:music explains it is not available yet and never offers, installs or runs anything", async () => {
-	assert.equal(MUSIC_WINDOWS_UNSUPPORTED, "/qs:music is not available on Windows yet: the gentle-stream player runs on macOS and Linux. It works when Gentle Shell runs inside WSL.");
+	assert.equal(MUSIC_WINDOWS_UNSUPPORTED, "/qs:music is not available on Windows yet: the gentle-stream player runs on macOS and Linux. It works when Pi runs inside WSL.");
 	for (const args of ["", "calm", "status", "stop"]) {
 		const { pi, commands } = fakePi();
 		const context = fakeContext();

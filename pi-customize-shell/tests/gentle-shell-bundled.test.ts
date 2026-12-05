@@ -1038,8 +1038,8 @@ test("startup offer precedes Pi, not-now preserves config and omit suppresses ju
 	};
 	const skipped = run("999.0.0", "2\r");
 	assert.equal(skipped.status, 0, skipped.stderr);
-	assert.match(skipped.stdout, /Gentle Shell update available/);
-	assert.ok(skipped.stdout.indexOf("Gentle Shell update available") < skipped.stdout.indexOf('"cli":'));
+	assert.match(skipped.stdout, /Shell update available/);
+	assert.ok(skipped.stdout.indexOf("Shell update available") < skipped.stdout.indexOf('"cli":'));
 	// A not-now choice still records no decision, but the live lookup it paid
 	// for lands in the config as the cache tomorrow's launch reuses.
 	const afterSkipped = JSON.parse(readFileSync(config, "utf8"));
@@ -1055,12 +1055,12 @@ test("startup offer precedes Pi, not-now preserves config and omit suppresses ju
 	assert.equal(afterOmit.skippedStartupRelease, "999.0.0");
 	assert.equal(afterOmit.startupReleaseCheck.latest, "999.0.0");
 	ageCache();
-	assert.doesNotMatch(run("999.0.0", "").stdout, /Gentle Shell update available/);
+	assert.doesNotMatch(run("999.0.0", "").stdout, /Shell update available/);
 	ageCache();
-	assert.match(run("999.0.1", "2\r").stdout, /Gentle Shell update available/);
+	assert.match(run("999.0.1", "2\r").stdout, /Shell update available/);
 	const command = run("999.0.1", "", ["list"]);
 	assert.equal(command.status, 0, command.stderr);
-	assert.doesNotMatch(command.stdout, /Gentle Shell update available/);
+	assert.doesNotMatch(command.stdout, /Shell update available/);
 	assert.deepEqual(JSON.parse(command.stdout.trim().split("\n").at(-1)).args, ["list"]);
 });
 

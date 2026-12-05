@@ -120,7 +120,7 @@ const ROLE = {
 	SESSION: "dim",
 } as const;
 
-export const SHELL_BAR_BRAND = "✿ gentle shell";
+export const SHELL_BAR_BRAND = "✿ pi";
 export const SHELL_BAR_SEPARATOR = "⟡";
 export const SHELL_BAR_GAUGE_CELLS = GAUGE_CELLS;
 const RIGHT_PADDING = 2;
@@ -441,7 +441,7 @@ export function renderShellStatusBar(model: ShellBarModel, theme: ShellBarTheme,
 	return { rows: [paintChromeRow(theme, ` ${fitPanelLine(left, "", room)} `)], headerRow: 0 };
 }
 
-const HEADER_BRAND = "✿ Gentle Shell";
+const HEADER_BRAND = "✿ Pi";
 
 // Narrower than the width, widest first: dropping the profile, then the
 // effort, then the whole location keeps the brand and the model alive.

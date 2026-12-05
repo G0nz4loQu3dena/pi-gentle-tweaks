@@ -1354,7 +1354,7 @@ let rddStatusUnavailableWarned = false;
 // S2 (startup-home-repo-and-changes): a repository rooted at HOME, an ancestor
 // of it or a broad user folder makes every Git call scan the user's whole
 // tree. Warn once per process and repository, never per session restart.
-const HOME_REPOSITORY_WARNING = "Gentle Shell is running inside a Git repository rooted at your home folder (or a broad user folder). Every Git operation scans that whole tree, which makes startup and reviews very slow. Open Gentle Shell inside a project folder, or remove the stray .git if you did not create it on purpose.";
+const HOME_REPOSITORY_WARNING = "Pi is running inside a Git repository rooted at your home folder (or a broad user folder). Every Git operation scans that whole tree, which makes startup and reviews very slow. Open Pi inside a project folder, or remove the stray .git if you did not create it on purpose.";
 const homeRepositoryWarnings = new Set<string>();
 
 // An unresolvable HOME or a resolver failure is unknown, not a match: the
@@ -1714,7 +1714,7 @@ function extractOddProtocolLines(routing: string): string {
 function readMirroredOddProtocolSteps(mirrorRoot: string = PROVIDER_CONTRACT_MIRROR_ROOT): string {
 	const file = readVerifiedMirrorFile(mirrorRoot, `routing/${PI_MIRROR_RUNTIME}.md`);
 	if (file === null) {
-		throw new Error(`Gentle Shell cannot render its ODD steps: the mirrored provider bundle's routing/${PI_MIRROR_RUNTIME}.md is missing, unreadable, or fails digest verification. Reinstall gentle-pi.`);
+		throw new Error(`Pi cannot render its ODD steps: the mirrored provider bundle's routing/${PI_MIRROR_RUNTIME}.md is missing, unreadable, or fails digest verification. Reinstall gentle-pi.`);
 	}
 	return extractOddProtocolLines(file.text);
 }

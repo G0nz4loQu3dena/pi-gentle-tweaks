@@ -1,8 +1,8 @@
 # Visual Loop (eyes)
 
-## Gentle Shell harness
+## Shell harness
 
-From a Gentle Shell checkout that has `scripts/shell-snapshot.mjs`:
+From a shell checkout that has `scripts/shell-snapshot.mjs`:
 
 ```bash
 node scripts/shell-snapshot.mjs --latest-rich                 # newest session with todos and subagents

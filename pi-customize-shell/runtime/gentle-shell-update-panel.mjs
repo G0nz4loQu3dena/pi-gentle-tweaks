@@ -151,7 +151,7 @@ export function promptStartupUpdate(offer             , options                =
         // Start on a fresh line so the existing shell prompt is never erased.
         const header = [
           ...(bordered ? [border] : []),
-          ...row("Gentle Shell update available").map(rose),
+          ...row("Shell update available").map(rose),
           ...row(`${current} -> ${latest}`),
           ...row("Release notes:"),
           ...row(notes),

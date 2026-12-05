@@ -99,7 +99,7 @@ test("PD-42: the verifier-setup relaunch names its antecedent, keeping once and 
 test("PD-71: trimmed skill descriptions keep every trigger phrase and their purpose", () => {
 	const expected: Record<string, { max: number; keep: readonly string[] }> = {
 		design: { max: 184, keep: ["design a screen or page", "mockup", "landing page", "UI directions", "artboards", "try a different approach", "design system sync", "HTML design directions", "design/<slug>/"] },
-		"tui-design": { max: 175, keep: ["terminal UI design", "TUI redesign", "Gentle Shell look", "IDE in a terminal", "sidebar/status bar polish", "critique TUI", "visual proof"] },
+		"tui-design": { max: 175, keep: ["terminal UI design", "TUI redesign", "Pi shell look", "IDE in a terminal", "sidebar/status bar polish", "critique TUI", "visual proof"] },
 		"gentle-ai": { max: 170, keep: ["Gentle AI harness discipline", "Pi work", "clarify first", "ODD", "test-first", "delegate when useful", "review workload"] },
 		"work-unit-commits": { max: 127, keep: ["Trigger: commit splitting", "chained PRs", "keeping tests and docs with code", "Plan commits as reviewable work units."] },
 	};

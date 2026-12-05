@@ -10,7 +10,7 @@ export async function resolveStartupRelaunch(input
 	const { activeVersion, prefixLayout } = await import("../scripts/bundled-install.mjs");
 	const layout = prefixLayout(input);
 	const id = activeVersion(layout);
-	if (!id) throw new Error("No active Gentle Shell after upgrade");
+	if (!id) throw new Error("No active shell after upgrade");
 	const versions = realpathSync(layout.versions);
 	const version = realpathSync(join(versions, id));
 	const inside = (root        , file        ) => {
@@ -18,7 +18,7 @@ export async function resolveStartupRelaunch(input
 		return path !== "" && !path.startsWith("..") && !isAbsolute(path);
 	};
 	if (!inside(versions, version) || readFileSync(join(version, ".gentle-shell-version"), "utf8") !== `${id}\n`) {
-		throw new Error("Invalid active Gentle Shell version");
+		throw new Error("Invalid active shell version");
 	}
 	const pkg = join(version, "node_modules", "gentle-pi");
 	const modulePath = realpathSync(join(pkg, "scripts", "bundled-install.mjs"));

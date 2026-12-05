@@ -100,7 +100,8 @@ test("a repository rooted at HOME warns once and skips the startup review negoti
 	const warnings = homeWarning(notices);
 	assert.equal(warnings.length, 1, JSON.stringify(notices));
 	assert.equal(warnings[0]!.severity, "warning");
-	assert.match(warnings[0]!.message, /Open Gentle Shell inside a project folder/);
+	assert.match(warnings[0]!.message, /Open Pi inside a project folder/);
+	assert.doesNotMatch(warnings[0]!.message, /Gentle Shell/);
 	assert.equal(calls.target, 0, "no startup review negotiation");
 	assert.equal(calls.mode, 0, "no startup review mode spawn");
 	await handlers.get("session_start")!({ reason: "reload" }, ctx);
