@@ -11,21 +11,23 @@ const ENTER = "\r", ESC = "\x1b", DOWN = "\x1b[B", ALT_P = "\x1b[112;3u";
 const select = (name = "panel") => ["/", ...name, ENTER];
 const record = (name = "panel", key = ALT_P) => [...select(name), ENTER, key];
 const ACTIONS = "[ enter · Record key ]  [ s · Save ]  [ d · Remove ]";
-const HINTS = "↑↓ command  / search  enter record key  s save  d remove  esc close";
+const HINTS = "↑↓ command  ←→ column  / search  enter record key  s save  d remove  esc close";
+
+const REALISTIC = ["agents", "panel", "commands", "changes", "stats", "usage", "jobs", "images", "profiles", "persona", "mode", "yolo", "background-subagents", "double-esc-cancel", "scratch", "status", "status-timing", "telemetry", "rdd", "review-mode", "review-session-permission", "settings", "help", "update", "theme", "banner", "keymaps", "tools", "permissions", "notifications", "history", "export", "about", "reload", "diagnostics"].map(name => `qs:${name}`);
 
 function setup(t: TestContext) {
 	const home = mkdtempSync(join(tmpdir(), "qs-settings-test-"));
 	t.after(() => rmSync(home, { recursive: true, force: true }));
 	const env = { PI_CODING_AGENT_DIR: home, GENTLE_PI_CONFIG_HOME: home };
 	const path = join(home, "qs-settings-shortcuts.json");
-	function boot(child = false, width = 120, rows = 30) {
+	function boot(child = false, width = 120, rows = 30, names?: string[]) {
 		const commands = new Map<string, any>(), shortcuts = new Map<string, any>();
 		const messages: [string, string][] = [], sent: unknown[] = [], frames: string[] = [];
 		let inputs: string[] = [], options: any;
 		const pi = {
 			registerCommand: (name: string, value: unknown) => commands.set(name, value),
 			registerShortcut: (key: string, value: unknown) => shortcuts.set(key, value),
-			getCommands: () => ["qs:panel", "qs:agents", "qs:profiles", "qs:mode", "qs:other", "unrelated", ...commands.keys()].map(name => ({ name, description: `Open ${name}` })),
+			getCommands: () => (names ?? ["qs:panel", "qs:agents", "qs:profiles", "qs:mode", "qs:other", "unrelated", ...commands.keys()]).map(name => ({ name, description: `Open ${name}` })),
 			sendUserMessage: (...args: unknown[]) => sent.push(args),
 		} as unknown as ExtensionAPI;
 		settings(pi, { ...env, ...(child ? { GENTLE_PI_AGENTS_CHILD: "1" } : {}) });
@@ -74,8 +76,43 @@ for (const width of [120, 70]) test(`full-screen Shortcuts tab, grouped commands
 	if (width === 120) assert.ok(frame.includes(HINTS), "exact wide hint row");
 	assert.doesNotMatch(frame, /Settings >|unrelated|Gentle Shell|Gentleman/);
 	assert.match(frame, /▸ \/qs:agents/);
-	assert.equal(frame.includes("│  /qs:agents"), width === 120, "detail alongside only above profiles breakpoint");
+	assert.ok(frame.indexOf("Current none · Pending none") > frame.indexOf("OTHER"), "detail below groups");
+	assert.ok(frame.indexOf("Current none · Pending none") < frame.indexOf(ACTIONS), "detail above actions");
 	t.diagnostic(`Shortcuts ${width} columns:\n${frame}`);
+});
+
+for (const [width, count] of [[180, 3], [148, 3], [147, 2], [130, 2], [120, 2], [99, 2], [98, 1], [90, 1], [70, 1], [60, 1]]) test(`responsive columns at ${width}`, async t => {
+	const { boot, path } = setup(t);
+	writeFileSync(path, JSON.stringify({ schema: 1, bindings: { "qs:agents": "shift+super+a" } }));
+	const r = boot(false, width, 55, REALISTIC);
+	await r.run([ESC]);
+	const frame = r.frames[0], rows = frame.split("\n");
+	assert.equal(Math.max(...rows.map(row => (row.match(/\/qs:[\w-]+\s+(?:—|shift\+super\+a)/g) ?? []).length)), count);
+	for (const heading of ["VIEWS", "MODELS & PROFILES", "SESSION", "OTHER"]) assert.ok(frame.includes(heading));
+	assert.ok(frame.indexOf("Current shift+super+a · Pending shift+super+a") > frame.lastIndexOf("/qs:update"));
+	assert.ok(frame.indexOf("Current shift+super+a · Pending shift+super+a") < frame.indexOf(ACTIONS));
+	assert.ok(frame.includes("shift+super+a"));
+	if ([180, 120, 70].includes(width)) t.diagnostic(`Realistic ${width}:\n${frame}`);
+});
+
+test("column navigation follows contiguous visual order and nearest adjacent row", async t => {
+	const { boot } = setup(t), r = boot(false, 180, 40, REALISTIC);
+	await r.run(["\x1b[C", "\x1b[D", DOWN, "\x1b[A", ...Array(10).fill(DOWN), "\x1b[A", ESC]);
+	assert.match(r.frames[1], /▸ \/qs:background-subagents/);
+	assert.match(r.frames[2], /▸ \/qs:agents/);
+	assert.match(r.frames[3], /▸ \/qs:changes/);
+	assert.match(r.frames[4], /▸ \/qs:agents/);
+	assert.match(r.frames[14], /▸ \/qs:background-subagents/);
+	assert.match(r.frames[15], /▸ \/qs:profiles/);
+	const scroll = boot(false, 70, 18, REALISTIC);
+	await scroll.run([...Array(34).fill(DOWN), ESC]);
+	for (const frame of scroll.frames) {
+		assert.match(frame, /▸ \/qs:/);
+		assert.ok(frame.includes(ACTIONS));
+		assert.ok(frame.includes("Current none · Pending none"));
+		assert.ok(frame.includes("esc close"));
+	}
+	assert.match(scroll.frames.at(-1)!, /▸ \/qs:update/);
 });
 
 test("recording stages a key until s saves; restart dispatches the command", async t => {

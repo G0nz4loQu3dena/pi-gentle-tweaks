@@ -1,10 +1,12 @@
 # Settings and command shortcuts
 
-Run `/qs:settings` in Pi's interactive TUI, or choose **Settings · shortcuts** in the command palette. It opens an independent full-screen master-detail overlay, styled like `/qs:profiles`, directly on the **Shortcuts** tab (no intermediate menu). Future settings sections can use additional tabs.
+Run `/qs:settings` in Pi's interactive TUI, or choose **Settings · shortcuts** in the command palette. It opens an independent full-screen overlay, styled like `/qs:profiles`, directly on the **Shortcuts** tab (no intermediate menu). Future settings sections can use additional tabs.
 
-The left pane groups registered `/qs:*` commands into **VIEWS**, **MODELS & PROFILES**, **SESSION** and **OTHER**, showing each saved key. The right pane shows the selected command's description, current key, pending key and recording state. Below 90 columns the panes stack; the list scrolls around the selection and long hints wrap.
+Registered `/qs:*` commands flow into one, two or three responsive columns, grouped into **VIEWS**, **MODELS & PROFILES**, **SESSION** and **OTHER**, showing each saved key. Whole groups stay together: contiguous partitions minimize the tallest column, then the height difference; groups are not split. The width budget includes the selection indent, longest command name, two-space key gap and at least `shift+super+a` (or a longer saved key), plus three spaces between columns. With the current longest command this means two columns from 99 terminal columns and three from 148; longer registered names or keys raise those thresholds. Group headings are never clipped at supported widths (60+ columns).
 
-1. Use ↑↓ to select a command, or `/` to search names and descriptions. Enter ends search; Esc leaves search without closing the view. Press `/` again to clear/edit the filter.
+A compact bottom block replaces the right pane: accented command name, width-truncated description, `Current none · Pending none` (separate lines only when necessary), recording state and collision warnings. The columns scroll to keep selection visible on short terminals; details, action bar, wrapped hints and status stay pinned below them.
+
+1. Use ↑↓ in column-major visual order (down a column, then the next), ←→ for the nearest command row in the adjacent column (ties choose the upper row), or `/` to search names and descriptions. Enter ends search; Esc leaves search without closing the view. Press `/` again to clear/edit the filter.
 2. Press **Enter** to record, then **press** the combination (for example Alt+P), rather than typing its name. Esc cancels recording without changing the draft. Use Ctrl, Alt or Super combinations, or F1–F12; plain typing keys cannot be assigned.
 3. The pending key and **Unsaved** status show the draft. Press **s** to save all pending assignments. **Saved** confirms persistence.
 4. Press **d** to immediately remove the selected command's shortcut from disk and its draft; other commands' pending edits remain unsaved. Removing here does not remove shortcuts owned by other extensions (for example the existing Alt+A agents shortcut).
@@ -14,7 +16,7 @@ The left pane groups registered `/qs:*` commands into **VIEWS**, **MODELS & PROF
 The action bar is `[ enter · Record key ]  [ s · Save ]  [ d · Remove ]`, with **Saved**/**Unsaved** right-aligned and unavailable actions dimmed. The dim hint row reads:
 
 ```text
-↑↓ command  / search  enter record key  s save  d remove  esc close
+↑↓ command  ←→ column  / search  enter record key  s save  d remove  esc close
 ```
 
 Collision warnings and the reload notice also appear inside the overlay.

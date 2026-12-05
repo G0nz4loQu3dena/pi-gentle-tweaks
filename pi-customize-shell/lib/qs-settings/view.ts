@@ -2,7 +2,6 @@ import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-c
 import { Input, fuzzyFilter, isKeyRelease, matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { keyFromInput, keymapLabel, keymapOwner, loadKeymaps, normalizeKeyId, KEYMAP_RELOAD_NOTICE } from "../keymaps.ts";
 import { createNativeFullscreenInteraction } from "../native-fullscreen-interaction.ts";
-import { panelFooterGap } from "../panel-footer.ts";
 import { sanitizeTerminalText } from "../terminal-theme.ts";
 import { readShortcuts, saveShortcuts } from "./store.ts";
 
@@ -14,7 +13,7 @@ const GROUPS = [
 	{ label: "SESSION", commands: ["mode", "yolo", "background-subagents", "double-esc-cancel", "scratch", "status", "status-timing", "telemetry", "rdd", "review-mode", "review-session-permission"] },
 	{ label: "OTHER", commands: [] },
 ];
-const HINTS = "↑↓ command  / search  enter record key  s save  d remove  esc close";
+const HINTS = "↑↓ command  ←→ column  / search  enter record key  s save  d remove  esc close";
 const EXTRA_PACKAGE_KEYS: Readonly<Record<string, string>> = {
 	"ctrl+shift+r": "Prompt history",
 	"shift+alt+up": "Todo scroll up",
@@ -31,6 +30,31 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 		const commands = pi.getCommands().filter(c => c.name.startsWith("qs:")).sort((a, b) => groupOf(a.name) - groupOf(b.name) || a.name.localeCompare(b.name));
 		const filtered = () => fuzzyFilter(commands, search.getValue(), c => `${c.name} ${c.description ?? ""}`);
 		const selected = () => filtered()[cursor];
+		type Cell = { label: string; name?: string };
+		let columns: Cell[][] = [];
+		// Contiguous whole-group partitions preserve ↑↓ order. Minimize the tallest
+		// column, then its spread; four groups do not need continuation headings.
+		function layout(inner: number): Cell[][] {
+			const items = filtered();
+			const keyWidth = Math.max(visibleWidth("shift+super+a"), ...Object.values(stored).map(visibleWidth));
+			const minimum = Math.max(...GROUPS.map(g => visibleWidth(g.label)), ...commands.map(c => 2 + visibleWidth(`/${c.name}`) + 2 + keyWidth));
+			const groups = GROUPS.map((g, i) => [{ label: g.label }, ...items.filter(c => groupOf(c.name) === i).map(c => ({ label: `/${c.name}`, name: c.name }))]).filter(g => g.length > 1);
+			if (!groups.length) return [[{ label: "No matching commands" }]];
+			const count = Math.min(groups.length, 3, Math.max(1, Math.floor((inner + 3) / (minimum + 3))));
+			const join = (gs: Cell[][]) => gs.flatMap((g, i) => i ? [{ label: "" }, ...g] : g);
+			let best: Cell[][] = [], score = Infinity;
+			function partition(start: number, remaining: number, prior: Cell[][]) {
+				if (remaining === 1) {
+					const candidate = [...prior, join(groups.slice(start))], heights = candidate.map(c => c.length);
+					const value = Math.max(...heights) * 1000 + Math.max(...heights) - Math.min(...heights);
+					if (value < score) { score = value; best = candidate; }
+					return;
+				}
+				for (let end = start + 1; end <= groups.length - remaining + 1; end++) partition(end, remaining - 1, [...prior, join(groups.slice(start, end))]);
+			}
+			partition(0, count, []);
+			return best;
+		}
 		const dirty = () => Object.keys({ ...stored, ...draft }).some(name => stored[name] !== draft[name]);
 		function report(message: string, type: "info" | "warning" | "error") {
 			notice = message;
@@ -88,18 +112,13 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 				};
 				const lines = [text(`  ${TABS.map(tab => tab.label).join("    ")}  `, "accent"), text("━".repeat(Math.min(13, inner)), "accent") + text("─".repeat(Math.max(0, inner - 13)), "border")];
 				lines.push(searching ? text("Search: ", "accent") + search.render(Math.max(1, inner - 8))[0] : text(search.getValue() ? `Filter: ${search.getValue()} · / to edit` : "Assign keys to /qs:* commands", "muted"));
-				const command = selected(), split = inner >= 86, left = Math.min(40, Math.floor(inner * 0.4));
-				const detail = command ? [text(`/${command.name}`, "accent"), text(command.description ?? "", "muted"), "", text(`Current   ${stored[command.name] ?? "none"}`), text(`Pending   ${draft[command.name] ?? "none"}`, stored[command.name] !== draft[command.name] ? "warning" : "text"), ...(recording ? [text("Recording: press a key combination (Esc cancels).", "warning")] : []), ...(warnings[command.name] ? [text(warnings[command.name], "warning")] : [])] : [text("No matching commands", "muted")];
-				const list: { line: string; name?: string }[] = [];
-				let group = -1;
-				for (const item of filtered()) {
-					const next = groupOf(item.name);
-					if (next !== group) { if (list.length) list.push({ line: "" }); list.push({ line: text(GROUPS[next].label, "muted") }); group = next; }
-					const label = `${item === command ? "▸ " : "  "}/${item.name}`;
-					const key = stored[item.name] ?? "—", budget = split ? left : inner;
-					list.push({ name: item.name, line: text(fit(label, Math.max(0, budget - visibleWidth(key) - 2)) + `  ${key}`, item === command ? "accent" : "text") });
-				}
-				if (!list.length) list.push({ line: text("No matching commands", "muted") });
+				const command = selected();
+				const current = `Current ${command ? stored[command.name] ?? "none" : "none"}`;
+				const pending = `Pending ${command ? draft[command.name] ?? "none" : "none"}`;
+				const detail = command ? [text(`/${command.name}`, "accent"), text(truncateToWidth(sanitizeTerminalText(command.description ?? ""), inner, "…"), "muted"), ...(visibleWidth(`${current} · ${pending}`) <= inner ? [text(`${current} · ${pending}`, stored[command.name] !== draft[command.name] ? "warning" : "text")] : [text(current), text(pending)]), ...(recording ? [text("Recording: press a key combination (Esc cancels).", "warning")] : []), ...(warnings[command.name] ? wrap(warnings[command.name]).map(s => text(s, "warning")) : [])] : [text("No matching commands", "muted")];
+				columns = layout(inner);
+				const columnWidth = Math.floor((inner - 3 * (columns.length - 1)) / columns.length);
+				const listHeight = Math.max(...columns.map(c => c.length));
 				const status = dirty() ? "Unsaved" : "Saved";
 				const buttons = text("[ enter · Record key ]", command && !recording ? "accent" : "dim") + "  " + text("[ s · Save ]", dirty() && !recording ? "accent" : "dim") + "  " + text("[ d · Remove ]", command && (stored[command.name] || draft[command.name]) && !recording ? "accent" : "dim");
 				const footerGroups = [
@@ -108,20 +127,21 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 					wrap(notice || "Esc closes and discards unsaved changes.").map(s => text(s, "muted")),
 				];
 				const footerRows = footerGroups.reduce((count, group) => count + group.length, 0);
-				const gap = panelFooterGap(available, lines.length + (split ? Math.max(list.length, detail.length) : list.length + detail.length + 1), footerRows, footerGroups.length);
-				const room = Math.max(0, available - lines.length - footerRows - gap * footerGroups.length);
-				const detailRoom = Math.min(detail.length, split ? room : Math.max(0, room - 3));
-				const listRoom = split ? room : Math.max(0, room - detailRoom - 1);
-				const focus = list.findIndex(row => row.name === command?.name);
-				const start = Math.max(0, Math.min(focus - Math.floor(listRoom / 2), list.length - listRoom));
-				const shown = list.slice(start, start + listRoom);
-				if (split) {
-					for (let i = 0; i < Math.min(room, Math.max(shown.length, detail.length)); i++) lines.push(fit(shown[i]?.line ?? "", left) + text("  │  ", "border") + fit(detail[i] ?? "", inner - left - 5));
-				} else lines.push(...shown.map(row => row.line), "", ...detail.slice(0, detailRoom));
-				for (const group of footerGroups) {
-					if (gap) lines.push("");
-					lines.push(...group);
+				const listRoom = Math.max(1, available - lines.length - footerRows - detail.length - 1);
+				const focus = Math.max(0, ...columns.map(c => c.findIndex(row => row.name === command?.name)));
+				const start = Math.max(0, Math.min(focus - Math.floor(listRoom / 2), listHeight - listRoom));
+				for (let row = start; row < Math.min(listHeight, start + listRoom); row++) {
+					lines.push(columns.map(column => {
+						const cell = column[row];
+						if (!cell?.name) return fit(text(cell?.label ?? "", "muted"), columnWidth);
+						const key = stored[cell.name] ?? "—", active = cell.name === command?.name;
+						return fit(text(fit(`${active ? "▸ " : "  "}${cell.label}`, Math.max(0, columnWidth - visibleWidth(key) - 2)) + `  ${key}`, active ? "accent" : "text"), columnWidth);
+					}).join("   "));
 				}
+				// Keep the detail adjacent to a short list, rather than inserting a
+				// large empty panel. When scrolling, the reserved footer fills the bottom.
+				lines.push("", ...detail);
+				for (const group of footerGroups) lines.push(...group);
 				while (lines.length < available) lines.push("");
 				if (tui.terminal.rows < 2) return lines.slice(0, tui.terminal.rows).map(s => truncateToWidth(s, width));
 				const border = (s: string) => text(s, "border");
@@ -150,6 +170,13 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 				if (matchesKey(data, "escape")) { done(); return; }
 				if (keybindings.matches(data, "tui.select.up")) cursor = Math.max(0, cursor - 1);
 				else if (keybindings.matches(data, "tui.select.down")) cursor = Math.min(Math.max(0, filtered().length - 1), cursor + 1);
+				else if (matchesKey(data, "left") || matchesKey(data, "right")) {
+					const name = selected()?.name, col = columns.findIndex(c => c.some(cell => cell.name === name));
+					const row = columns[col]?.findIndex(cell => cell.name === name) ?? 0;
+					const adjacent = columns[col + (matchesKey(data, "left") ? -1 : 1)];
+					const nearest = adjacent?.map((cell, index) => ({ ...cell, distance: Math.abs(index - row) })).filter(cell => cell.name).sort((a, b) => a.distance - b.distance)[0];
+					if (nearest) cursor = filtered().findIndex(c => c.name === nearest.name);
+				}
 				else if (data === "/") { searching = true; search.setValue(""); search.focused = true; cursor = 0; }
 				else if (matchesKey(data, "return") && selected()) { recording = true; notice = ""; }
 				else if (data === "s") save();
