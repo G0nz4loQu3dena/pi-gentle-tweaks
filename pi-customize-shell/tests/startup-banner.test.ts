@@ -47,7 +47,7 @@ test("startup branch lookup times out into the not-a-repo fallback", { skip: pro
 });
 
 
-async function bannerFixture(t: any, config = { showRose: true, showTextLogo: true, color: "pink" }, policy = "quality") {
+async function bannerFixture(t: any, config = {}, policy = "quality") {
 	const home = mkdtempSync(join(tmpdir(), "qs-banner-"));
 	writeFileSync(join(home, "animations.json"), JSON.stringify({ schema: "gentle-pi.animations/v1", policy }));
 	const saved = { ...process.env };
@@ -79,7 +79,7 @@ async function bannerFixture(t: any, config = { showRose: true, showTextLogo: tr
 	let header: any;
 	let headers = 0;
 	startup({ on(name: string, fn: Function) { if (name === "session_start") start = fn; if (name === "session_shutdown") shutdown = fn; },
-		registerCommand() {}, getCommands: () => [], getAllTools: () => [] } as unknown as ExtensionAPI);
+		registerCommand() {}, getCommands: () => [{ name: "gentle:guide" }], getAllTools: () => [] } as unknown as ExtensionAPI);
 	t.after(() => {
 		shutdown?.();
 		t.mock.restoreAll(); syncBuiltinESMExports();
@@ -96,7 +96,6 @@ async function bannerFixture(t: any, config = { showRose: true, showTextLogo: tr
 			} } });
 			const boot = pending.get(0); pending.delete(0); boot?.();
 		},
-		settle() { const cb = pending.get(150); pending.delete(150); cb?.(); },
 		advance(ms: number) { clock += ms; pulse(); },
 		get header() { return header; }, get active() { return active; }, get paints() { return paints; },
 		get delay() { return delay; }, get headers() { return headers; },
@@ -121,15 +120,22 @@ test("Quedena lockup reload uses centered size fallbacks without a tagline", asy
 	assert.match(f.header.render(200).join("\n"), /\x1b\[38;2;248;250;252m/);
 });
 
-for (const policy of ["quality", "performance"]) test(`Quedena ${policy}: wall-clock sweep, letter order, settle and cleanup`, async (t) => {
+test("default stats and guide use Quedena slate and white", async (t) => {
+	const f = await bannerFixture(t);
+	await f.start("reload");
+	const lines = f.header.render(200);
+	assert.ok(lines.some((line: string) => line.includes("\x1b[38;2;148;163;184mG")));
+	assert.ok(lines.some((line: string) => line.includes("\x1b[38;2;248;250;252m/")));
+	assert.ok(lines.at(-1).startsWith("\x1b[38;2;148;163;184m"));
+});
+
+for (const policy of ["quality", "performance"]) test(`Quedena ${policy}: immediate wall-clock sweep, letter order, 975ms completion and cleanup`, async (t) => {
 	const f = await bannerFixture(t, undefined, policy);
 	await f.start();
-	assert.equal(f.active, false, "150ms settle before interval");
+	assert.equal(f.active, true, "animation starts without a settle timer");
 	assert.ok(f.header.render(200).slice(1, 12).map(stripAnsi).every((row: string) => !row.trim()));
-	f.settle();
-	assert.equal(f.active, true);
 	assert.equal(f.delay, 16);
-	f.advance(250); // tick 10: only left portion of logo
+	f.advance(125); // tick 5: only left portion of logo
 	let rows = f.header.render(200).slice(1, 12).map(stripAnsi);
 	assert.ok(rows.some((row: string) => row.trim()));
 	const pad = Math.floor((200 - LOCKUP.large.chars[0].length) / 2);
@@ -137,7 +143,7 @@ for (const policy of ["quality", "performance"]) test(`Quedena ${policy}: wall-c
 	const paints = f.paints;
 	f.advance(0);
 	assert.equal(f.paints, paints, "unchanged frame does not repaint");
-	f.advance(325); // tick 23: first letter only
+	f.advance(150); // tick 11: first letter only
 	rows = f.header.render(200).slice(1, 12).map(stripAnsi);
 	for (let y = 0; y < rows.length; y++) for (let x = 0; x < LOCKUP.large.fg[y].length; x++) {
 		const label = LOCKUP.large.fg[y][x];
@@ -147,13 +153,13 @@ for (const policy of ["quality", "performance"]) test(`Quedena ${policy}: wall-c
 	f.header.invalidate();
 	f.advance(100);
 	assert.ok(f.paints > paints, "invalidate keeps animation alive");
-	f.advance(5000); // stalled loop skips directly to final frame
+	f.advance(600); // tick 39 at 975ms: fully drawn after a stalled loop
 	assert.equal(f.active, false);
 	const final = f.header.render(200);
 	await f.start("reload");
-	assert.deepEqual(f.header.render(200), final);
+	assert.deepEqual(f.header.render(200), final, "975ms frame equals static reload");
 	await f.start();
-	f.settle(); f.header.dispose();
+	f.header.dispose();
 	const stopped = f.paints;
 	assert.equal(f.active, false);
 	f.shutdown();

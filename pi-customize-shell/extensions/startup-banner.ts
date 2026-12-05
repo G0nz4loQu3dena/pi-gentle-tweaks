@@ -16,6 +16,7 @@ import { BANNER_COLORS, DEFAULT_BANNER_CONFIG, type BannerColor, type BannerConf
 // Desktop config store); this module keeps exporting it for its callers.
 export { BANNER_COLORS, DEFAULT_BANNER_CONFIG, type BannerColor, type BannerConfig };
 const BANNER_PALETTES: Record<BannerColor, { rose: [number, number, number]; label: [number, number, number]; value: [number, number, number]; logoFresh: [number, number, number]; logoDim: [number, number, number] }> = {
+  quedena: { rose: [37, 99, 235], label: [148, 163, 184], value: [248, 250, 252], logoFresh: [96, 165, 250], logoDim: [37, 99, 235] },
   pink: { rose: [255, 118, 195], label: [200, 100, 160], value: [255, 140, 210], logoFresh: [255, 138, 206], logoDim: [95, 30, 60] },
   cyan: { rose: [95, 210, 255], label: [85, 170, 205], value: [130, 225, 255], logoFresh: [105, 220, 255], logoDim: [25, 80, 100] },
   yellow: { rose: [255, 210, 95], label: [210, 165, 65], value: [255, 225, 135], logoFresh: [255, 215, 105], logoDim: [105, 75, 25] },
@@ -25,11 +26,10 @@ const BANNER_PALETTES: Record<BannerColor, { rose: [number, number, number]; lab
 type RGB = [number, number, number];
 const TICK_MS = 25; // animation clock unit; frames follow wall time, not timer callbacks
 const FRAME_MS = 16; // repaint check cadence (~60 fps); a repaint happens only when a frame changes
-const SETTLE_MS = 150; // let Pi finish its first layout before animating
 const FADE_TICKS = 5;
 const FADE_LEVELS = 4; // quantized brightness: unchanged rows stay byte-identical for the TUI diff
-const LOGO_SWEEP_TICKS = 22; // logo reveal, left to right
-const LETTER_GAP_TICKS = 4; // delay between letters
+const LOGO_SWEEP_TICKS = 10; // logo reveal, left to right
+const LETTER_GAP_TICKS = 2; // delay between letters
 
 function isLightTerminal(): boolean {
   const forced = process.env.QS_BANNER_THEME;
@@ -457,7 +457,6 @@ export default function (pi: ExtensionAPI) {
     let headerCache: { key: string; out: string[] } | null = null;
     const state = {
       timer: null as NodeJS.Timeout | null,
-      settle: null as NodeJS.Timeout | null,
       boot: null as NodeJS.Timeout | null,
       disposed: false,
       mode: currentIntroMode() as IntroMode,
@@ -468,9 +467,7 @@ export default function (pi: ExtensionAPI) {
     const cleanup = () => {
       state.disposed = true;
       if (state.boot) clearTimeout(state.boot);
-      if (state.settle) clearTimeout(state.settle);
       state.boot = null;
-      state.settle = null;
       refreshStats = () => {};
       if (state.timer) {
         clearInterval(state.timer);
@@ -497,25 +494,21 @@ export default function (pi: ExtensionAPI) {
         refreshStats = () => tui.requestRender();
         // Capture once: a command changes the live prompt, not this intro.
         const animationPolicy = resolveAnimationPolicy().policy;
-        if (state.settle) clearTimeout(state.settle);
         if (reload || animationPolicy === "potato") {
           tick = END_TICK;
           state.timer = null;
         } else {
-          state.settle = setTimeout(() => {
-            state.settle = null;
-            const start = performance.now();
-            state.timer = setInterval(() => {
-              const next = Math.min(END_TICK, Math.floor((performance.now() - start) / TICK_MS));
-              if (next === tick) return;
-              tick = next;
-              if (tick >= END_TICK) {
-                clearInterval(state.timer!);
-                state.timer = null;
-              }
-              try { tui.requestRender(); } catch { cleanup(); }
-            }, FRAME_MS);
-          }, SETTLE_MS);
+          const start = performance.now();
+          state.timer = setInterval(() => {
+            const next = Math.min(END_TICK, Math.floor((performance.now() - start) / TICK_MS));
+            if (next === tick) return;
+            tick = next;
+            if (tick >= END_TICK) {
+              clearInterval(state.timer!);
+              state.timer = null;
+            }
+            try { tui.requestRender(); } catch { cleanup(); }
+          }, FRAME_MS);
         }
 
         // Grace period: pi-tui emite resizes transitorios mientras compone su layout inicial.
@@ -688,7 +681,7 @@ export default function (pi: ExtensionAPI) {
 
             if (guideReminder) {
               const pad = " ".repeat(Math.max(0, Math.floor((width - guideReminder.length) / 2)));
-              out.push(truncateToWidth(theme.fg("muted", pad + guideReminder), Math.max(1, width), ""));
+              out.push(truncateToWidth(paletteColor(bannerConfig.color, "label", pad + guideReminder), Math.max(1, width), ""));
             }
             headerCache = { key: headerKey, out };
             return out;

@@ -22,6 +22,13 @@ const values = {
 	visual: structuredClone(DEFAULT_VISUAL_SETTINGS),
 };
 
+test("Quedena and legacy banner palettes round-trip through profile parsing", () => {
+ for (const color of ["quedena", "pink", "cyan", "yellow", "green"]) {
+  const profile = { name: "brand", ...values, banner: { ...values.banner, color } };
+  assert.deepEqual(parseVisualProfilesFile(JSON.stringify({ schema: VISUAL_PROFILES_SCHEMA, profiles: [profile] })), [profile]);
+ }
+});
+
 test("named profiles require explicit replacement and catalog reset leaves other settings untouched", () => {
 	const home = { gentlePiConfigHome: mkdtempSync(join(tmpdir(), "visual-profiles-test-")) };
 	saveVisualProfile("work", values, home);

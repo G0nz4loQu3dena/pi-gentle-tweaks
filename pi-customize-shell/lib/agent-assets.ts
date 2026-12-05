@@ -497,13 +497,13 @@ function copyDirectoryFiles(
 		const source = readFileSync(sourcePath, "utf8");
 		let nextSource = source;
 		let keepsLocalRouting = false;
+		let installedContent: string | undefined;
 		if (existsSync(targetPath)) {
 			if (!force) {
 				skipped += 1;
 				continue;
 			}
 			const managedHash = manifest.assets[ownershipKey];
-			let installedContent: string | undefined;
 			try {
 				installedContent = readFileSync(targetPath, "utf8");
 			} catch {
@@ -555,10 +555,12 @@ function copyDirectoryFiles(
 				nextSource = migrateLegacyAssetContent(ownershipKey, installedContent, source);
 			}
 		}
-		writeFileSync(targetPath, nextSource);
+		if (installedContent !== nextSource) {
+			writeFileSync(targetPath, nextSource);
+			copied += 1;
+		}
 		if (keepsLocalRouting) delete manifest.assets[ownershipKey];
 		else manifest.assets[ownershipKey] = managedAssetHash(nextSource);
-		copied += 1;
 	}
 	return { copied, skipped };
 }
@@ -674,7 +676,10 @@ export function installPackageAssets(
 			selected,
 		);
 		mkdirSync(dirname(manifestPath), { recursive: true });
-		writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+		const manifestContent = JSON.stringify(manifest, null, 2);
+		if (!existsSync(manifestPath) || readFileSync(manifestPath, "utf8") !== manifestContent) {
+			writeFileSync(manifestPath, manifestContent);
+		}
 		return {
 			agents: agents.copied,
 			chains: chains.copied,

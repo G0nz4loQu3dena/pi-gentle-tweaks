@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gentlePiConfigHome } from "./agent-home.ts";
 import { ANIMATION_POLICY, type AnimationPolicy } from "./animation-policy.ts";
 import { isVisualSettings, normalizeVisualSettings, storedVisualSettings, type VisualSettings } from "./visual-customization-policy.ts";
-import type { BannerConfig } from "../extensions/startup-banner.ts";
+import { BANNER_COLORS, type BannerColor, type BannerConfig } from "./banner-config.ts";
 
 export const VISUAL_PROFILES_SCHEMA = "gentle-pi.visual-profiles/v1";
 const MAX_BYTES = 256_000;
@@ -62,7 +62,7 @@ function valid(v: unknown): v is VisualProfile {
 		exact(b, ["showRose", "showTextLogo", "color"]) &&
 		typeof b.showRose === "boolean" &&
 		typeof b.showTextLogo === "boolean" &&
-		["pink", "cyan", "yellow", "green"].includes(b.color as string) &&
+		BANNER_COLORS.includes(b.color as BannerColor) &&
 		isVisualSettings(v.visual)
 	);
 }
