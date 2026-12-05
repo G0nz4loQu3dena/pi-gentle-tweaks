@@ -18,7 +18,7 @@ Branch: `feat/customize-shell` (base b5da18b). Package: `pi-customize-shell/`. B
 - T2 · S2, S6 · worker · render custom tabs in /qs:settings (tab strip incl. "+"), edit form values, apply to targets / preferences store · commit: see git log (done)
 - T3 · S5, S6 · worker · inject preferences (+ skill links) into the primary session at start · commit: see git log (done)
 - T4 · S1, S3, S4 · worker · "+" wizard (description → name/suggest → confirm with resolved inherit model), background build via the session model, e/u/h/x/Del · commit: see git log (done)
-- T5 · all · parent · docs, full suite vs base, live check · commit: pending
+- T5 · all · parent · docs, full suite vs base, live check · commit: f582be8 (done)
 
 ## Log
 
@@ -34,3 +34,4 @@ Branch: `feat/customize-shell` (base b5da18b). Package: `pi-customize-shell/`. B
 - L10 decision (parent): S3 scope line amended to `Scope: only qs-settings/tabs/<slug> · nothing outside /qs:settings` because the T1 store keeps each tab in a directory (versions, history, values).
 - L11 evidence T4: wizard description → name (r = 3 suggestions) → confirm (inherit resolved at confirmation via ctx.model/ctx.thinkingLevel) → background build via ctx.modelRegistry.streamSimple; one repair round on validation errors; e/u/h/s/x/Del. Builder 8/8, wizard 12/12, qs-settings* 76/76, preferences 10/10.
 - L12 evidence T5 docs/polish: Draft actions on one row with right-aligned 'Draft · Unsaved', del in hints, gaps; RED 0/2 → GREEN 2/2; qs-settings* 81/81; docs qs-settings.md/qs-commands.md/FORK.md updated, 14 links resolve.
+- L13 evidence T5: full suite main 130d1f6 vs bb1bfda in /tmp worktrees: 40 vs 39 fails, 0 HEAD-only; f582be8 (tabs-view/docs only) covered by qs-settings* 81/81, preferences 10/10, panel-spacing 11/11. Live pty: /qs:settings opens with Shortcuts, Record key, '+', no errors; no Owner preferences block when none saved.
