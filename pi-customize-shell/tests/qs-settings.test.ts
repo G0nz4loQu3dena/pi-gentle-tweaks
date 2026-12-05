@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { AgentSession, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { KeybindingsManager, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
 import settings from "../extensions/qs-settings.ts";
 
@@ -11,7 +11,7 @@ const ENTER = "\r", ESC = "\x1b", DOWN = "\x1b[B", ALT_P = "\x1b[112;3u";
 const select = (name = "panel") => ["/", ...name, ENTER];
 const record = (name = "panel", key = ALT_P) => [...select(name), ENTER, key];
 const ACTIONS = "[ enter · Record key ]  [ s · Save ]  [ d · Remove ]";
-const HINTS = "↑↓ command  ←→ column  / search  enter record key  s save  d remove  esc close";
+const HINTS = "↑↓ command  ←→ column  / search  enter record key  s save  d remove  n new tab  esc close";
 
 const REALISTIC = ["agents", "panel", "commands", "changes", "stats", "usage", "jobs", "images", "profiles", "persona", "mode", "yolo", "background-subagents", "double-esc-cancel", "scratch", "status", "status-timing", "telemetry", "rdd", "review-mode", "review-session-permission", "settings", "help", "update", "theme", "banner", "keymaps", "tools", "permissions", "notifications", "history", "export", "about", "reload", "diagnostics"].map(name => `qs:${name}`);
 
@@ -27,7 +27,7 @@ function setup(t: TestContext) {
 		const pi = {
 			registerCommand: (name: string, value: unknown) => commands.set(name, value),
 			registerShortcut: (key: string, value: unknown) => shortcuts.set(key, value),
-			getCommands: () => (names ?? ["qs:panel", "qs:agents", "qs:profiles", "qs:mode", "qs:other", "unrelated", ...commands.keys()]).map(name => ({ name, description: `Open ${name}` })),
+			getCommands: () => (names ?? ["qs:panel", "qs:agents", "qs:profiles", "qs:mode", "qs:other", "unrelated", ...commands.keys()]).map(name => ({ name, source: "extension", description: `Open ${name}` })),
 			sendUserMessage: (...args: unknown[]) => sent.push(args),
 		} as unknown as ExtensionAPI;
 		settings(pi, { ...env, ...(child ? { GENTLE_PI_AGENTS_CHILD: "1" } : {}) });
@@ -270,4 +270,58 @@ test("missing/corrupt files stay unchanged on cancellation; children register no
 	const child = boot(true);
 	assert.equal(child.commands.size, 0);
 	assert.equal(child.shortcuts.size, 0);
+});
+
+test("search and recording own n before new-tab navigation", async t => {
+ const { boot, path } = setup(t), r = boot();
+ await r.run(["/", "n", ENTER, ENTER, "n", ESC]);
+ assert.ok(r.frames.every(frame => !frame.includes("What should this tab do?")));
+ assert.match(r.frames[2], /Search: > n/);
+ assert.equal(existsSync(path), false);
+ assert.equal(r.messages.length, 1, "plain n reaches key validation instead of the wizard");
+});
+
+for (const busy of [true, false]) test(`saved shortcut uses SDK command dispatch while ${busy ? "busy" : "idle"}, without prompting the agent`, async t => {
+ const { boot, path } = setup(t);
+ writeFileSync(path, JSON.stringify({ schema: 1, bindings: { "qs:panel": "alt+p" } }));
+ const before = readFileSync(path, "utf8"), r = boot();
+ const calls: unknown[] = [], prompts: unknown[] = [], errors: unknown[] = [];
+ r.ctx.isIdle = () => !busy;
+ // Exercise the actual SDK public sendUserMessage → prompt command-dispatch
+ // path, with a fake runtime/runner and no provider, credentials or filesystem.
+ const session = Object.assign(Object.create(AgentSession.prototype), {
+  _isAgentRunActive: busy,
+  _extensionRunner: {
+   getCommand: (name: string) => name === "qs:panel" ? { handler: async (args: string, ctx: unknown) => { calls.push([args, ctx]); } } : undefined,
+   createCommandContext: () => r.ctx,
+   emitError: (error: unknown) => errors.push(error),
+  },
+  agent: { state: { isStreaming: busy }, prompt: (...args: unknown[]) => { prompts.push(args); } },
+ });
+ assert.equal(session.isStreaming, busy);
+ const pending: Promise<void>[] = [];
+ const pi: any = {
+  registerCommand() {},
+  registerShortcut(key: string, value: unknown) { r.shortcuts.set(key, value); },
+  getCommands: () => [{ name: "qs:panel", source: "extension" }],
+  sendUserMessage: (content: string, options: any) => { pending.push(session.sendUserMessage(content, options)); },
+ };
+ settings(pi, { PI_CODING_AGENT_DIR: path.slice(0, -"/qs-settings-shortcuts.json".length) });
+ await r.shortcuts.get("alt+p").handler(r.ctx);
+ await Promise.all(pending);
+ assert.deepEqual(calls, [["", r.ctx]]);
+ assert.deepEqual(prompts, []);
+ assert.deepEqual(errors, []);
+ assert.deepEqual(r.messages, []);
+ assert.equal(readFileSync(path, "utf8"), before);
+});
+
+test("unavailable command never becomes an agent prompt", async t => {
+ const { boot, path } = setup(t);
+ writeFileSync(path, JSON.stringify({ schema: 1, bindings: { "qs:missing": "alt+p" } }));
+ const r = boot();
+ r.ctx.isIdle = () => false;
+ await r.shortcuts.get("alt+p").handler(r.ctx);
+ assert.deepEqual(r.messages, [["/qs:missing is not available in this session.", "warning"]]);
+ assert.deepEqual(r.sent, []);
 });

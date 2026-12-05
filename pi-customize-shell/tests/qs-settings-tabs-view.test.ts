@@ -38,15 +38,29 @@ function setup(t: any) {
  }
  return { home, store, add, run };
 }
-test("empty strip, saved names, draft and broken markers; switching and + hook", async t => {
+test("visual + is never a tab stop; n alone opens the wizard", async t => {
  const s = setup(t);
- let r = await s.run([TAB, ESC, ESC]); assert.match(r.frames[0], /Shortcuts.*\+/); assert.match(r.frames[1], /What should this tab do\?/);
+ let r = await s.run([TAB, BACK, "n", ESC, ESC]);
+ assert.match(r.frames[0], /Shortcuts.*\+ n/);
+ for (const frame of r.frames.slice(0, 3)) { assert.match(frame, /\[ Shortcuts \]/); assert.doesNotMatch(frame, /What should this tab do\?/); }
+ assert.match(r.frames[3], /What should this tab do\?/);
  s.add(shell); s.add(prefs, true);
  writeFileSync(join(s.home, "qs-settings/tabs/shell/current"), "broken");
- r = await s.run([TAB, RIGHT, RIGHT, ESC, TAB, RIGHT, LEFT, ESC]);
- assert.match(r.frames[0], /Shortcuts.*Commits.*Draft.*shell.*!.*\+/);
- assert.match(r.frames[1], /Commit message.*qscommit/); assert.match(r.frames[2], /current/);
- assert.match(r.frames[3], /What should this tab do\?/); assert.match(r.frames[6], /current/); assert.match(r.frames[7], /Commit message/);
+ r = await s.run([TAB, RIGHT, RIGHT, BACK, LEFT, TAB, TAB, TAB, TAB, "n", ESC, ESC]);
+ assert.match(r.frames[0], /Shortcuts.*Commits.*Draft.*shell.*!.*\+ n/);
+ for (const index of [1, 5, 8]) assert.match(r.frames[index], /Commit message.*qscommit/);
+ for (const index of [2, 4, 6, 9]) assert.match(r.frames[index], /current/);
+ for (const index of [3, 7]) assert.match(r.frames[index], /\[ Shortcuts \]/);
+ for (const frame of r.frames.slice(0, 10)) assert.doesNotMatch(frame, /What should this tab do\?/);
+ assert.match(r.frames[10], /What should this tab do\?/);
+});
+
+test("n belongs to inline text editing, not new-tab navigation", async t => {
+ const s = setup(t); s.add(prefs);
+ const r = await s.run([TAB, ENTER, "n", ENTER, "s", ESC]);
+ assert.deepEqual(ok(s.store.readValues("commits")), { message: "n", style: "short" });
+ assert.ok(r.frames.every(frame => !frame.includes("What should this tab do?")));
+ assert.equal((r.frames[1].match(/n new tab/g) ?? []).length, 1);
 });
 test("settings toggle and select save registry targets and both Pi files", async t => {
  const s = setup(t); s.add(shell);
@@ -118,7 +132,7 @@ for (const width of [120, 70]) test(`Draft footer rows and spacing at ${width}`,
  assert.deepEqual(rows.slice(first, first + action.length), action);
  assert.equal(rows[first - 1], "");
  const tail = rows.slice(first + action.length);
- assert.deepEqual(tail, width === 120 ? ["", "↑↓ field  enter edit  space toggle  s save  r reset  del delete  tab/←→ tabs  esc close", "", "Draft: s saves the definition; x discards. Esc closes without discarding this draft."] : ["", "↑↓ field  enter edit  space toggle  s save  r reset  del delete", "tab/←→ tabs  esc close", "", "Draft: s saves the definition; x discards. Esc closes without", "discarding this draft."]);
+ assert.deepEqual(tail, width === 120 ? ["", "↑↓ field  enter edit  space toggle  s save  r reset  del delete  tab/←→ tabs  n new tab  esc close", "", "Draft: s saves the definition; x discards. Esc closes without discarding this draft."] : ["", "↑↓ field  enter edit  space toggle  s save  r reset  del delete", "tab/←→ tabs  n new tab  esc close", "", "Draft: s saves the definition; x discards. Esc closes without", "discarding this draft."]);
  assert.deepEqual(ok(s.store.readTab("commits")), before);
  assert.deepEqual(r.messages, []);
 });

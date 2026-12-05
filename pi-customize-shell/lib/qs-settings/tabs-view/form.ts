@@ -99,12 +99,12 @@ export class TabForm {
  render(width: number, height: number, theme: Theme, versionActions?: string[], versionNotice = ""): string[] {
   const text = (s: string, role = "text") => theme.fg(role, sanitizeTerminalText(s));
   const clip = (s: string) => truncateToWidth(s, width, "…");
-  const wrap = (s: string, role = "dim") => {
+  const wrap = (s: string, role = "dim", separator = " ") => {
    const result: string[] = [];
    let line = "";
-   for (const word of sanitizeTerminalText(s).split(" ")) {
-    if (line && visibleWidth(`${line} ${word}`) > width) { result.push(text(clip(line), role)); line = ""; }
-    line += (line ? " " : "") + word;
+   for (const word of sanitizeTerminalText(s).split(separator)) {
+    if (line && visibleWidth(`${line}${separator}${word}`) > width) { result.push(text(clip(line), role)); line = ""; }
+    line += (line ? separator : "") + word;
    }
    result.push(text(clip(line), role)); return result;
   };
@@ -118,7 +118,7 @@ export class TabForm {
   if (buttons && visibleWidth(buttons) + visibleWidth(status) + 1 > width) { actionRows.push(text(buttons, "accent")); buttons = ""; }
   actionRows.push(text(buttons, "accent") + " ".repeat(Math.max(0, width - visibleWidth(buttons) - visibleWidth(status))) + status);
   const footerGroups = [actionRows,
-   wrap(`↑↓ field  enter edit  space toggle  s save  r reset${versionActions ? "  del delete" : ""}  tab/←→ tabs  esc close`),
+   wrap(`↑↓ field  enter edit  space toggle  s save  r reset${versionActions ? "  del delete" : ""}  tab/←→ tabs  n new tab  esc close`, "dim", "  "),
    wrap(this.loadError || versionNotice || this.notice || (this.draft ? "Draft: s saves the definition; x discards. Esc closes without discarding this draft." : "Esc closes and discards unsaved changes."), this.loadError || versionNotice ? "warning" : "muted")];
   const rows: { lines: string[]; selected: boolean }[] = this.spec.fields.map((field, i) => {
    const active = i === this.cursor;

@@ -1,6 +1,6 @@
 # Settings, shortcuts and custom tabs
 
-Open `/qs:settings` in Pi's interactive TUI. The full-screen overlay starts on **Shortcuts**; **+** builds a custom settings or preferences form. Tab/Shift+Tab switch tabs; ←→ also switch custom tabs when you are not editing a field (in Shortcuts they move between columns).
+Open `/qs:settings` in Pi's interactive TUI. The full-screen overlay starts on **Shortcuts**; **+ n** is a visual hint: press **n** to build a custom settings or preferences form. Tab/Shift+Tab cycle only real tabs, never the wizard; ←→ also switch custom tabs when you are not editing a field (in Shortcuts they move between columns).
 
 ## Shortcuts tab
 
@@ -15,12 +15,12 @@ Registered `/qs:*` commands appear in one, two or three responsive columns, grou
 ```text
 [ enter · Record key ]  [ s · Save ]  [ d · Remove ]       Saved
 
-↑↓ command  ←→ column  / search  enter record key  s save  d remove  esc close
+↑↓ command  ←→ column  / search  enter record key  s save  d remove  n new tab  esc close
 ```
 
 Conflicts with Pi bindings, another saved command shortcut or existing package shortcuts are refused without changing saved data. Choose another key; `/hotkeys` shows Pi's bindings. Alt+P needs unambiguous reporting (Kitty keyboard support): legacy Esc+P can be interpreted as Alt+Up. Super combinations also need terminal support.
 
-A shortcut dispatches a registered command, not a model prompt. Busy sessions and unavailable commands produce a warning. Settings and its shortcuts do not register in delegated child sessions.
+A shortcut dispatches a registered command, not a model prompt. Shortcuts work while the agent is busy (streaming or running tools/subagents): Pi's supported extension-command dispatch invokes the registered handler before the streaming gate, without sending a prompt/message to the agent. Unavailable commands produce a warning. Settings and its shortcuts do not register in delegated child sessions.
 
 ## Custom tabs: two kinds of form
 
@@ -31,7 +31,9 @@ A shortcut dispatches a registered command, not a model prompt. Busy sessions an
 
 These are declarative forms, not generated plugins. They cannot add executable code, run-command buttons or arbitrary setting targets. The [registry](../lib/qs-settings/custom-tabs/registry.ts) defines the available settings.
 
-### Create with +
+### Create with n
+
+Press **n** outside a field editor, search, key recording or wizard input (`n new tab` in the hints). The **+ n** strip hint is not a selectable tab. Typing `n` in an input stays in that input; during key recording it is captured and validated like any other key.
 
 1. **Describe** what the tab should do. Enter continues; Shift+Enter inserts a newline (up to 500 characters).
 2. **Name** it, or press **Ctrl+R** (`ctrl+r 3 suggestions`) for three description-based suggestions. ↑↓ chooses a suggestion; Enter accepts. Names are limited to 32 characters and must produce a unique valid slug.
@@ -58,7 +60,7 @@ These are declarative forms, not generated plugins. They cannot add executable c
 | **r** | Reset pending form values to their stored values/defaults, not factory settings. |
 | **Del** | Ask to delete the tab; Enter confirms, Esc cancels. |
 
-Actions share one row when they fit, wrap only between buttons, and show **Saved**, **Unsaved** or **Draft · Unsaved** at the right. `del delete` appears in the hint row.
+Actions share one row when they fit, wrap only between buttons, and show **Saved**, **Unsaved** or **Draft · Unsaved** at the right. `del delete` and `n new tab` appear once in the hint row, which wraps between whole hints.
 
 **Esc closes without discarding a custom-tab Draft**, which persists on disk. Unsaved form-value edits are discarded when the overlay closes. Definition history does not snapshot previously applied settings values; undo/jump do not apply registry targets.
 

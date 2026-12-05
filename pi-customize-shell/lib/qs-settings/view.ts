@@ -20,7 +20,7 @@ const GROUPS = [
 	{ label: "SESSION", commands: ["mode", "yolo", "background-subagents", "double-esc-cancel", "scratch", "status", "status-timing", "telemetry", "rdd", "review-mode", "review-session-permission"] },
 	{ label: "OTHER", commands: [] },
 ];
-const HINTS = "↑↓ command  ←→ column  / search  enter record key  s save  d remove  esc close";
+const HINTS = "↑↓ command  ←→ column  / search  enter record key  s save  d remove  n new tab  esc close";
 const EXTRA_PACKAGE_KEYS: Readonly<Record<string, string>> = {
 	"ctrl+shift+r": "Prompt history",
 	"shift+alt+up": "Todo scroll up",
@@ -65,8 +65,8 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 			},
 		});
 		unsubscribe = builder.subscribe(() => { refresh(); tui.requestRender(); });
-		const tabLabels = () => ["Shortcuts", ...tabs.map(tab => `${tab.name ?? tab.slug}${tab.status === "draft" ? " · Draft" : tab.status === "building" ? " · Building…" : tab.status === "error" ? ` · ! ${sanitizeTerminalText(tab.error ?? "Build failed").replace(/\s+/g, " ")}` : tab.status === "broken" ? " · !" : ""}`), "+"];
-		const tabStrip = () => tabLabels().map((label, index) => index === tabIndex ? `[ ${label} ]` : label).join("    ");
+		const tabLabels = () => ["Shortcuts", ...tabs.map(tab => `${tab.name ?? tab.slug}${tab.status === "draft" ? " · Draft" : tab.status === "building" ? " · Building…" : tab.status === "error" ? ` · ! ${sanitizeTerminalText(tab.error ?? "Build failed").replace(/\s+/g, " ")}` : tab.status === "broken" ? " · !" : ""}`), "+ n"];
+		const tabStrip = () => tabLabels().map((label, index) => index === tabIndex && index <= tabs.length ? `[ ${label} ]` : label).join("    ");
 		function customForm() {
 			const tab = tabs[tabIndex - 1];
 			if (!tab || tab.status === "broken" || tab.status === "building" || tab.status === "error") return;
@@ -81,7 +81,7 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 			}
 			return forms.get(tab.slug);
 		}
-		function moveTab(delta: number) { tabIndex = (tabIndex + delta + tabs.length + 2) % (tabs.length + 2); if (tabIndex === tabs.length + 1) newTabView.reset(); }
+		function moveTab(delta: number) { tabIndex = (tabIndex + delta + tabs.length + 1) % (tabs.length + 1); }
 		const groupOf = (name: string) => GROUPS.findIndex(group => group.commands.includes(name.slice(3)) || group.label === "OTHER");
 		const commands = pi.getCommands().filter(c => c.name.startsWith("qs:")).sort((a, b) => groupOf(a.name) - groupOf(b.name) || a.name.localeCompare(b.name));
 		const filtered = () => fuzzyFilter(commands, search.getValue(), c => `${c.name} ${c.description ?? ""}`);
@@ -177,12 +177,12 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 				// Keep the active tab visible even when the complete strip exceeds the viewport.
 				let strip = tabStrip();
 				const activeLabel = `[ ${tabLabels()[tabIndex]} ]`;
-				if (visibleWidth(strip) > inner && tabIndex > 0) strip = strip.slice(strip.indexOf(activeLabel));
+				if (visibleWidth(strip) > inner && tabIndex > 0 && tabIndex <= tabs.length) strip = strip.slice(strip.indexOf(activeLabel));
 				const lines = [text(`  ${strip}  `, "accent"), text("━".repeat(Math.min(13, inner)), "accent") + text("─".repeat(Math.max(0, inner - 13)), "border")];
 				if (tabIndex > 0) {
 					const form = changing || tabIndex === tabs.length + 1 ? newTabView : customForm(), tab = tabs[tabIndex - 1];
 					if (form) form.focused = focused;
-					const body = form ? form.render(inner, Math.max(0, available - lines.length), theme) : tab?.status === "building" ? [text("Building…", "muted"), "", text("Build runs in the background. You can switch tabs or close /qs:settings.", "dim")] : [...wrap(`! ${(tab?.error ?? "Tab unavailable").replace(/\s+/g, " ")}`).map(s => text(s, "warning")), "", text(tab?.status === "error" ? "r retry · tab/shift+tab tabs · esc close" : "tab/shift+tab tabs · esc close", "dim")];
+					const body = form ? form.render(inner, Math.max(0, available - lines.length), theme) : tab?.status === "building" ? [text("Building…", "muted"), "", text("Build runs in the background. You can switch tabs or close /qs:settings.", "dim")] : [...wrap(`! ${(tab?.error ?? "Tab unavailable").replace(/\s+/g, " ")}`).map(s => text(s, "warning")), "", text(tab?.status === "error" ? "r retry · tab/shift+tab tabs · n new tab · esc close" : "tab/shift+tab tabs · n new tab · esc close", "dim")];
 					lines.push(...body);
 					while (lines.length < available) lines.push("");
 					const border = (s: string) => text(s, "border");
@@ -267,6 +267,7 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 				}
 				const form = changing || tabIndex === tabs.length + 1 ? newTabView : tabIndex > 0 ? customForm() : undefined;
 				if (form?.insideField) { form.handleInput(data); return; }
+				if (data === "n") { changing = false; newTabView.reset(); tabIndex = tabs.length + 1; return; }
 				if (matchesKey(data, "tab") || matchesKey(data, "shift+tab")) { moveTab(matchesKey(data, "shift+tab") ? -1 : 1); return; }
 				if (matchesKey(data, "escape")) { done(); return; }
 				if (tabIndex > 0) {

@@ -32,7 +32,7 @@ async function setup(t: any, call: (prompt: string) => Promise<string> = async (
 test("description before name; three suggestions; exact inherited model and scope; background Draft", async t => {
  let finish!: (s: string) => void;
  const s = await setup(t, async p => p.startsWith("Suggest") ? '["Work","Workflow","Preferences"]' : new Promise(resolve => { finish = resolve; }));
- assert.match(s.key(TAB), /What should this tab do\?/);
+ assert.match(s.key("n"), /What should this tab do\?/);
  assert.doesNotMatch(s.frame(), /Model: inherit/);
  s.key("My working preferences"); s.key("\x1b[13;2u"); s.key("Commits");
  t.diagnostic(`Description at 120 cols:\n${s.frame()}`);
@@ -54,12 +54,12 @@ test("description before name; three suggestions; exact inherited model and scop
 });
 test("name limits and slug collisions reject without model calls or writes", async t => {
  const s = await setup(t); ok(s.store.createDraft(spec, "initial")); ok(s.store.saveDraft("work")); await s.reopen();
- s.key(TAB); s.key(TAB); s.key("Appearance"); s.key(ENTER); s.key("Work"); assert.match(s.key(ENTER), /slug already exists/);
+ s.key(TAB); s.key("n"); s.key("Appearance"); s.key(ENTER); s.key("Work"); assert.match(s.key(ENTER), /slug already exists/);
  s.key("\x01"); s.key("\x0b"); s.key("x".repeat(33)); assert.match(s.key(ENTER), /at most 32/);
  assert.equal(s.prompts.length, 0); assert.equal(ok(s.store.readTab("work")).current, 1); assert.equal(ok(s.store.history("work")).length, 1);
 });
 for (const step of [0, 1, 2]) test(`escape at wizard step ${step + 1} leaves disk untouched`, async t => {
- const s = await setup(t); s.key(TAB); if (step > 0) { s.key("Appearance"); s.key(ENTER); } if (step > 1) { s.key("Work"); s.key(ENTER); }
+ const s = await setup(t); s.key("n"); if (step > 0) { s.key("Appearance"); s.key(ENTER); } if (step > 1) { s.key("Work"); s.key(ENTER); }
  for (let n = 0; n <= step; n++) s.key(ESC);
  assert.deepEqual(s.store.listTabs(), []); assert.deepEqual(readdirSync(s.home), []); assert.equal(s.prompts.length, 0);
  s.key(ESC); assert.equal(s.closed(), true);
@@ -80,29 +80,29 @@ test("custom actions: save, change on top, history jump and branch, undo, discar
 });
 test("failed build shows error and retry; jobs survive closing and reopening the overlay", async t => {
  let valid = false; const s = await setup(t, async () => valid ? JSON.stringify(spec) : "bad JSON");
- s.key(TAB); s.key("Working preferences"); s.key(ENTER); s.key("Work"); s.key(ENTER); s.key(ENTER); await flush();
+ s.key("n"); s.key("Working preferences"); s.key(ENTER); s.key("Work"); s.key(ENTER); s.key(ENTER); await flush();
  assert.match(s.frame(), /JSON/); assert.deepEqual(s.store.listTabs(), []); assert.equal(s.prompts.length, 2);
  valid = true; s.key("r"); s.key(ESC); await flush(); await s.reopen(); s.key(TAB); assert.match(s.frame(), /Draft/);
  assert.equal(s.prompts.length, 3); s.key("x"); assert.deepEqual(s.store.listTabs(), []);
 });
 test("inherit resolves the current session model at confirmation, not the overlay's opening model", async t => {
- const s = await setup(t); s.key(TAB); s.key("Working preferences"); s.key(ENTER); s.key("Work");
+ const s = await setup(t); s.key("n"); s.key("Working preferences"); s.key(ENTER); s.key("Work");
  s.ctx.model = { provider: "new-provider", id: "new-session-model" }; s.ctx.thinkingLevel = "high";
  assert.match(s.key(ENTER), /Model: inherit → new-provider\/new-session-model · high \(session model\)/);
  s.key(ENTER); await flush(); assert.match(s.frame(), /Work · Draft/); assert.equal(s.prompts.length, 1);
 });
 test("back retains the description; invalid long description stays editable", async t => {
- const s = await setup(t); s.key(TAB); s.key("Appearance"); s.key(ENTER); s.key(ESC);
+ const s = await setup(t); s.key("n"); s.key("Appearance"); s.key(ENTER); s.key(ESC);
  assert.match(s.frame(), /Appearance/); s.key(ENTER); assert.match(s.frame(), /Name/);
  s.key(ESC); s.key("\x01"); s.key("\x0b"); s.key("x".repeat(501)); assert.match(s.key(ENTER), /at most 500/);
  s.key("\x7f"); assert.match(s.key(ENTER), /Name/); assert.deepEqual(s.store.listTabs(), []);
 });
 for (const width of [20, 45, 70]) test(`wizard fits ${width} columns`, async t => {
- const s = await setup(t, undefined, width); s.key(TAB); s.key("Appearance"); s.key(ENTER); s.key("Work"); s.key(ENTER); s.key(ESC); s.key(ESC); s.key(ESC);
+ const s = await setup(t, undefined, width); s.key("n"); s.key("Appearance"); s.key(ENTER); s.key("Work"); s.key(ENTER); s.key(ESC); s.key(ESC); s.key(ESC);
 });
 
 test("typing a name beginning with r never requests suggestions", async t => {
- const s = await setup(t); s.key(TAB); s.key("Working preferences"); s.key(ENTER);
+ const s = await setup(t); s.key("n"); s.key("Working preferences"); s.key(ENTER);
  s.key("r"); s.key("outines");
  assert.match(s.key(ENTER), /Scope: only qs-settings\/tabs\/routines/);
  assert.equal(s.prompts.length, 0); assert.deepEqual(s.store.listTabs(), []);
