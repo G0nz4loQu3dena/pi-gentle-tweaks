@@ -94,7 +94,7 @@ async function bannerFixture(t: any, config = { showRose: true, showTextLogo: tr
 			await start!({ reason }, { hasUI: true, cwd: "/fixture", ui: { setHeader(factory: Function) {
 				headers++; header = factory({ requestRender() { paints++; } }, { fg: (_role: string, text: string) => text });
 			} } });
-			const boot = pending.get(50); pending.delete(50); boot?.();
+			const boot = pending.get(0); pending.delete(0); boot?.();
 		},
 		settle() { const cb = pending.get(150); pending.delete(150); cb?.(); },
 		advance(ms: number) { clock += ms; pulse(); },

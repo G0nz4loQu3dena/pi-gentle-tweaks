@@ -699,6 +699,6 @@ export default function (pi: ExtensionAPI) {
           },
         };
       });
-    }, 50);
+    }, 0); // next tick: with quietStartup true Pi paints an empty header first, so a longer delay is visible
   });
 }
