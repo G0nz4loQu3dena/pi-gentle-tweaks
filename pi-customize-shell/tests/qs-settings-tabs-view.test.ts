@@ -39,13 +39,13 @@ function setup(t: any) {
 }
 test("empty strip, saved names, draft and broken markers; switching and + hook", async t => {
  const s = setup(t);
- let r = await s.run([TAB, ESC]); assert.match(r.frames[0], /Shortcuts.*\+/); assert.match(r.frames[1], /New tab wizard — coming next/);
+ let r = await s.run([TAB, ESC, ESC]); assert.match(r.frames[0], /Shortcuts.*\+/); assert.match(r.frames[1], /What should this tab do\?/);
  s.add(shell); s.add(prefs, true);
  writeFileSync(join(s.home, "qs-settings/tabs/shell/current"), "broken");
- r = await s.run([TAB, RIGHT, RIGHT, BACK, LEFT, ESC]);
+ r = await s.run([TAB, RIGHT, RIGHT, ESC, TAB, RIGHT, LEFT, ESC]);
  assert.match(r.frames[0], /Shortcuts.*Commits.*Draft.*shell.*!.*\+/);
  assert.match(r.frames[1], /Commit message.*qscommit/); assert.match(r.frames[2], /current/);
- assert.match(r.frames[3], /New tab wizard — coming next/); assert.match(r.frames[4], /current/); assert.match(r.frames[5], /Commit message/);
+ assert.match(r.frames[3], /What should this tab do\?/); assert.match(r.frames[6], /current/); assert.match(r.frames[7], /Commit message/);
 });
 test("settings toggle and select save registry targets and both Pi files", async t => {
  const s = setup(t); s.add(shell);

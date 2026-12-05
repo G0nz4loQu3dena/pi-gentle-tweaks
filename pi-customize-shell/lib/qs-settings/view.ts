@@ -11,6 +11,9 @@ import { SETTINGS_REGISTRY } from "./custom-tabs/registry.ts";
 import { TabForm } from "./tabs-view/form.ts";
 
 import { createNewTabView } from "./tabs-view/new-tab.ts";
+import { CustomTabView } from "./tabs-view/custom-tab.ts";
+import { sessionModelCall, settingsBuilder } from "./builder/session.ts";
+import { slugFromName } from "./custom-tabs/schema.ts";
 const GROUPS = [
 	{ label: "VIEWS", commands: ["agents", "panel", "commands", "changes", "stats", "usage", "jobs", "images"] },
 	{ label: "MODELS & PROFILES", commands: ["profiles", "persona"] },
@@ -25,30 +28,60 @@ const EXTRA_PACKAGE_KEYS: Readonly<Record<string, string>> = {
 };
 
 export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContext, env: NodeJS.ProcessEnv, agentDir: string): Promise<void> {
-	await ctx.ui.custom<void>((tui, theme, keybindings, done) => {
+	let unsubscribe: (() => void) | undefined;
+	try { await ctx.ui.custom<void>((tui, theme, keybindings, done) => {
 		let stored = { ...readShortcuts(agentDir) }, draft = { ...stored };
-		let cursor = 0, recording = false, searching = false, notice = "";
+		let cursor = 0, recording = false, searching = false, notice = "", focused = true;
 		const warnings: Record<string, string> = {};
 		const search = new Input();
-		const tabStore = new CustomTabStore(agentDir, { registry: SETTINGS_REGISTRY, installedSkills: pi.getCommands().filter(command => command.source === "skill" || command.name.startsWith("skill:")).map(command => command.name.replace(/^skill:/, "")) });
-		const tabs = tabStore.listTabs().sort((a, b) => (a.name ?? a.slug).localeCompare(b.name ?? b.slug));
-		const newTabView = createNewTabView();
-		let tabIndex = 0;
-		const forms = new Map<string, TabForm>();
-		const tabLabels = () => ["Shortcuts", ...tabs.map(tab => `${tab.name ?? tab.slug}${tab.status === "draft" ? " · Draft" : tab.status === "broken" ? " · !" : ""}`), "+"];
+		const validation = { registry: SETTINGS_REGISTRY, installedSkills: pi.getCommands().filter(command => command.source === "skill" || command.name.startsWith("skill:")).map(command => command.name.replace(/^skill:/, "")) };
+		const tabStore = new CustomTabStore(agentDir, validation);
+		const builder = settingsBuilder(pi, ctx, agentDir, tabStore, validation);
+		let tabs = builder.listTabs(), tabIndex = 0, changing = false;
+		const forms = new Map<string, CustomTabView>();
+		function refresh() {
+			const active = tabs[tabIndex - 1]?.slug, plus = tabIndex === tabs.length + 1;
+			const next = builder.listTabs();
+			for (const tab of next) {
+				const old = tabs.find(item => item.slug === tab.slug);
+				if (!old || old.status !== tab.status || old.error !== tab.error) forms.delete(tab.slug);
+			}
+			tabs = next;
+			if (plus) tabIndex = tabs.length + 1;
+			else if (active) { const index = tabs.findIndex(tab => tab.slug === active); tabIndex = index < 0 ? 0 : index + 1; }
+		}
+		const newTabView = createNewTabView({ tui, theme, builder,
+			modelLabel: () => {
+				builder.setModelCall(sessionModelCall(ctx));
+				return ctx.model ? `${ctx.model.provider}/${ctx.model.id} · ${ctx.thinkingLevel ?? pi.getThinkingLevel?.() ?? "off"}` : "unavailable · off";
+			},
+			onCancel: () => { if (!changing) tabIndex = 0; changing = false; },
+			onBuild: request => {
+				changing = false;
+				void builder.build(request);
+				refresh();
+				tabIndex = tabs.findIndex(tab => tab.slug === (request.slug ?? slugFromName(request.name))) + 1;
+				tui.requestRender();
+			},
+		});
+		unsubscribe = builder.subscribe(() => { refresh(); tui.requestRender(); });
+		const tabLabels = () => ["Shortcuts", ...tabs.map(tab => `${tab.name ?? tab.slug}${tab.status === "draft" ? " · Draft" : tab.status === "building" ? " · Building…" : tab.status === "error" ? ` · ! ${sanitizeTerminalText(tab.error ?? "Build failed").replace(/\s+/g, " ")}` : tab.status === "broken" ? " · !" : ""}`), "+"];
 		const tabStrip = () => tabLabels().map((label, index) => index === tabIndex ? `[ ${label} ]` : label).join("    ");
 		function customForm() {
 			const tab = tabs[tabIndex - 1];
-			if (!tab || tab.status === "broken") return;
+			if (!tab || tab.status === "broken" || tab.status === "building" || tab.status === "error") return;
 			if (!forms.has(tab.slug)) {
 				const result = tabStore.readTab(tab.slug);
 				if (!result.ok) { tab.status = "broken"; tab.error = result.errors.join("; "); return; }
 				const spec = result.value.draft?.spec ?? result.value.spec;
-				if (spec) forms.set(tab.slug, new TabForm(spec, tabStore, { agentDir, configHome: env.GENTLE_PI_CONFIG_HOME }, report, !!result.value.draft));
+				if (spec) {
+					const form = new TabForm(spec, tabStore, { agentDir, configHome: env.GENTLE_PI_CONFIG_HOME }, report, !!result.value.draft);
+					forms.set(tab.slug, new CustomTabView(form, tabStore, !!result.value.draft, report, () => { forms.delete(tab.slug); refresh(); }, (name, slug) => { changing = true; newTabView.reset({ name, slug }); }));
+				}
 			}
 			return forms.get(tab.slug);
 		}
-		function moveTab(delta: number) { tabIndex = (tabIndex + delta + tabs.length + 2) % (tabs.length + 2); }
+		function moveTab(delta: number) { tabIndex = (tabIndex + delta + tabs.length + 2) % (tabs.length + 2); if (tabIndex === tabs.length + 1) newTabView.reset(); }
 		const groupOf = (name: string) => GROUPS.findIndex(group => group.commands.includes(name.slice(3)) || group.label === "OTHER");
 		const commands = pi.getCommands().filter(c => c.name.startsWith("qs:")).sort((a, b) => groupOf(a.name) - groupOf(b.name) || a.name.localeCompare(b.name));
 		const filtered = () => fuzzyFilter(commands, search.getValue(), c => `${c.name} ${c.description ?? ""}`);
@@ -117,7 +150,15 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 			report(`${remove ? `/${remove}: none. ` : "Shortcuts saved. "}${KEYMAP_RELOAD_NOTICE}`, "info");
 		}
 		const panel = {
+			get focused() { return focused; },
+			set focused(value: boolean) {
+				focused = value;
+				search.focused = value && searching;
+				newTabView.focused = value && (changing || tabIndex === tabs.length + 1);
+				for (const [slug, form] of forms) form.focused = value && slug === tabs[tabIndex - 1]?.slug && !changing;
+			},
 			render(width: number): string[] {
+				refresh();
 				const inner = Math.max(0, width - 4), available = Math.max(0, tui.terminal.rows - 2);
 				const fit = (s: string, size: number) => {
 					const clipped = truncateToWidth(s, size, "…");
@@ -139,8 +180,9 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 				if (visibleWidth(strip) > inner && tabIndex > 0) strip = strip.slice(strip.indexOf(activeLabel));
 				const lines = [text(`  ${strip}  `, "accent"), text("━".repeat(Math.min(13, inner)), "accent") + text("─".repeat(Math.max(0, inner - 13)), "border")];
 				if (tabIndex > 0) {
-					const form = customForm(), tab = tabs[tabIndex - 1];
-					const body = form ? form.render(inner, Math.max(0, available - lines.length), theme) : tabIndex === tabs.length + 1 ? newTabView.render(inner, Math.max(0, available - lines.length), theme) : [text(`! ${tab?.error ?? "Tab unavailable"}`, "warning")];
+					const form = changing || tabIndex === tabs.length + 1 ? newTabView : customForm(), tab = tabs[tabIndex - 1];
+					if (form) form.focused = focused;
+					const body = form ? form.render(inner, Math.max(0, available - lines.length), theme) : tab?.status === "building" ? [text("Building…", "muted"), "", text("Build runs in the background. You can switch tabs or close /qs:settings.", "dim")] : [...wrap(`! ${(tab?.error ?? "Tab unavailable").replace(/\s+/g, " ")}`).map(s => text(s, "warning")), "", text(tab?.status === "error" ? "r retry · tab/shift+tab tabs · esc close" : "tab/shift+tab tabs · esc close", "dim")];
 					lines.push(...body);
 					while (lines.length < available) lines.push("");
 					const border = (s: string) => text(s, "border");
@@ -204,6 +246,7 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 			},
 			handleInput(data: string): void {
 				if (isKeyRelease(data)) return;
+				refresh();
 				if (recording) {
 					recording = false;
 					if (matchesKey(data, "escape")) return;
@@ -222,12 +265,13 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 					else { search.handleInput(data); cursor = 0; }
 					return;
 				}
-				const form = tabIndex === tabs.length + 1 ? newTabView : tabIndex > 0 ? customForm() : undefined;
+				const form = changing || tabIndex === tabs.length + 1 ? newTabView : tabIndex > 0 ? customForm() : undefined;
 				if (form?.insideField) { form.handleInput(data); return; }
 				if (matchesKey(data, "tab") || matchesKey(data, "shift+tab")) { moveTab(matchesKey(data, "shift+tab") ? -1 : 1); return; }
 				if (matchesKey(data, "escape")) { done(); return; }
 				if (tabIndex > 0) {
 					if (matchesKey(data, "left") || matchesKey(data, "right")) moveTab(matchesKey(data, "left") ? -1 : 1);
+					else if (data === "r" && tabs[tabIndex - 1]?.status === "error") void builder.retry(tabs[tabIndex - 1].slug);
 					else form?.handleInput(data);
 					return;
 				}
@@ -249,6 +293,8 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 		};
 		const container = createNativeFullscreenInteraction({ keyboardTarget: panel, requestRender: () => tui.requestRender() });
 		container.addChild(panel);
+		Object.defineProperty(container, "focused", { get: () => panel.focused, set: (value: boolean) => { panel.focused = value; } });
 		return container;
 	}, { overlay: true, overlayOptions: { anchor: "center", width: "100%", maxHeight: "100%", margin: 0 } });
+	} finally { unsubscribe?.(); }
 }

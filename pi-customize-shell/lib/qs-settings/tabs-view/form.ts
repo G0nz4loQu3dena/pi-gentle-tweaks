@@ -42,6 +42,8 @@ export class TabForm {
   this.stored = values; this.values = { ...values };
  }
  get insideField() { return this.editing !== null; }
+ get focused() { return this.input.focused; }
+ set focused(value: boolean) { this.input.focused = value && this.editing === "text"; }
  private field() { return this.spec.fields[this.cursor]; }
  private options(): readonly string[] {
   const field = this.field();
@@ -93,7 +95,7 @@ export class TabForm {
   this.notice = this.spec.kind === "settings" && "needsReload" in result.value && result.value.needsReload ? "Run /reload to apply" : "Preferences saved.";
   this.report(this.notice, "info");
  }
- render(width: number, height: number, theme: Theme): string[] {
+ render(width: number, height: number, theme: Theme, versionActions?: string[]): string[] {
   const text = (s: string, role = "text") => theme.fg(role, sanitizeTerminalText(s));
   const clip = (s: string) => truncateToWidth(s, width, "…");
   const wrap = (s: string, role = "dim") => {
@@ -107,10 +109,10 @@ export class TabForm {
   };
   const status = text(this.dirty() ? "Unsaved" : "Saved", this.dirty() ? "warning" : "success");
   const buttons = "[ s · Save ]  [ r · Reset ]";
-  const actions = width >= visibleWidth(buttons) + visibleWidth(status) + 1
+  const actions = versionActions ? [...versionActions.map(s => text(s, "accent")), status] : width >= visibleWidth(buttons) + visibleWidth(status) + 1
    ? [text(buttons, "accent") + " ".repeat(width - visibleWidth(buttons) - visibleWidth(status)) + status]
    : [...(width >= visibleWidth(buttons) ? [text(buttons, "accent")] : [text("[ s · Save ]", "accent"), text("[ r · Reset ]", "accent")]), status];
-  const footer = [...actions, "", ...wrap("↑↓ field  enter edit  space toggle  s save  r reset  tab/shift+tab tabs  ←→ tabs  esc close"), "", ...wrap(this.loadError || this.notice || "Esc closes and discards unsaved changes.", this.loadError ? "warning" : "muted")];
+  const footer = [...actions, "", ...wrap("↑↓ field  enter edit  space toggle  s save  r reset  tab/shift+tab tabs  ←→ tabs  esc close"), "", ...wrap(this.loadError || this.notice || (this.draft ? "Draft: s saves the definition; x discards. Esc closes without discarding this draft." : "Esc closes and discards unsaved changes."), this.loadError ? "warning" : "muted")];
   const rows: { lines: string[]; selected: boolean }[] = this.spec.fields.map((field, i) => {
    const active = i === this.cursor;
    const skill = "skill" in field && field.skill ? ` · ${field.skill}` : "";
