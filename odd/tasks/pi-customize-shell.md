@@ -13,7 +13,7 @@ Branch: `feat/customize-shell`. Upstream: https://github.com/Gentleman-Programmi
 
 ## Tasks
 
-- T1 · S1, S2 · parent · import upstream gentle-shell main (a71b949) with `git subtree add --prefix=pi-customize-shell --squash` · commit: pending
+- T1 · S1, S2 · parent · import upstream gentle-shell main (a71b949) with `git subtree add --prefix=pi-customize-shell --squash` · commit: 0c38225 + 1ee55ac (done)
 - T2 · S3 · worker · replace `pi-customize-shell/extensions/startup-banner.ts` with the Quedena banner (keep it a Pi extension, child/subcommand/reload guards, wall-clock animation, no tagline), adapt tests · commit: pending
 - T3 · S4 · worker · Peruvian Spanish in the gentleman persona (same prompt size), adapt persona tests/goldens · commit: pending
 - T4 · S2, S3 · parent · docs: fork notice (based on gentle-shell, not official), banner/persona docs, root README section · commit: pending
