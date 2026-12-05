@@ -10,10 +10,11 @@ Branch: `feat/customize-shell`.
 
 ## Tasks
 
-- T1 · S1, S2 · worker · panel spacing + single AGENTS empty line; unbranded, explanatory notices; tests · commit: pending
-- T2 · S1, S2 · parent · full suite vs base, live check, push · commit: pending
+- T1 · S1, S2 · worker · panel spacing + single AGENTS empty line; unbranded, explanatory notices; tests · commit: 3861b73 (done)
+- T2 · S1, S2 · parent · full suite vs base, live check, push · commit: this docs commit (done)
 
 ## Log
 
 - L1 (user, verbatim): "'…Screenshot 2026-12-05 at 12.01.58 PM.png', un poco más de gap entre las secciones de ACTIVITY y STATUS, ya que está muy junto, ya van varias veces con esa observación qeu doy, posteriormente, al iniciar con pi, me aparece el siguiente aviso:  Warning: Gentle Shell is running inside a Git repository rooted at your home folder (or a broad user folder). Every Git operation scans that whole tree, which makes startup and reviews very slow. Open Gentle Shell inside a project folder, or remove the stray .git if you did not create it on purpose. Además, '…12.03.44 PM.png' , aparece un aviso:  el Gentleman started with profile "main". profile "main" has no orchestrator model; this session keeps its current model: anthropic/claude-opus-5-5 · medium., quisiera que se explique mejor y no menciona Gentleman. Finalmente, la caja de texto y footer: '…12.04.25 PM.png', siguen al parecer sin ser statik que cuando hago scroll en la sesión más arriba, les pierdo visión. OBJETIVO - resolver las observaciones dadas."
 - L2 parent findings (not code tasks): the home-repo warning is real — ~/.git is an empty repository (no commits, branch master) created 2026-12-05 11:50:53 by an unidentified tool, plus an engram-project-identity.json written into it at 11:58; removing it is a destructive owner decision. The non-sticky editor is the owner's current Pi process, started 2026-12-04 18:47, before tuiMode was switched to fullscreen (settings changed 2026-12-05 ~00:00); a restart applies it.
+- L3 evidence: worker whole files pass (known failures only), harness exit 0; full suite 12,219 / 33 fail vs base 40, HEAD-only = 2 path-with-space environmental tests. Owner kept ~/.git ("No, déjalo").
