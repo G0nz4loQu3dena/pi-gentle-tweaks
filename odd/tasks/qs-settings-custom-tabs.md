@@ -14,7 +14,7 @@ Branch: `feat/customize-shell` (base b5da18b). Package: `pi-customize-shell/`. B
 
 ## Tasks
 
-- T1 · S2, S4, S5 · worker · tab spec schema + validator, settings allowlist registry, preference/skill model, versioned store (draft/save/undo/history/delete) · commit: pending
+- T1 · S2, S4, S5 · worker · tab spec schema + validator, settings allowlist registry, preference/skill model, versioned store (draft/save/undo/history/delete) · commit: 596e0ab + next (done)
 - T2 · S2, S6 · worker · render custom tabs in /qs:settings (tab strip incl. "+"), edit form values, apply to targets / preferences store · commit: pending
 - T3 · S5, S6 · worker · inject preferences (+ skill links) into the primary session at start · commit: pending
 - T4 · S1, S3, S4 · worker · "+" wizard (description → name/suggest → confirm with resolved inherit model), background build via the session model, e/u/h/x/Del · commit: pending
@@ -27,3 +27,4 @@ Branch: `feat/customize-shell` (base b5da18b). Package: `pi-customize-shell/`. B
 - L3 (user, verbatim): "necesito que me expliques bien cada uno de esos 3 puntos recomendados, ya que no logro entender lo que harían, por ejemplo el 'botones que lancen comandos...' lo siento redundante, ya que tengo shorcouts los cuales actuaría sobre alguno de estos" → then selected "1 · Ajustes de Pi y del shell" and "3 · Preferencias que el agente lee" with: "Con respecto a Mis preferencias, por ejemplo incluso para Commits tengo una skill para eso, entonces quiero que tenga la capacidad de poder asociarle alguna skill tal vez, no solo dejar a la deriba algo así"
 - L4 decision (parent, technical): declarative specs only; the model returns JSON, our code validates and writes (enforces S2 technically, not by prompt). Build = one model call with the session model (inherit), no subagent file access.
 - L5 evidence T1: schema/registry/store, RED 8 fails → GREEN 10/10, qs-settings* 39/39. Registry v1 = 15 entries (banner.*, visual.*), all needsReload. Skipped theme/tuiMode/quietStartup (thought Pi-owned) — follow-up: the owner's real source is ~/.pi/agent/gentle-tweaks.json settings.values enforced by the root extensions/gentle-tweaks (it rewrites settings.json at start).
+- L6 evidence T1 follow-up: pi.theme / pi.tuiMode / pi.quietStartup write settings.json + gentle-tweaks.json settings.values (when present), atomic, siblings preserved; RED 4 → GREEN 6/6; qs-settings* 45/45.
