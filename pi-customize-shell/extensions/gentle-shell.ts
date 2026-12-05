@@ -148,7 +148,9 @@ import {
 import { UsageView } from "../lib/shell-usage-view.ts";
 import { releaseSidebarHover, setSidebarHover, sidebarHeader, sidebarPart, sidebarState, sidebarStatusBar, VISUAL_SETTINGS_CHANGED, type SidebarRail } from "../lib/shell-sidebar.ts";
 import { installSidebar, invalidateSidebar, narrowStatusOwner, SIDEBAR_BREAKPOINT, STATUS_OWNER } from "../lib/shell-sidebar-layout.ts";
-import { panelSheetBackHit, renderPanelSheet, renderWorkRow, setChromeSurface, workRowLead } from "../lib/shell-panel.ts";
+import { renderWorkRow, setChromeSurface, workRowLead } from "../lib/shell-panel.ts";
+import { createPanelSheet } from "../lib/shell-panel-view.ts";
+import { registerStandalonePanel } from "../lib/standalone-panel.ts";
 import { installPagePaint, type PageTheme } from "../lib/shell-page.ts";
 import { layoutSchematic } from "../lib/visual-layout-preview.ts";
 import { collectSessionStats, type SessionStats } from "../lib/shell-stats.ts";
@@ -1925,8 +1927,6 @@ function showChanges(ctx: ExtensionContext, model: ChangesModel, visible = true,
 
 const USAGE_COMMAND_NAME = "qs:usage";
 const PANEL_COMMAND_NAME = "qs:panel";
-/** Rows the panel sheet leaves free at the bottom: work row, editor rule, input, closing row, status bar and a spare. */
-const SHEET_RESERVED_ROWS = 6;
 const PRESET_LABEL: Record<VisualPreset, string> = { [VISUAL_PRESET.LIGHT]: "Light", [VISUAL_PRESET.NEUTRAL]: "Neutral", [VISUAL_PRESET.POWER_USER]: "Power user" };
 /** The order the preset shortcut walks; a hand-tuned mix starts it on Neutral. */
 const PRESET_CYCLE: readonly VisualPreset[] = [VISUAL_PRESET.LIGHT, VISUAL_PRESET.NEUTRAL, VISUAL_PRESET.POWER_USER];
@@ -2061,7 +2061,10 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 		const priced = priceBridgeMessage(event.message, (provider, id) => ctx.modelRegistry.find(provider, id)?.cost);
 		return priced ? { message: priced } : undefined;
 	});
-	if (!shellEnabled(env)) return;
+	if (!shellEnabled(env)) {
+		registerStandalonePanel(pi, overrides.now ?? Date.now);
+		return;
+	}
 	// Pi reads shortcuts once (startup and /reload), so the saved keymaps are read once too.
 	const keymaps = loadKeymaps(env);
 	let keymapsReported = false;
@@ -2392,62 +2395,10 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 		return [...(row ? [row] : []), ...(cardHidden ? (state.parts.get("agents")?.alert?.(width) ?? []) : [])];
 	};
 	// The rail's sections as a full-width sheet: /qs:panel, or a tap on the mobile work row.
-	// The sheet leaves the editor's [ Panel ] clickable, so an open sheet is reused
-	// instead of stacking another overlay per click.
-	let openSheet: Promise<null | undefined> | undefined;
-	const openPanelSheet = (ctx: ExtensionContext) => {
-		if (openSheet) return openSheet;
-		const opened = showPanelSheet(ctx).finally(() => { if (openSheet === opened) openSheet = undefined; });
-		openSheet = opened;
-		return opened;
-	};
-	const showPanelSheet = (ctx: ExtensionContext) =>
-		ctx.ui.custom<null>(
-			(tui, theme, _keybindings, done) => {
-				const close = withOverlayRepaint(tui, done);
-				let scrollTop = 0;
-				let maxScroll = 0;
-				let backHovered = false;
-				let sheetWidth = 0;
-				return {
-					render(width: number) {
-						sheetWidth = width;
-						// Hang from the top and leave the bottom rows to the work row, the
-						// editor and the status bar, so the input stays visible.
-						// The sections live on the shell's sidebar terminal, the one its footer drew on,
-						// and a section the rail hides (the Todos switch) stays hidden here too.
-						const host = (sidebarTui ?? tui) as TUI;
-						const rows = Math.max(4, (host.terminal?.rows ?? 24) - SHEET_RESERVED_ROWS);
-						const state = sidebarState(host);
-						const parts = new Map([...state.parts].filter(([key]) => key !== "todo" || state.visibility?.todo !== false).map(([key, rail]): [string, { render(width: number): string[] }] => [key, { render: (w: number) => [...rail.render(w)] }]));
-						const sheet = renderPanelSheet(parts, theme, width, { rows, scrollTop, backHovered });
-						maxScroll = sheet.maxScroll;
-						scrollTop = Math.min(scrollTop, maxScroll);
-						return sheet.lines;
-					},
-					handleInput(data: string) {
-						if (matchesKey(data, Key.escape) || data === "q") { close(null); return; }
-						if (matchesKey(data, Key.down) || data === "j") scrollTop = Math.min(maxScroll, scrollTop + 1);
-						else if (matchesKey(data, Key.up) || data === "k") scrollTop = Math.max(0, scrollTop - 1);
-						else return;
-						tui.requestRender();
-					},
-					// `esc back` is a control too: hover paints it, a click closes the sheet; the wheel scrolls.
-					handleMouse(event: TuiMouseEvent) {
-						const onBack = panelSheetBackHit(sheetWidth || event.width, event.x, event.y);
-						if (event.type === "move" && onBack !== backHovered) { backHovered = onBack; return { handled: true, render: true }; }
-						if (event.type === "click" && event.button === "left" && onBack) { close(null); return { handled: true, render: true }; }
-						if (event.type === "wheel") {
-							scrollTop = Math.max(0, Math.min(maxScroll, scrollTop + Math.sign(event.wheelDelta ?? 0)));
-							return { handled: true, render: true };
-						}
-						return undefined;
-					},
-					invalidate() {},
-				};
-			},
-			{ overlay: true, overlayOptions: { width: "100%", anchor: "top-center" } },
-		);
+	const openPanelSheet = createPanelSheet((host) => {
+		const state = sidebarState(host);
+		return new Map([...state.parts].filter(([key]) => key !== "todo" || state.visibility?.todo !== false).map(([key, rail]) => [key, { render: (width: number) => [...rail.render(width)] }]));
+	}, () => sidebarTui);
 	pi.registerCommand(PANEL_COMMAND_NAME, {
 		description: "Show the sidebar panel (todos, jobs, agents, changes, review, integrations) as a full-width sheet.",
 		handler: async (_args, ctx) => openPanelSheet(ctx),

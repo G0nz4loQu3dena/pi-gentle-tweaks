@@ -25,7 +25,7 @@ import { renderShellBar, type ShellBarTheme } from "../lib/shell-bar.ts";
 import { createGentleAiExtension } from "../extensions/gentle-ai.ts";
 import { decodeReviewStatusV3 } from "../lib/review-integration-v2.ts";
 import { REVIEW_SIDEBAR_EVENT } from "../lib/review-sidebar-state.ts";
-import { isJobsSidebarSnapshot } from "../lib/jobs-sidebar-state.ts";
+import { JOBS_SIDEBAR_EVENT, isJobsSidebarSnapshot } from "../lib/jobs-sidebar-state.ts";
 import type { NativeReviewCli } from "../lib/native-review-cli.ts";
 import { chromeSurface, setChromeSurface } from "../lib/shell-panel.ts";
 import { DEFAULT_VISUAL_SETTINGS, DENSITY, VISUAL_PRESET, VISUAL_SCHEMA, resolveVisualSettings, visualPresetOf, writeVisualSettings } from "../lib/visual-customization-policy.ts";
@@ -130,6 +130,7 @@ const DEFAULT_COMMANDS: SlashCommandInfo[] = [
 function fakePi(script: GitScript[] = [{ numstat: "", porcelain: "" }], commandsList: SlashCommandInfo[] = DEFAULT_COMMANDS) {
 	const handlers = new Map<string, Array<(event: unknown, ctx: ExtensionContext) => unknown>>();
 	const commands = new Map<string, CommandRegistration>();
+	const commandRegistrations: string[] = [];
 	const shortcuts = new Map<string, ShortcutRegistration>();
 	const git: string[][] = [];
 	let entries: unknown[] = [];
@@ -148,6 +149,7 @@ function fakePi(script: GitScript[] = [{ numstat: "", porcelain: "" }], commands
 		events: { on(name: string, fn: (data: unknown) => void) { listeners.set(name, fn); return () => listeners.delete(name); }, emit(name: string, data: unknown) { listeners.get(name)?.(data); } },
 		registerTool(tool: { name: string }) { tools.set(tool.name, tool as never); },
 		registerCommand(name: string, registration: CommandRegistration) {
+			commandRegistrations.push(name);
 			commands.set(name, registration);
 		},
 		registerShortcut(key: string, registration: ShortcutRegistration) {
@@ -178,7 +180,7 @@ function fakePi(script: GitScript[] = [{ numstat: "", porcelain: "" }], commands
 			return { stdout: isNumstat ? step.numstat : step.porcelain, stderr: "", code: 0, killed: false };
 		},
 	} as unknown as ExtensionAPI;
-	return { pi, handlers, git, commands, shortcuts, tools, sentMessages };
+	return { pi, handlers, git, commands, commandRegistrations, shortcuts, tools, sentMessages };
 }
 
 async function fire(handlers: Map<string, Array<(event: unknown, ctx: ExtensionContext) => unknown>>, event: string, ctx: ExtensionContext): Promise<void> {
@@ -1029,7 +1031,7 @@ test("profile polling refreshes both fullscreen surfaces only on change and stop
 test("gentleShell stays out of the way without a UI or when disabled", () => {
 	const disabled = fakePi();
 	gentleShell(disabled.pi, { GENTLE_PI_SHELL: "0" });
-	assert.equal(disabled.commands.size, 0);
+	assert.deepEqual([...disabled.commands.keys()], ["qs:panel"]);
 	assert.ok(disabled.handlers.has("tool_call"), "capture remains available to headless children");
 
 	const headless = fakePi();
@@ -8517,6 +8519,67 @@ test("beside the rail no header placement repeats the raw permission-mode status
 		assert.match(rail, /gentle-pi · ready/, `${header}: other integrations stay`);
 		assert.match(rail, /no permission prompts/, `${header}: the rail still says what the mode means`);
 	}
+});
+
+for (const mode of ["regular", "fullscreen"]) {
+	test(`Shell off opens and closes only the on-demand panel in ${mode}`, async (t) => {
+		const { pi, commands, commandRegistrations, shortcuts, handlers, git } = fakePi();
+		gentleShell(pi, { GENTLE_PI_SHELL: "off" });
+		assert.deepEqual(commandRegistrations, ["qs:panel"]);
+		assert.equal(shortcuts.size, 0);
+		const { ctx, ui } = fakeContext();
+		await fire(handlers, "session_start", ctx);
+		const tui = { mode, terminal: { columns: 120, rows: 40 }, requestRender() {} } as unknown as TUI;
+		let view: { render(width: number): string[]; handleInput(data: string): void };
+		let opens = 0;
+		ctx.ui.custom = ((factory, options) => {
+			assert.deepEqual(options, { overlay: true, overlayOptions: { width: "100%", anchor: "top-center" } });
+			opens++;
+			return new Promise(resolve => { view = factory(tui, plainTheme, fakeKeybindings, resolve) as typeof view; });
+		}) as typeof ctx.ui.custom;
+		const pending = commands.get("qs:panel")!.handler("", ctx);
+		const again = commands.get("qs:panel")!.handler("", ctx);
+		const snapshot = view!.render(120).map(line => stripAnsi(line).trimEnd()).join("\n");
+		for (const title of ["TODOS", "AGENTS", "JOBS", "CHANGES", "REVIEW", "INTEGRATIONS"]) assert.match(snapshot, new RegExp(`▾ ${title}`));
+		assert.match(snapshot, /Unavailable while Gentle Shell is off/);
+		if (mode === "regular") t.diagnostic(`Shell off, 120 columns:\n${snapshot}`);
+		assert.equal(opens, 1);
+		assert.equal(sidebarState(tui).active, false);
+		assert.deepEqual([...sidebarState(tui).parts.keys()], []);
+		assert.equal(ui.footerFactory, undefined);
+		assert.equal(ui.editorFactory, undefined);
+		assert.equal(ui.widgetSets, 0);
+		assert.equal(ui.workingVisible, undefined);
+		assert.equal(git.length, 0, "opening does not start Shell's Changes scans");
+		const todo = sidebarPart(tui, "todo", { render: () => [], invalidate() {} }, { render: () => ["▾ TODOS", "  Existing todo"], invalidate() {} });
+		const agents = sidebarPart(tui, "agents", { render: () => [], invalidate() {} }, { render: () => ["▾ AGENTS", "  Existing agent"], invalidate() {} });
+		pi.events.emit(JOBS_SIDEBAR_EVENT, { sessionId: "shell-session", snapshot: { jobs: [{ id: "job-1", label: "Panel job", startedAt: Date.now() }] } });
+		const live = () => view!.render(120).map(stripAnsi).join("\n");
+		assert.match(live(), /Existing todo/);
+		assert.match(live(), /Existing agent/);
+		assert.match(live(), /Panel job/);
+		pi.events.emit(JOBS_SIDEBAR_EVENT, { sessionId: "other-session", snapshot: { jobs: [] } });
+		assert.match(live(), /Panel job/, "foreign-session snapshots cannot overwrite jobs");
+		todo.dispose?.();
+		agents.dispose?.();
+		view!.handleInput("\x1b");
+		await Promise.all([pending, again]);
+		const reopened = commands.get("qs:panel")!.handler("", ctx);
+		assert.equal(opens, 2);
+		view!.handleInput("q");
+		await reopened;
+		await fire(handlers, "session_shutdown", ctx);
+		assert.equal(ui.footerFactory, undefined);
+		assert.equal(ui.editorFactory, undefined);
+		assert.equal(ui.widgetSets, 0);
+	});
+}
+
+test("Shell on registers the panel once", () => {
+	const { pi, commandRegistrations, commands } = fakePi();
+	gentleShell(pi, {});
+	assert.equal(commandRegistrations.filter(name => name === "qs:panel").length, 1);
+	assert.ok(commands.has("qs:usage"));
 });
 
 test("repeated [ Panel ] or /qs:panel opens never stack sheets: one stays open until it closes", async () => {

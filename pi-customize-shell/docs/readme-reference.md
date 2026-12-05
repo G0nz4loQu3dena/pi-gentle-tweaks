@@ -3,6 +3,12 @@
 This reference preserves detailed installation, configuration, ODD, runtime, and contributor material previously carried by the README. Start with the [README](../README.md) for the product overview; use this document when you need operational detail. Historical compatibility and authority passages remain reference material, not newly endorsed operator instructions.
 
 
+## On-demand panel
+
+`/qs:panel` opens the Shell panel as a full-width overlay in regular and fullscreen TUI modes, including with `GENTLE_PI_SHELL=off`. Press Esc or q to return; scroll with ↑/↓, j/k, or the mouse wheel.
+
+With Shell off, this command does not install Shell's status bar, rail, chrome, prompt, or other gated commands. Todos and Agents reuse their existing live sections when available; Jobs and Review use session-scoped feeds. Empty or unavailable sources show a short muted note. Changes and Integrations require Shell's footer and are marked unavailable rather than starting Shell services. With Shell on, the existing panel and visibility settings are unchanged.
+
 ## Organic Driven Development
 
 Organic Driven Development (ODD) keeps explore → implement → proportionate checks as the development workflow. For large authorized implementation (its resume test fails), the parent automatically tracks feature progress after exploration, without asking for task-tracking or storage permission. Small, understood work creates no durable task artifact; investigation and proposal-only work stay read-only.

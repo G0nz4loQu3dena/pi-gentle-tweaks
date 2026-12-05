@@ -49,3 +49,19 @@ node --experimental-strip-types tests/runtime-harness.mjs
 ```
 
 Known upstream failure at import time: `tests/gentle-shell.test.ts` › "customize previews installed source palette without selecting until Enter" also fails on the unmodified import.
+
+## Gentle Tower (`/qs:tower`)
+
+`web/tower/dist` is a build artifact and is not versioned. After cloning (or after changing `web/tower/src`), build it once:
+
+```bash
+cd pi-customize-shell/web/tower
+npx -y pnpm@11.1.1 install --frozen-lockfile
+npx -y pnpm@11.1.1 build
+```
+
+Without it, startup warns "Gentle Tower: the web app is not built" and `/qs:tower` does nothing.
+
+## `/qs:panel` with Gentle Shell off
+
+`/qs:panel` is available even with `GENTLE_PI_SHELL=off`: it opens the panel overlay (Todos, Jobs, Agents, Review) without turning on the rest of the Gentle Shell UI. Changes and Integrations show as unavailable while Shell is off.
