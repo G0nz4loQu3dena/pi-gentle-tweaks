@@ -465,6 +465,7 @@ function copyDirectoryFiles(
 	manifest: ManagedAssetsManifest,
 	legacyAssetHashes: (() => Readonly<Record<string, readonly string[]>>) | undefined,
 	selected?: ReadonlySet<string>,
+	preserveManagedAgentRouting = false,
 ): { copied: number; skipped: number } {
 	if (!existsSync(sourceDir)) return { copied: 0, skipped: 0 };
 	let cachedBodyHistory: Record<string, readonly string[]> | undefined;
@@ -488,6 +489,7 @@ function copyDirectoryFiles(
 				manifest,
 				legacyAssetHashes,
 				selected,
+				preserveManagedAgentRouting,
 			);
 			copied += child.copied;
 			skipped += child.skipped;
@@ -550,8 +552,13 @@ function copyDirectoryFiles(
 				delete manifest.assets[ownershipKey];
 				skipped += 1;
 				continue;
-			} else if (ownershipKey === "agents/sdd-research.md" && installedContent !== undefined) {
-				// Keep routing adopted by the legacy migration on subsequent refreshes.
+			} else if (
+				(preserveManagedAgentRouting || ownershipKey === "agents/sdd-research.md") &&
+				installedContent !== undefined
+			) {
+				// Startup reapplies saved routing after this refresh. Carry the routing
+				// forward only after the full installed hash proves package ownership,
+				// so unchanged profiles do not undo and redo each other on every start.
 				nextSource = migrateLegacyAssetContent(ownershipKey, installedContent, source);
 			}
 		}
@@ -633,6 +640,7 @@ export function installPackageAssets(
 	force: boolean,
 	owners?: readonly PackageAssetOwner[],
 	lockOptions?: PackageAssetInstallLockOptions,
+	refreshOptions: { preserveManagedAgentRouting?: boolean } = {},
 ): { agents: number; chains: number; support: number; skipped: number } {
 	const agentHome = gentlePiAgentHome();
 	return withManagedAssetsLock(agentHome, () => {
@@ -656,6 +664,7 @@ export function installPackageAssets(
 			manifest,
 			legacyAssetHashes,
 			selected,
+			refreshOptions.preserveManagedAgentRouting,
 		);
 		const chains = copyDirectoryFiles(
 			join(ASSETS_DIR, "chains"),

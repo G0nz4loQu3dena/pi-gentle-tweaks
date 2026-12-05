@@ -13201,7 +13201,7 @@ function createGentleAiExtensionForTesting(
 		await refreshReviewSessionPermissionStatus(ctx);
 		await surfaceDevBinaryOverride(ctx);
 		try {
-			const installResult = installPackageAssets(ctx.cwd, true, ["delegation", "review"]);
+			const installResult = installPackageAssets(ctx.cwd, true, ["delegation", "review"], undefined, { preserveManagedAgentRouting: true });
 			migrateLegacyProjectModelOverrides(ctx.cwd);
 			const modelResult = await applySavedModelConfig(ctx);
 			if (ctx.hasUI && modelResult.invalidPath) {
@@ -13211,9 +13211,9 @@ function createGentleAiExtensionForTesting(
 				);
 				return;
 			}
-			if (ctx.hasUI && modelResult.updated > 0) {
+			if (ctx.hasUI && (modelResult.updated > 0 || installResult.agents + installResult.chains + installResult.support > 0)) {
 				ctx.ui.notify(
-					`el Gentleman applied saved model config to ${modelResult.updated} agent(s). Global delegation/review assets ready: ${installResult.agents} new agent(s), ${installResult.chains} new chain(s), ${installResult.support} new support file(s).`,
+					`el Gentleman applied saved model config (${modelResult.updated} routing update(s)). Global delegation/review assets ready: ${installResult.agents} new agent(s), ${installResult.chains} new chain(s), ${installResult.support} new support file(s).`,
 					"info",
 				);
 			}
