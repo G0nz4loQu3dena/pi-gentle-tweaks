@@ -155,6 +155,9 @@ export function isIndexedSkillTarget(ctx: ExtensionContext, target: string): boo
 // #3633: an approved read-only target is a root. It covers everything under it
 // for read-only tools, in this session and in the subagents it launches.
 export const PATH_CONSENT_READ_ROOTS_ENV = "GENTLE_PI_PATH_CONSENT_READ_ROOTS";
+// A machine-only RPC query, intercepted by the parent relay, never a human
+// approval. A true response waives just this read; it must not record a grant.
+export const PARENT_OUTSIDE_READ_QUERY = "gentle-pi:outside-read-standing-permission/v1";
 const READ_ONLY_PATH_TOOLS = new Set(["read", "grep", "find", "ls"]);
 
 export function isReadOnlyPathTool(toolName: string): boolean {

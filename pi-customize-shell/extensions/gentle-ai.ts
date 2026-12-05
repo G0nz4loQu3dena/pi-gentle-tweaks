@@ -36,7 +36,7 @@ import { StatusTimingDiagnostics } from "../lib/status-timing-diagnostics.ts";
 import { isOddPhase, oddPhaseRegistry, ODD_PHASES } from "../lib/odd-phase.ts";
 import { shellEnabled } from "../lib/shell-bar.ts";
 import { resolveSessionWorktree, SessionWorktreeRegistry, toolWorktreePath } from "../lib/session-worktree-registry.ts";
-import { canonicalizeTarget, clearPathConsentSkills, clearPathGrants, indexPiSkillPaths, isGrantedPathTarget, isIndexedSkillTarget, isParentScratchReadTarget, isReadOnlyPathTool, isTempTarget, isWithinPath, recordPathGrant } from "../lib/path-consent-fence.ts";
+import { canonicalizeTarget, clearPathConsentSkills, clearPathGrants, indexPiSkillPaths, isGrantedPathTarget, isIndexedSkillTarget, isParentScratchReadTarget, isReadOnlyPathTool, isTempTarget, isWithinPath, PARENT_OUTSIDE_READ_QUERY, recordPathGrant } from "../lib/path-consent-fence.ts";
 import { declareReviewRelayHandshake } from "../lib/review-relay-contract.ts";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -13628,6 +13628,21 @@ function createGentleAiExtensionForTesting(
 		if (!ctx.hasUI || typeof ctx.ui?.confirm !== "function") return { block: true, reason: `Gentle AI safety policy requires interactive confirmation before accessing paths outside the session worktree: ${displayedTarget}. Ask the user for an explicit safer plan.` };
 		if (!sessionId || !manager) return { block: true, reason: "Session identity is unavailable; access outside the session worktree is blocked." };
 		const epoch = reminderEpoch, modeEpoch = yolo.epoch();
+		if (permissionEnvironment.GENTLE_PI_AGENTS_CHILD === "1" && ctx.mode === "rpc" && isReadOnlyPathTool(toolName)) {
+			// The parent relay consults its live mode. Do not inherit a mode or
+			// recordPathGrant here: an automatic read must never authorize a write
+			// (or survive the parent's subsequent mode revocation).
+			let waived = false;
+			try { waived = await ctx.ui.confirm(PARENT_OUTSIDE_READ_QUERY, JSON.stringify({ toolName, path: target })) === true; }
+			catch { /* No parent authority: retain the ordinary consent path. */ }
+			if (waived) {
+				try {
+					if (ctx.signal?.aborted || epoch !== reminderEpoch || ctx.sessionManager !== manager || ctx.cwd !== cwd ||
+						manager.getSessionId() !== sessionId || !sameTarget()) throw new Error("stale read");
+				} catch { return { block: true, reason: "Gentle AI safety policy blocked the path access because its target or session changed during confirmation. Retry to request fresh consent." }; }
+				return evaluateSensitivePathTool(toolName, input, permissionEnvironment, cwd) ?? gateWithTargetRecheck();
+			}
+		}
 		let changed = false;
 		const approved = await requestToolConfirmation(pi.events, herdrLifecycle, toolName, async () => {
 			try {
@@ -13720,7 +13735,11 @@ function createGentleAiExtensionForTesting(
 			try { return await auto.check(event, ctx, primaryToolCall); }
 			catch { return { block: true, reason: "Auto permission checking failed. This action was not run; do not bypass the check." }; }
 		};
-		if (!superYoloActive && (!yoloActive || event.toolName === "write" || event.toolName === "edit") && isRecord(event.input)) {
+		// Named in-process agents share this parent controller, but receive no
+		// general mode inheritance. Only their read-only outside fence is waived.
+		const parentReadWaiver = !primaryToolCall && permissionEnvironment.GENTLE_PI_AGENTS_CHILD !== "1" &&
+			isReadOnlyPathTool(event.toolName) && await yolo.superActive(ctx);
+		if (!superYoloActive && !parentReadWaiver && (!yoloActive || event.toolName === "write" || event.toolName === "edit") && isRecord(event.input)) {
 			const path = toolWorktreePath(event.toolName, event.input);
 			if (path !== undefined) return confirmOutsidePath(event.toolName, event.input, path, ctx, gate, settledMode === "auto");
 		}

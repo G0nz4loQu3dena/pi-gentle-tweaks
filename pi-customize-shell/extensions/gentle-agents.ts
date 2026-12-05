@@ -11,7 +11,9 @@ import { Type } from "typebox";
 import { recordReviewMutation } from "../lib/review-reminder-receipt.ts";
 import { SESSION_CHANGE_RELAY } from "../lib/session-changes.ts";
 import { publishForeignSessionChange } from "../lib/session-change-capture.ts";
-import { grantedReadRoots, PATH_CONSENT_READ_ROOTS_ENV } from "../lib/path-consent-fence.ts";
+import { canonicalizeTarget, grantedReadRoots, isReadOnlyPathTool, PARENT_OUTSIDE_READ_QUERY, PATH_CONSENT_READ_ROOTS_ENV } from "../lib/path-consent-fence.ts";
+import { isSensitiveRepositoryPath } from "../lib/sensitive-paths.ts";
+import { discoverYoloUiAdapter } from "../lib/yolo-session-policy.ts";
 import { SESSION_WORKTREE_ENTRY, SESSION_WORKTREE_CHANGED, SessionWorktreeRegistry, nativeRootSpelling, resolveSessionWorktree, type WorktreeResolver } from "../lib/session-worktree-registry.ts";
 import { canonicalWriterRoot } from "../lib/writer-surfaces.ts";
 import { ForeignTargetGrants } from "../lib/foreign-target-grants.ts";
@@ -739,7 +741,25 @@ export function agentResultPreview(text: string): string {
 
 // Host-side answer to a child's dialog: the same ctx.ui the human already
 // uses, so a subagent's question looks like any other pi dialog.
-export async function answerThroughUi(ui: ExtensionContext["ui"] | undefined, ask: AskRequest, raw: Record<string, unknown>): Promise<AskAnswer> {
+export async function answerThroughUi(ui: ExtensionContext["ui"] | undefined, ask: AskRequest, raw: Record<string, unknown>, owner?: {
+	pi: Pick<ExtensionAPI, "events">; context: ExtensionContext; isCurrent(): boolean;
+}): Promise<AskAnswer> {
+	// This is a one-read policy query, not a consent answer. Never derive the
+	// parent's mode or context from the child, nor turn it into a durable grant.
+	if (ask.title === PARENT_OUTSIDE_READ_QUERY && ask.method === "confirm") {
+		let adapter: Awaited<ReturnType<typeof discoverYoloUiAdapter>>;
+		try {
+			if (!ui || !owner || !owner.isCurrent()) return { confirmed: false };
+			const { toolName, path } = JSON.parse(String(raw.message));
+			if (typeof toolName !== "string" || !isReadOnlyPathTool(toolName) || typeof path !== "string" || !isAbsolute(path)) return { confirmed: false };
+			const target = canonicalizeTarget(path, owner.context.cwd, toolName);
+			if (isSensitiveRepositoryPath(path) || isSensitiveRepositoryPath(target)) return { confirmed: false };
+			adapter = await discoverYoloUiAdapter(owner.pi as ExtensionAPI, owner.context);
+			const mode = await adapter?.readMode?.();
+			return { confirmed: mode === "super-yolo" && owner.isCurrent() && canonicalizeTarget(path, owner.context.cwd, toolName) === target };
+		} catch { return { confirmed: false }; }
+		finally { adapter?.dispose(); }
+	}
 	if (!ui) return { cancelled: true };
 	const title = `${AGENTS_GLYPH} ${ask.title}`;
 	switch (ask.method) {
@@ -2120,7 +2140,11 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 		askUser: async (taskId, ask, raw) => {
 			const task = store.get(taskId);
 			const ownerUi = task?.parentSessionId === activeSessionId() && widgetCtx?.mode !== "print" && widgetCtx?.mode !== "json" ? ui : undefined;
-			const answer = await answerThroughUi(ownerUi, ask, raw);
+			const context = widgetCtx;
+			const manager = context?.sessionManager, cwd = context?.cwd;
+			const isCurrent = () => !!context && widgetCtx === context && ownerUi === ui && context.ui === ownerUi &&
+				context.sessionManager === manager && context.cwd === cwd && task?.parentSessionId === activeSessionId();
+			const answer = await answerThroughUi(ownerUi, ask, raw, context ? { pi, context, isCurrent } : undefined);
 			return ownerUi === ui && task?.parentSessionId === activeSessionId() ? answer : { cancelled: true };
 		},
 		onNotification: (task, message) => {
