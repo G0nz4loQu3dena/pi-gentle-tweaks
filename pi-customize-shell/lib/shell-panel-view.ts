@@ -9,6 +9,7 @@ export interface PanelAgent { id: string; agent: string; model?: string; status?
 /** Optional capabilities supplied by the existing Agents owner, never a copied store. */
 export interface PanelAgentSource {
 	panelAgents?(): readonly PanelAgent[];
+	/** Open the existing /qs:agents overlay focused on this task, after the sheet closes. */
 	openAgent?(id: string): Promise<void>;
 }
 type PanelParts = ReadonlyMap<string, { render(width: number): string[] } & PanelAgentSource>;
@@ -30,8 +31,8 @@ export function createPanelSheet(
 		openSheet = opened;
 		return opened;
 	};
-	const showPanelSheet = (ctx: ExtensionContext) =>
-		ctx.ui.custom<null>(
+	const showPanelSheet = async (ctx: ExtensionContext): Promise<null> => {
+		const next = await ctx.ui.custom<(() => Promise<void>) | null>(
 			(tui, theme, _keybindings, done) => {
 				const close = withOverlayRepaint(tui, done);
 				let scrollTop = 0;
@@ -51,11 +52,12 @@ export function createPanelSheet(
 				let revealSelection = false;
 				let hits: Array<{ y: number; id: string }> = [];
 				const openAgent = () => {
-					if (!selectedAgent || !agentSource?.openAgent || openingAgent) return;
+					if (!active || !selectedAgent || !agentSource?.openAgent || openingAgent) return;
+					const source = agentSource;
+					const id = selectedAgent;
 					openingAgent = true;
-					void agentSource.openAgent(selectedAgent).catch(() => {
-						if (active) ctx.ui.notify("Agent view is not available.", "warning");
-					}).finally(() => { openingAgent = false; if (active) tui.requestRender(); });
+					active = false;
+					close(() => source.openAgent!(id));
 				};
 				const back = () => {
 					if (detail) { detail = false; scrollTop = overviewScroll; tui.requestRender(); }
@@ -80,7 +82,7 @@ export function createPanelSheet(
 						if (agents.length && !detail) parts.set("agents", { render: w => [
 							renderPanelHeader(theme, w, { title: focus === "agents" ? "Agents" : "Agents · Tab to focus", open: true }),
 							...agents.map(agent => renderPanelRow(w, theme.fg(focus === "agents" && agent.id === selectedAgent ? "accent" : "text", sanitizeTerminalText(`${focus === "agents" && agent.id === selectedAgent ? "›" : " "} ${[agent.agent, agent.model, agent.status, agent.lastStep].filter(Boolean).join(" · ")}`)))),
-							renderPanelRow(w, theme.fg("muted", "Tab section · ↑↓ select · Enter open · Esc back")),
+							renderPanelRow(w, theme.fg("muted", "Tab section · ↑↓ select · Enter /qs:agents · Esc back")),
 						] });
 						if (loadReviews) {
 							if (detail && reviews.reviews[selected]) {
@@ -170,6 +172,14 @@ export function createPanelSheet(
 			},
 			{ overlay: true, overlayOptions: { width: "100%", anchor: "top-center" } },
 		);
+		// ui.custom has torn down the sheet before the Agents owner mounts its overlay.
+		openSheet = undefined;
+		if (next) {
+			try { await next(); }
+			catch { ctx.ui.notify("Agent view is not available.", "warning"); }
+		}
+		return null;
+	};
 
 	return openPanelSheet;
 }

@@ -2401,7 +2401,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 		return new Map([...state.parts].filter(([key]) => key !== "todo" || state.visibility?.todo !== false));
 	}, () => sidebarTui, ctx => loadPanelReviews(pi, ctx));
 	pi.registerCommand(PANEL_COMMAND_NAME, {
-		description: "Show activity and status. Tab switches Agents/Review; ↑↓ selects; Enter or agent click opens; Esc returns or closes. Review is read-only.",
+		description: "Show activity and status. Tab switches Agents/Review; ↑↓ selects; Enter or agent click closes Panel and opens /qs:agents focused on that agent; Esc returns or closes Panel. Review is read-only.",
 		handler: async (_args, ctx) => openPanelSheet(ctx),
 	});
 	const openUsage = (ctx: ExtensionContext) =>

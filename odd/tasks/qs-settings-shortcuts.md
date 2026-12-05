@@ -20,8 +20,8 @@ Branch: `feat/customize-shell` (base 00252d1). Package: `pi-customize-shell/`.
 - T1 · S2 · parent inline · SUPER YOLO status text + test · commit: see git log (done)
 - T2 · S1 · worker · `/qs:settings` with Shortcuts section, persistence, collision warnings, tests, help text · commit: see git log (done)
 - T3 · S3 · worker · documentation refresh · commit: pending
-- T5 · S5 · worker + independent verify (Risk item 2: permissions) · children inherit SUPER YOLO outside-read waiver · commit: see git log (verify pending)
-- T6 · S6 · worker · panel agent selection opens /qs:agents focused on it · commit: pending
+- T5 · S5 · worker + independent verify (Risk item 2: permissions) · children inherit SUPER YOLO outside-read waiver · commit: a599893 (done, verify met)
+- T6 · S6 · worker · panel agent selection opens /qs:agents focused on it · commit: see git log (done)
 - T4 · S4 · parent · full suite vs base in /tmp copies, live check, ff main, push · commit: pending
 
 ## Log
@@ -33,3 +33,5 @@ Branch: `feat/customize-shell` (base 00252d1). Package: `pi-customize-shell/`.
 - L5 evidence T2: worker RED 8/10 → GREEN 10/10; parent rerun qs-settings + command-palette + child-ui 66/66; verify-package-files ok; runtime modules match. Shortcuts apply after /reload or restart (UI says so). Alt+P needs Kitty keyboard reporting (legacy Esc+P reads as Alt+Up) — documented.
 - L6 evidence T5: root cause child admissions default to normal (extensions/gentle-ai.ts:13683) and the parent relay forwarded confirmations without live mode (extensions/gentle-agents.ts:2140). Fix decides in the parent with its live mode; one-read waiver, no durable consent, private paths and writes unchanged. RED 2 fails → GREEN 43/43; preserve yolo/prompt/gentle-agents 475/475. Wider 179-file run: 32 failures not yet compared with base (T4 compares).
 - L7 (user, verbatim): "Algo que quisiera modficiar para no ser tan redundante es que si bien te pedi que en qs:panel pueda seleccionar un agente y al dar clic ver lo que trabaja, que es lo mismo (O ESO CREO) que hace en qs:agents, pues sería que si doy desde panel clic a un agente, este me redireccione a agents a ese agente especificamente, porque pues.. al final, vería lo mismo no?"
+- L8 evidence T5 verify (independent, commit a599893): S5 met on all 5 checks (no-prompt reads; no self-grant via crafted relay/env/spoofed mode/revocation; private paths incl. case variants, symlinked .ssh, ../ blocked; writes keep consent, waived reads record no consent; normal/YOLO/auto unchanged). Notes, not blockers: (A) in SUPER YOLO a child's grep/find of an ordinary outside folder containing a hidden .env can read it (same as the SUPER YOLO parent; private check is path-based); (B) mixed parent/child versions would show a raw query dialog; (C) in-process agent path has no committed test (follow-up).
+- L9 evidence T6: panel live view and /qs:agents share openOverlay/AgentsView/store (extensions/gentle-agents.ts:2452-2495); panel now closes then opens /qs:agents focused on the agent; Esc stays within Agents. RED 5 fails → GREEN 7/7; panel-* 23/23, shell-panel* 26/26, gentle-agents* 404/404, agents-widget 37/37.

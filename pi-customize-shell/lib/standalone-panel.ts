@@ -74,7 +74,7 @@ export function registerStandalonePanel(pi: ExtensionAPI, now: () => number): vo
 		return parts;
 	}, undefined, ctx => loadPanelReviews(pi, ctx));
 	pi.registerCommand("qs:panel", {
-		description: "Show activity and status. Tab switches Agents/Review; ↑↓ selects; Enter or agent click opens; Esc returns or closes. Review is read-only.",
+		description: "Show activity and status. Tab switches Agents/Review; ↑↓ selects; Enter or agent click closes Panel and opens /qs:agents focused on that agent; Esc returns or closes Panel. Review is read-only.",
 		handler: async (_args, ctx) => {
 			if (!ctx.hasUI) return;
 			const id = ctx.sessionManager.getSessionId();

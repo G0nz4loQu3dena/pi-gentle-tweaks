@@ -15,6 +15,8 @@ import { generateUnifiedPatch, type ExtensionAPI, type ExtensionContext } from "
 import { createAssistantMessageEventStream, type AssistantMessage } from "@earendil-works/pi-ai";
 import { visibleWidth, type Component, type TUI, type TuiMouseEvent } from "@earendil-works/pi-tui";
 import { sidebarState } from "../lib/shell-sidebar.ts";
+import { registerStandalonePanel } from "../lib/standalone-panel.ts";
+import { createPanelSheet } from "../lib/shell-panel-view.ts";
 import { CHILD_PACKAGE_INJECTION_ENV, encodeChildPackageInjection } from "../lib/child-package-injection.ts";
 import installGentleAgents, { agentRuntimePaths, agentsCollapseKey, agentsEnabled, agentsStopKey, agentsViewKey, agentResultPreview, answerThroughUi, childContextExtensionPaths, completionText, createDefaultSessionTransport, legacySubagentsInstalled, HOLD_RECHECK_MS, INPUT_PROMPT_GRACE_MS, PARENT_WAKE_GRACE_MS, type AgentsDeps, type SessionTransportFactory } from "../extensions/gentle-agents.ts";
 import { createHerdrDesktopStatusExtension } from "../extensions/gentle-herdr-desktop-status.ts";
@@ -4923,7 +4925,7 @@ test("a task-mode child's dialog reaches the host UI and the answer goes back to
 	assert.deepEqual(await answerThroughUi(undefined, { id: "u5", method: "select", title: "x" }, {}), { cancelled: true });
 });
 
-test("panel agent source opens the requested task with the existing live AgentsView and returns on Esc", async () => {
+test("panel agent source opens the requested task with the existing live AgentsView and normal Esc navigation", async () => {
  const h = fakePi(), runtime = deps();
  gentleAgents(h.pi, {}, runtime.deps);
  const tui = { terminal: { rows: 30, columns: 120 }, requestRender() {} } as unknown as TUI;
@@ -4946,9 +4948,52 @@ test("panel agent source opens the requested task with the existing live AgentsV
  assert.match(lines[1], new RegExp(second.model.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
  assert.doesNotMatch(lines[1], /Subagent/, "requested task opens directly in thread mode, not the task directory");
  assert.match(lines.join("\n"), /Selected second task activity/);
+ view.handleInput("\x1b");
+ assert.deepEqual(customCompletions, [], "Escape returns to Agents list, not the closed panel");
  view.handleInput("\x1b"); await opened;
  assert.deepEqual(customCompletions, [null]);
  assert.deepEqual(runtime.children.map(child => child.killed), [[], []], "opening and returning do not change how children run");
+ widget?.dispose?.();
+ await h.fire("session_shutdown", ctx);
+});
+
+for (const mode of ["off", "on"]) for (const input of ["Enter", "click"]) test(`panel Shell ${mode} ${input} hands off to the production Agents overlay`, async () => {
+ const h = fakePi(), runtime = deps();
+ gentleAgents(h.pi, {}, runtime.deps);
+ if (mode === "off") registerStandalonePanel(h.pi, () => 1000);
+ const tui = { terminal: { rows: 40, columns: 120 }, requestRender() {} } as unknown as TUI;
+ const { ctx, widgetComponent, overlays, customCompletions } = fakeContext(tui, undefined, undefined, tui);
+ await h.fire("session_start", ctx);
+ for (const label of ["first", "second"]) {
+  await h.tools.get("subagent_run")!.execute(label, { agent: "explore", task: label, mode: "background" }, undefined, undefined, ctx);
+  await tick();
+ }
+ runtime.children[1].emit({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "Exact selected agent live work" } });
+ await tick();
+ const widget = widgetComponent() as Component & { dispose?(): void };
+ const parts = sidebarState(tui).parts;
+ const open = mode === "off"
+  ? h.commands.get("qs:panel")!.handler("", ctx)
+  : createPanelSheet(() => parts, () => tui)(ctx);
+ const panel = overlays.at(-1)!;
+ const lines = panel.render(120).map(stripAnsi);
+ if (input === "Enter") { panel.handleInput("j"); panel.render(120); panel.handleInput("\r"); }
+ else {
+  const agentRows = lines.flatMap((line, y) => /explore ·/.test(line) ? [y] : []);
+  assert.equal(agentRows.length, 2);
+  panel.handleMouse!(mouse("click", "left", 5, agentRows[1], 120, 34));
+ }
+ await tick();
+ assert.equal(customCompletions.length, 1, "panel has closed");
+ assert.equal(overlays.length, 2, "only the existing Agents overlay opens");
+ const agents = overlays.at(-1)!;
+ assert.match(agents.render(120).map(stripAnsi).join("\n"), /Exact selected agent live work/);
+ agents.handleInput("\x1b");
+ assert.equal(customCompletions.length, 1, "normal Back stays in Agents");
+ agents.handleInput("\x1b");
+ await open;
+ assert.equal(customCompletions.length, 2);
+ assert.deepEqual(runtime.children.map(child => child.killed), [[], []]);
  widget?.dispose?.();
  await h.fire("session_shutdown", ctx);
 });

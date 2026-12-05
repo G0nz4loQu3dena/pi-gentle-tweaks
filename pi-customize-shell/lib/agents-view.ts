@@ -31,7 +31,7 @@ export interface AgentsViewDeps {
 	rows: number | (() => number);
 	store: TaskStore;
 	sessionId?: string;
-	/** Open from the panel at this task, with Escape returning directly to it. */
+	/** Select this task and show its thread, with normal Agents Back/Escape navigation. */
 	initialTaskId?: string;
 	presence?: { profile: string; target?: Readonly<Target> };
 	now(): number;
@@ -334,7 +334,7 @@ export class AgentsView {
 	handleInput(data: string): void {
 		if (this.closed) return;
 		if (data === "q") return this.close();
-		if (matchesKey(data, Key.escape)) return this.deps.initialTaskId ? this.close() : this.back();
+		if (matchesKey(data, Key.escape)) return this.back();
 		if (data === "F" && !this.isNarrow()) {
 			this.setNarrowView(this.narrowView === "list" ? "details" : "list");
 			return;
