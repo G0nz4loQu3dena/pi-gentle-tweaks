@@ -333,3 +333,7 @@ test("legacy mode and default commands retain their independent session and save
 	assert.equal(h.prompts.length, 0);
 	assert.equal(h.confirms(), 0);
 });
+
+test("S2: the SUPER YOLO status is exactly the short label", () => {
+	assert.equal(SUPER_YOLO_STATUS_TEXT, "💥 SUPER YOLO ON");
+});

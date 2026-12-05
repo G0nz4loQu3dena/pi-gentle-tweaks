@@ -13,7 +13,7 @@ export const AUTO_MODE_NOTICE = "Auto uses additional model calls with separate 
 
 export const YOLO_STATUS_KEY = "gentle:yolo";
 export const YOLO_STATUS_TEXT = "🚀 YOLO ON 🔥 — destructive confirmations remain";
-export const SUPER_YOLO_STATUS_TEXT = "💥 SUPER YOLO ON — no permission prompts; private paths stay blocked";
+export const SUPER_YOLO_STATUS_TEXT = "💥 SUPER YOLO ON";
 export const SUPER_YOLO_DIRECTIVE = `<gentle-super-yolo-session>
 SUPER YOLO session standing permission is ON, authorized by the human for this live primary session and canonical workspace. No permission questions are asked in this mode: proceed through ordinary and destructive shell work (including rm, resets, force operations and configured-guard confirmations) without confirmation dialogs, and make implementation and delivery choices directly.
 Reading, listing and searching non-sensitive files outside the workspace is covered by this standing permission; do not ask for it. Private paths stay blocked.
