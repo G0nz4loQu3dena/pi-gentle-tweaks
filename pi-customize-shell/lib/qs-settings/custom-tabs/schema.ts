@@ -8,7 +8,12 @@ export interface SettingsField extends FieldBase { type: FieldType; target: stri
 export type PreferenceField = FieldBase & { skill?: string; default?: string } & ({ type: "text" } | { type: "select"; options: string[] });
 interface TabBase { version: 1; name: string; slug: string; description: string }
 export type TabSpec = TabBase & ({ kind: "settings"; fields: SettingsField[] } | { kind: "preferences"; fields: PreferenceField[] });
-export interface ValidationContext { registry: readonly RegistryTarget[]; installedSkills: readonly string[] }
+export interface ValidationContext {
+	registry: readonly RegistryTarget[];
+	installedSkills: readonly string[];
+	/** Read-only consumers may retain saved links after a skill is uninstalled. Never enable for authoring. */
+	allowHistoricalSkills?: boolean;
+}
 export const success = <T>(value: T): Result<T> => ({ ok: true, value });
 export const failure = <T = never>(...errors: string[]): Result<T> => ({ ok: false, errors });
 export const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -76,7 +81,7 @@ export function validateTabSpec(input: unknown, context: ValidationContext): Res
 					const reason = valueError(field.type === "select" ? "select" : "text", field.default, options);
 					if (reason) errors.push(`${path}.default: ${reason}`);
 				}
-				if (Object.hasOwn(field, "skill") && (typeof field.skill !== "string" || !context.installedSkills.includes(field.skill))) errors.push(`${path}.skill: unknown installed skill`);
+				if (Object.hasOwn(field, "skill") && (typeof field.skill !== "string" || !field.skill.trim() || (context.allowHistoricalSkills !== true && !context.installedSkills.includes(field.skill)))) errors.push(`${path}.skill: unknown installed skill`);
 			}
 		});
 	}
