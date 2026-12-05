@@ -4415,7 +4415,7 @@ const ROUTING_TABLE_HINTS: Array<{ text: string; keep: number }> = [
 	{ text: "↑↓ agent", keep: 6 },
 	{ text: "enter model", keep: 1 },
 	{ text: "e effort", keep: 2 },
-	{ text: "f fallbacks", keep: 6.5 },
+	{ text: "f fallback model", keep: 0 },
 	{ text: "t tier", keep: 6.25 },
 	// The orchestrator mode hint stands beside the tier toggle in display order;
 	// its keep sits just past `u use` so it is the first hint to yield on narrow
@@ -4879,6 +4879,21 @@ class RoutingTablePanel implements OverlayComponent {
 	}
 
 	private saveChain(chain: FallbackStep[], message: string): boolean {
+		// Fallback edits already persist immediately. Commit the profile through
+		// the same writer as Save-and-switch first, including its workflow draft,
+		// so a newly bootstrapped profile cannot leave orphaned chains behind.
+		if (this.switchProfile) {
+			const saved = this.switchProfile(this.profileName, cloneModelConfig(this.draft), this.modeDraft, this.controlledDraft);
+			if ("error" in saved) {
+				this.say(saved.error);
+				return false;
+			}
+			this.file = saved.file;
+			this.stored = cloneModelConfig(this.draft);
+			this.committedMode = this.modeDraft;
+			this.committedControlled = this.controlledDraft;
+			message += " Profile edits saved too.";
+		}
 		const error = this.fallbacks?.save(this.profileName, this.chainKey(this.target), chain);
 		if (error) {
 			this.say(error);
@@ -4948,9 +4963,24 @@ class RoutingTablePanel implements OverlayComponent {
 		const chain = this.chain();
 		const lines: string[] = [];
 		lines.push(this.renderText("Fallbacks for ", "muted") + this.renderText(this.target === ROUTING_ALL_ROW ? "every agent" : this.rowLabel(this.target), "title"));
-		lines.push(this.renderText(truncateToWidth("Used in order when the model runs out or keeps failing.", content, "…"), "dim"));
+		const explain = (text: string) => {
+			let line = "";
+			for (const word of text.split(" ")) {
+				if (line && visibleWidth(`${line} ${word}`) > content) {
+					lines.push(this.renderText(line, "dim"));
+					line = "";
+				}
+				line = line ? `${line} ${word}` : word;
+			}
+			if (line) lines.push(this.renderText(truncateToWidth(line, content, "…"), "dim"));
+		};
+		explain("Used only after you approve the switch when the main model runs out of quota.");
+		explain("Fallback changes also save this profile's pending edits.");
 		lines.push(this.renderText("─".repeat(content), "border"));
-		if (chain.length === 0) lines.push(this.renderText(this.target === ROUTING_ALL_ROW ? "No fallbacks. f adds one for every agent without its own." : "No fallbacks. f adds one.", "dim"));
+		if (chain.length === 0) {
+			explain("No fallback model. Press f or enter to pick one.");
+			if (this.target === ROUTING_ALL_ROW) explain("Applies to every agent without its own fallback chain.");
+		}
 		chain.forEach((step, index) => {
 			const focused = index === this.fallbackCursor;
 			const text = truncateToWidth(`${index + 1}. ${sanitizeTerminalText(step.model)}${step.thinking ? ` · ${step.thinking}` : ""}`, content - 2, "…");
@@ -5487,25 +5517,27 @@ class RoutingTablePanel implements OverlayComponent {
 
 		// Labels are measured after sanitizing: control sequences in an agent name
 		// would otherwise pad the column and then vanish, gluing name and model.
-		const agentCol = Math.min(26, Math.max("Orchestrator".length, ...this.agents.map((agent) => visibleWidth(sanitizeTerminalText(agent)))) + 2);
+		const agentCol = Math.min(Math.max(4, Math.floor(inner * 0.25)), 26, Math.max("Orchestrator".length, ...this.agents.map((agent) => visibleWidth(sanitizeTerminalText(agent)))) + 2);
 		const padLabel = (text: string) => {
 			const safe = truncateToWidth(sanitizeTerminalText(text), agentCol - 1, "…");
 			return safe + " ".repeat(Math.max(0, agentCol - visibleWidth(safe)));
 		};
 		const tierRoom = Object.values(this.draft).some((entry) => entry.model && this.fastModels.has(entry.model)) ? 12 : 0;
-		const modelCol = Math.max(20, Math.min(40, inner - agentCol - 12 - tierRoom));
+		// Reserve a real fallback column before spending space on tier/mode chips.
+		const effortCol = Math.min(10, Math.max(4, Math.floor(inner * 0.15)));
+		const fallbackCol = Math.min(28, Math.max(8, Math.floor(inner * 0.25)));
+		const modelCol = Math.max(2, Math.min(24, inner - 2 - agentCol - effortCol - fallbackCol));
 		const effortStart = 2 + agentCol + modelCol;
+		const fallbackStart = effortStart + effortCol;
+		const cell = (text: string, width: number) => {
+			const safe = truncateToWidth(sanitizeTerminalText(text), Math.max(1, width - 1), "…");
+			return safe + " ".repeat(Math.max(0, width - visibleWidth(safe)));
+		};
 		const row = (key: string, label: string, labelTone: PanelTone) => {
 			const focused = this.rows[this.cursor] === key;
 			const model = this.modelValue(key);
 			const effort = this.effortValue(key);
 			const tier = this.draft[key]?.model && this.fastModels.has(this.draft[key]!.model!) ? `  ${this.draft[key]?.tier === "fast" ? "Fast" : "Standard"} ▾` : "";
-			// The shown profile's orchestrator mode is a read-only chip on its row.
-			// It sits after the fallback chain, not between the tier and the chain:
-			// that adjacency is existing, asserted behaviour of the row, and a new
-			// reference does not get to move it. The chain therefore keeps the room it
-			// always had, and the chip degrades its own wording before it disappears so
-			// the mode stays readable beside a tier. No mouse region: it is a reference.
 			const modelTone: PanelTone = this.isEdited(key, "model")
 				? "edited"
 				: model === LEAVE_ORCHESTRATOR_UNTOUCHED || model === "inherit" || model === ROUTING_PI_DEFAULT ? "dim" : "text";
@@ -5515,26 +5547,28 @@ class RoutingTablePanel implements OverlayComponent {
 			const chips = key === PROFILE_ORCHESTRATOR_KEY
 				? ORCHESTRATOR_MODE_CHIP_FORMS.filter((form) => form.mode === this.modeDraft).map((form) => ({ ...form, text: `${form.text}${controlled}` }))
 				: [];
-			// The chip is a reference the profile always shows, so the chain is sized
-			// around its shortest WORD form (the ladder's second rung) instead of the
-			// chip competing for whatever is left. A truncatable chain yielding a few
-			// columns is cheaper than a mode that silently disappears.
-			const reserved = chips.length > 1 ? visibleWidth(chips[1]!.text) : 0;
-			const room = inner - effortStart - visibleWidth(effort + tier) - reserved - 3;
-			const fallback = chain.length && room > 4 ? truncateToWidth(`↪ ${sanitizeTerminalText(chain[0]!.model)}${chain.length > 1 ? ` +${chain.length - 1}` : ""}`, room, "…") : "";
-			const chipRoom = inner - effortStart - visibleWidth(effort + tier) - (fallback ? visibleWidth(fallback) + 3 : 0);
-			const chip = chips.find((form) => visibleWidth(form.text) <= chipRoom);
-			const plain = `${focused ? "▸ " : "  "}${padLabel(label)}${truncateToWidth(model, modelCol - 1, "…").padEnd(modelCol)}${effort}${tier}${fallback ? `   ${fallback}` : ""}${chip?.text ?? ""}`;
+			const suffix = chain.length > 1 ? ` +${chain.length - 1}` : "";
+			const fallback = chain.length
+				? truncateToWidth(`↪ ${sanitizeTerminalText(chain[0]!.model)}`, fallbackCol - 1 - visibleWidth(suffix), "…") + suffix
+				: "— f to add";
+			const fallbackCell = cell(fallback, fallbackCol);
+			const chipRoom = inner - fallbackStart - visibleWidth(fallback) - 1;
+			const shownTier = visibleWidth(tier) <= chipRoom ? tier : "";
+			const chip = chips.find((form) => visibleWidth(form.text) <= chipRoom - visibleWidth(shownTier));
+			const tail = shownTier + (chip?.text ?? "");
+			// Compact fallback text leaves its unused padding available to chips.
+			const fallbackText = tail ? fallback + " " : fallbackCell;
+			const plain = `${focused ? "▸ " : "  "}${padLabel(label)}${cell(model, modelCol)}${cell(effort, effortCol)}${fallbackText}${tail}`;
 			const styled =
 				this.renderText(focused ? "▸ " : "  ", "accent")
 				+ this.renderText(padLabel(label), labelTone)
-				+ this.renderText(truncateToWidth(model, modelCol - 1, "…").padEnd(modelCol), modelTone)
-				+ this.renderText(effort, effortTone)
-				+ this.renderText(tier, this.isEdited(key, "tier") ? "edited" : "status")
-				+ (fallback ? `   ${this.renderText(fallback, "dim")}` : "")
+				+ this.renderText(cell(model, modelCol), modelTone)
+				+ this.renderText(cell(effort, effortCol), effortTone)
+				+ this.renderText(fallbackText, "dim")
+				+ this.renderText(shownTier, this.isEdited(key, "tier") ? "edited" : "status")
 				+ (chip ? this.renderText(chip.text, ORCHESTRATOR_MODE_CHIP_TONE) : "");
-			if (tier) region({ kind: "tier", row: key }, effortStart + visibleWidth(effort), Math.min(inner, effortStart + visibleWidth(effort + tier)));
-			if (effort) region({ kind: "effort", row: key }, effortStart, inner);
+			if (shownTier) region({ kind: "tier", row: key }, fallbackStart + visibleWidth(fallbackText), fallbackStart + visibleWidth(fallbackText + shownTier));
+			if (effort) region({ kind: "effort", row: key }, effortStart, fallbackStart);
 			region({ kind: "row", row: key }, 0, inner);
 			lines.push(this.hoverWrap(`row:${key}`, styled, plain, inner));
 		};
@@ -5544,7 +5578,7 @@ class RoutingTablePanel implements OverlayComponent {
 
 		// The header doubles as the "every agent" row: Model ▾ and Effort ▾.
 		const headerFocused = this.rows[this.cursor] === ROUTING_ALL_ROW;
-		const headerBase = `${headerFocused ? "▸ " : "  "}${"Agent".padEnd(agentCol)}${"Model ▾".padEnd(modelCol)}Effort ▾`;
+		const headerBase = `${headerFocused ? "▸ " : "  "}${cell("Agent", agentCol)}${cell("Model ▾", modelCol)}${cell("Effort ▾", effortCol)}${cell("Fallback", fallbackCol)}`;
 		const allFast = tierRoom && visibleWidth(`${headerBase}  All Fast`) <= inner ? "  All Fast" : "";
 		const headerNote = visibleWidth(`${headerBase}${allFast}   set every agent`) <= inner ? "   set every agent" : "";
 		const headerPlain = `${headerBase}${allFast}${headerNote}`;
@@ -5555,9 +5589,10 @@ class RoutingTablePanel implements OverlayComponent {
 			this.hoverWrap(
 				`row:${ROUTING_ALL_ROW}`,
 				this.renderText(headerFocused ? "▸ " : "  ", "accent")
-					+ this.renderText("Agent".padEnd(agentCol), "muted")
-					+ this.renderText("Model ▾".padEnd(modelCol), "muted")
-					+ this.renderText("Effort ▾", "muted")
+					+ this.renderText(cell("Agent", agentCol), "muted")
+					+ this.renderText(cell("Model ▾", modelCol), "muted")
+					+ this.renderText(cell("Effort ▾", effortCol), "muted")
+					+ this.renderText(cell("Fallback", fallbackCol), "muted")
 					+ (allFast ? this.hoverWrap("all-fast", this.renderText(allFast, "accent"), allFast) : "")
 					+ this.renderText(headerNote, "dim"),
 				headerPlain,
@@ -5621,6 +5656,8 @@ class RoutingTablePanel implements OverlayComponent {
 		for (const hint of byPriority) {
 			const cost = visibleWidth(hint.text) + (chosen.size > 0 ? 2 : 0);
 			if (used + cost > budget) continue;
+			// Never advertise saving while hiding how to assign a fallback.
+			if (hint.text === "s save" && !chosen.has(ROUTING_TABLE_HINTS.findIndex((item) => item.text === "f fallback model"))) continue;
 			chosen.add(hint.index);
 			used += cost;
 		}
@@ -5967,6 +6004,7 @@ function renderRoutingTableForTesting(
 		fastModels?: string[];
 		notices?: string[];
 		fallbacks?: RoutingFallbacks;
+		switchProfile?: RoutingProfileSwitcher;
 	} = {},
 ): string[] {
 	const panel = new RoutingTablePanel(
