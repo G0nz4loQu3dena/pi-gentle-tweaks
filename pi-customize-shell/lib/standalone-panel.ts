@@ -7,6 +7,7 @@ import { JOBS_SIDEBAR_EVENT, isJobsSidebarSnapshot, type RunningJobDisplay } fro
 import { renderJobsSection } from "./jobs-widget.ts";
 import { REVIEW_SIDEBAR_EVENT, REVIEW_SIDEBAR_LABELS, REVIEW_SCOPE_UNAVAILABLE, isReviewSidebarSnapshot, type ReviewSidebarSnapshot } from "./review-sidebar-state.ts";
 import { sanitizeTerminalText } from "./terminal-theme.ts";
+import { loadPanelReviews } from "./panel-review.ts";
 
 /** Panel-only state: existing Todo/Agents own their stores and terminal parts.
  * Changes and Integrations require Shell's footer, so never initialize them here.
@@ -57,7 +58,7 @@ export function registerStandalonePanel(pi: ExtensionAPI, now: () => number): vo
 			return rows.length ? rows : section("Jobs", "No jobs reported.", width, theme);
 		}, invalidate() {} });
 		parts.set("footer", { render: (width) => [
-			...section("Changes", "Unavailable while Gentle Shell is off.", width, theme),
+			...section("Changes", "Not available in this view.", width, theme),
 			"",
 			...(review ? [
 				renderPanelHeader(theme, width, { title: "Review", open: true }),
@@ -65,12 +66,12 @@ export function registerStandalonePanel(pi: ExtensionAPI, now: () => number): vo
 				...(review.scope === REVIEW_SCOPE_UNAVAILABLE ? [] : [renderPanelRow(width, sanitizeTerminalText(review.scope))]),
 			] : section("Review", "No review reported.", width, theme)),
 			"",
-			...section("Integrations", "Unavailable while Gentle Shell is off.", width, theme),
+			...section("Integrations", "Not available in this view.", width, theme),
 		], invalidate() {} });
 		return parts;
-	});
+	}, undefined, ctx => loadPanelReviews(pi, ctx));
 	pi.registerCommand("qs:panel", {
-		description: "Show the panel (todos, jobs, agents, changes, review, integrations), even with Gentle Shell off. Esc closes.",
+		description: "Show activity and status. Review is read-only: Enter opens, Tab selects, Esc returns or closes.",
 		handler: async (_args, ctx) => {
 			if (!ctx.hasUI) return;
 			const id = ctx.sessionManager.getSessionId();

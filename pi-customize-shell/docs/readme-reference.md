@@ -5,7 +5,7 @@ This reference preserves detailed installation, configuration, ODD, runtime, and
 
 ## On-demand panel
 
-`/qs:panel` opens the Shell panel as a full-width overlay in regular and fullscreen TUI modes, including with `GENTLE_PI_SHELL=off`. Press Esc or q to return; scroll with ↑/↓, j/k, or the mouse wheel.
+`/qs:panel` opens the Shell panel as a full-width overlay in regular and fullscreen TUI modes, including with `GENTLE_PI_SHELL=off`. Activity groups Todos, Jobs and Agents; Status groups Changes, Review and Integrations. Press Esc or q to return; scroll with ↑/↓, j/k, or the mouse wheel. REVIEW is read-only, also with Shell off: automatic-review status, local review inventory and retained session advisories. Enter opens the selected review; Tab selects the next; Esc returns from details. Missing local fields are marked unavailable. Opening the panel never starts reviews, changes consent or the review switch, or calls a model.
 
 With Shell off, this command does not install Shell's status bar, rail, chrome, prompt, or other gated commands. Todos and Agents reuse their existing live sections when available; Jobs and Review use session-scoped feeds. Empty or unavailable sources show a short muted note. Changes and Integrations require Shell's footer and are marked unavailable rather than starting Shell services. With Shell on, the existing panel and visibility settings are unchanged.
 

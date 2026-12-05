@@ -248,15 +248,15 @@ test("the panel sheet stacks the rail sections under a title row and scrolls wit
 	]);
 	const sheet = renderPanelSheet(parts as never, plain, 30, { rows: 20, scrollTop: 0 });
 	const rows = sheet.lines.map((line) => stripAnsi(line).trimEnd());
-	assert.deepEqual(rows, [edge(" ✿ Panel", "esc back ", 30).trimEnd(), "", " ▾ TODOS", "   ○ one", "", " ▾ AGENTS", "", " ▾ CHANGES", "   clean", ...Array(11).fill("")]);
+	assert.deepEqual(rows, [edge(" ✿ Panel", "esc back ", 30).trimEnd(), " ACTIVITY", "", " ▾ TODOS", "   ○ one", "", " ▾ AGENTS", " STATUS", "", " ▾ CHANGES", "   clean", ...Array(9).fill("")]);
 	for (const line of sheet.lines) assert.equal(visibleWidth(stripAnsi(line)), 30);
-	const clipped = renderPanelSheet(parts as never, plain, 30, { rows: 5, scrollTop: 2 });
+	const clipped = renderPanelSheet(parts as never, plain, 30, { rows: 5, scrollTop: 3 });
 	assert.equal(clipped.lines.length, 5, "title row plus four content rows");
 	assert.match(stripAnsi(clipped.lines[1]!), /○ one/, "the content scrolls under the fixed title row");
-	assert.equal(clipped.maxScroll, 4, "eight content rows in a four-row viewport");
-	assert.match(stripAnsi(clipped.lines.at(-1)!), /↓ 3 more · scroll/);
-	const end = renderPanelSheet(parts as never, plain, 30, { rows: 5, scrollTop: 4 }).lines.map((line) => stripAnsi(line).trimEnd());
-	assert.deepEqual(end.slice(1), [" ▾ AGENTS", "", " ▾ CHANGES", "   clean"], "the last page shows the last rows without a more row");
+	assert.equal(clipped.maxScroll, 6, "ten grouped content rows in a four-row viewport");
+	assert.match(stripAnsi(clipped.lines.at(-1)!), /↓ 4 more · scroll/);
+	const end = renderPanelSheet(parts as never, plain, 30, { rows: 5, scrollTop: 6 }).lines.map((line) => stripAnsi(line).trimEnd());
+	assert.deepEqual(end.slice(1), [" STATUS", "", " ▾ CHANGES", "   clean"], "the last page shows the last rows without a more row");
 });
 
 test("the mobile sheet wraps and scrolls a long Integrations status", () => {
@@ -266,11 +266,11 @@ test("the mobile sheet wraps and scrolls a long Integrations status", () => {
 	const full = renderPanelSheet(parts, plain, 28, { rows: 15, scrollTop: 0 });
 	assert.match(full.lines.join("").replace(/\s/g, ""), /mobile-integration-with-a-long-name\(local\)/);
 	assert.match(full.lines.join("\n"), /INTEGRATIONS\s+2/);
-	const top = renderPanelSheet(parts, plain, 28, { rows: 5, scrollTop: 0 });
+	const top = renderPanelSheet(parts, plain, 28, { rows: 6, scrollTop: 0 });
 	assert.ok(top.maxScroll > 0);
 	assert.match(top.lines.join("\n"), /INTEGRATIONS/);
 	assert.match(top.lines.join("\n"), /mobile-integration/);
-	const end = renderPanelSheet(parts, plain, 28, { rows: 5, scrollTop: top.maxScroll });
+	const end = renderPanelSheet(parts, plain, 28, { rows: 6, scrollTop: top.maxScroll });
 	assert.match(end.lines.join("\n"), /MCP connected/);
 	for (const line of [...top.lines, ...end.lines]) assert.equal(visibleWidth(line), 28);
 });

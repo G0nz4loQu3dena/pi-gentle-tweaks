@@ -572,7 +572,7 @@ test("agent widget routes row hover, reset, collapse and clicks through its publ
 
 test("an idle Agents section keeps one muted row pointing at /qs:agents", () => {
 	const lines = renderAgentsSection([], plainTheme, 50, 0, { collapsed: false }).map((line) => line.trimEnd());
-	assert.deepEqual(lines.map((row) => row.replace(/\s{2,}/g, " | ")), ["▾ AGENTS | idle", " | none running · /qs:agents"]);
+	assert.deepEqual(lines.map((row) => row.replace(/\s{2,}/g, " | ")), ["▾ AGENTS | Nothing running.", " | none running · /qs:agents"]);
 });
 
 test("a collapsed Agents section keeps the row that needs you most", () => {

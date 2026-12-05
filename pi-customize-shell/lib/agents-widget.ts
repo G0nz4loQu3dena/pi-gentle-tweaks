@@ -379,7 +379,7 @@ function sectionCount(shown: readonly TaskRecord[]): string {
 	if (live.length > 0) return live.join(" · ");
 	const rest = ([[TASK_STATUS.QUEUED, "queued"], [TASK_STATUS.FAILED, "failed"], [TASK_STATUS.COMPLETED, "done"]] as const)
 		.map(([status, label]) => [count(status), label] as const).filter(([n]) => n > 0).map(([n, label]) => `${n} ${label}`);
-	return rest.length > 0 ? rest.join(" · ") : "idle";
+	return rest.length > 0 ? rest.join(" · ") : "Nothing running.";
 }
 
 export function renderAgentsSection(tasks: readonly TaskRecord[], theme: CardTheme, width: number, now: number, options: Pick<AgentsWidgetOptions, "collapsed" | "hovered" | "hoveredRow" | "onAgentRow">): string[] {

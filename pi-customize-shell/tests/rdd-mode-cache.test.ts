@@ -8,6 +8,7 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import type { NativeReviewCli, NativeReviewModeRequest, NativeReviewModeResult } from "../lib/native-review-cli.ts";
 
+import { loadPanelReviews, type PanelReviews } from "../lib/panel-review.ts";
 const HIDDEN = ["gentle_review_capture", "gentle_review_capture_group", "gentle_review_scope"];
 const line = (mode: string, source: string) => `Receipt-driven development: ${mode} (decided by ${source})`;
 
@@ -28,6 +29,7 @@ function nativeFixture(initial: State) {
 	const writes: Array<{ cwd: string; operation: string; state: State }> = [];
 	const targets: string[] = [];
 	const assessments: string[] = [];
+	const inventoryReads: string[] = [];
 	let failMutation = false;
 	let failRead = false;
 	let invalidRead = false;
@@ -44,6 +46,13 @@ function nativeFixture(initial: State) {
 		return { operation, scope: "clone", status: { ...value, effective, source } };
 	};
 	const cli = {
+		async reviewStatus({ cwd }: { cwd: string }) {
+			inventoryReads.push(cwd);
+			return { complete: true, authoritative: true, repository: cwd, status: "active", entries: [
+				{ lineageId: "panel-candidate", status: "active", state: "reviewing", problems: [] },
+				{ lineageId: "recent-candidate", status: "approved", state: "approved", problems: [] },
+			], locks: [], diagnostics: [], raw: {} };
+		},
 		async reviewMode(request: NativeReviewModeRequest) {
 			const { cwd, operation } = request;
 			calls.push({ cwd, operation, ...("scope" in request ? { scope: request.scope } : {}) });
@@ -67,7 +76,7 @@ function nativeFixture(initial: State) {
 		async targetStatus({ cwd }: { cwd: string }) { targets.push(cwd); throw new Error("fixture target unavailable"); },
 	} as unknown as NativeReviewCli;
 	return {
-		cli, calls, writes, targets, assessments, state, result,
+		cli, calls, writes, targets, assessments, inventoryReads, state, result,
 		failMutation(value: boolean) { failMutation = value; },
 		failRead(value: boolean) { failRead = value; },
 		invalidRead(value: boolean) { invalidRead = value; },
@@ -120,6 +129,7 @@ async function fixture(t: { after(fn: () => Promise<void>): void }, initial: Sta
 		const shutdown: Array<() => Promise<void>> = [];
 		const tools = new Map<string, { execute(...args: any[]): Promise<any> }>();
 		let ctx: ExtensionContext | undefined;
+		let readPanel!: () => Promise<PanelReviews>;
 		const ui = new Proxy({ notify: (message: string, type?: string) => notices.push({ message, type }) }, {
 			get(target, key) { return key in target ? Reflect.get(target, key) : () => undefined; },
 		}) as unknown as ExtensionUIContext;
@@ -129,6 +139,7 @@ async function fixture(t: { after(fn: () => Promise<void>): void }, initial: Sta
 		const model = { id: "driver", name: "Fixture driver", provider, api: provider, baseUrl: "http://invalid.local", reasoning: false, input: ["text"], contextWindow: 1_000_000, maxTokens: 1024, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } as const;
 		const loader = new sdk.DefaultResourceLoader({ cwd, agentDir: profile, settingsManager: settings, noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
 			extensionFactories: [(pi) => {
+				readPanel = () => { assert.ok(ctx); return loadPanelReviews(pi, ctx); };
 				pi.on("session_start", (_event, context) => { ctx = context; });
 				const capture = new Proxy(pi, { get(target, key) {
 					if (key === "registerTool") return (tool: Parameters<ExtensionAPI["registerTool"]>[0]) => {
@@ -170,7 +181,7 @@ async function fixture(t: { after(fn: () => Promise<void>): void }, initial: Sta
 		live.push(close);
 		await session.bindExtensions({ mode: "rpc", uiContext: ui, onError: (error) => errors.push(error.error) });
 		return {
-			session, notices, requests, errors, close,
+			session, notices, requests, errors, close, readPanel,
 			prompt: (text: string) => session.prompt(text, { source: "interactive" }),
 			assess: () => {
 				assert.ok(ctx);
@@ -180,6 +191,28 @@ async function fixture(t: { after(fn: () => Promise<void>): void }, initial: Sta
 	}
 	return { root, repo, host, native };
 }
+
+test("panel owner reads mode and memoized inventory without models, writes, assessment or controller calls", async t => {
+	for (const mode of ["on", "off"] as const) {
+		const f = await fixture(t, { global: mode, cloneLocal: "" });
+		const cwd = f.repo(`panel-${mode}`);
+		const host = await f.host(cwd);
+		const before = { targets: [...f.native.targets], assessments: [...f.native.assessments], writes: [...f.native.writes] };
+		const data = await host.readPanel();
+		assert.equal(data.mode, mode);
+		assert.match(data.progress!, /panel-candidate · reviewing · Lenses unavailable/);
+		assert.deepEqual(data.reviews.map(r => [r.target, r.outcome]), [["panel-candidate", "reviewing"], ["recent-candidate", "approved"]]);
+		await host.readPanel();
+		assert.equal(f.native.inventoryReads.length, 1);
+		assert.deepEqual(f.native.writes, before.writes);
+		assert.deepEqual(f.native.assessments, before.assessments);
+		assert.deepEqual(f.native.targets, before.targets);
+		assert.deepEqual(host.requests, [], "no model calls");
+		assert.ok(f.native.calls.every(call => call.operation === "status"));
+		assert.deepEqual(f.native.state(cwd), { global: mode, cloneLocal: "" });
+		assert.deepEqual(host.errors, []);
+	}
+});
 
 function assertPrompt(host: { requests: Array<{ system: string; tools: string[] }> }, expected: "on" | "off" | "unknown", source?: string) {
 	const request = host.requests.at(-1)!;

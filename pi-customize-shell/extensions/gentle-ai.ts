@@ -29,6 +29,7 @@ import { createReviewSidebarPublisher } from "../lib/review-sidebar-state.ts";
 import { snapshotReviewStartContext } from "../lib/review-start-context.ts";
 import { asNativeReviewCliError, readReviewFailureFacts } from "../lib/review-failure-facts.ts";
 import { REVIEW_BLOCKER_GUIDANCE, withReviewBlocker } from "../lib/review-blocker.ts";
+import { PANEL_REVIEW_READ, panelReviewOutcome, sessionReviewHistory, type PanelReviews } from "../lib/panel-review.ts";
 import { ReviewContinuationRegistry, type RetainedReviewContinuation, type RetainedPreLineageNativeUntrackedSelection, type RetainedNativeCaptureRoute } from "../lib/review-continuation-registry.ts";
 import { boundedFindingClaims, parseReviewCoordinatorInput, runReviewCoordinator } from "../lib/review-coordinator.ts";
 import { StatusTimingDiagnostics } from "../lib/status-timing-diagnostics.ts";
@@ -14117,6 +14118,40 @@ function createGentleAiExtensionForTesting(
 				ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
 			}
 		},
+	});
+
+	// Panel-only observation: reuse the memoized mode STATUS and the local
+	// authority inventory. Never enter the controller, consent or model paths.
+	const panelInventoryMemo = new Map<string, { expires: number; read: Promise<Awaited<ReturnType<NativeReviewCli["reviewStatus"]>> | undefined> }>();
+	if (typeof pi.events?.on === "function") pi.events.on(PANEL_REVIEW_READ, (payload: unknown) => {
+		const request = payload as { context?: ExtensionContext; respond?: (data: PanelReviews) => void } | undefined;
+		if (!request?.context || typeof request.respond !== "function" || permissionEnvironment.GENTLE_PI_AGENTS_CHILD === "1") return;
+		const ctx = request.context, respond = request.respond;
+		void (async () => {
+			const signal = AbortSignal.timeout(resolveRddStatusTimeoutMs(permissionEnvironment));
+			let memo = panelInventoryMemo.get(ctx.cwd);
+			if (!memo || memo.expires <= Date.now()) {
+				const read = nativeReviewCli ? Promise.race([nativeReviewCli.reviewStatus({ cwd: ctx.cwd, signal }), rddAbortRejection(signal)]).catch(() => undefined) : Promise.resolve(undefined);
+				memo = { read, expires: Date.now() + RDD_STATUS_MEMO_TTL_MS };
+				panelInventoryMemo.set(ctx.cwd, memo);
+			}
+			const [mode, inventory] = await Promise.all([
+				resolveRddModeStatus(nativeReviewCli, ctx.cwd, signal), memo.read,
+			]);
+			const reviews = sessionReviewHistory(ctx.sessionManager.getBranch());
+			for (const entry of inventory?.entries ?? []) {
+				if (!entry.lineageId) continue;
+				const retained = reviews.find(review => review.id === entry.lineageId);
+				// The fresh inventory, not an older session event, describes the outcome.
+				if (retained) { retained.outcome = panelReviewOutcome(entry.state ?? entry.status); continue; }
+				reviews.push({ id: entry.lineageId, target: entry.lineageId,
+					outcome: panelReviewOutcome(entry.state ?? entry.status),
+					time: entry.recovery?.recoveredAt, lenses: [] });
+			}
+			const running = inventory?.entries.filter(entry => entry.status === "active");
+			respond({ mode: mode?.effective, reviews, unavailable: !inventory?.complete,
+				progress: running?.length ? running.map(entry => `${entry.lineageId ?? "Candidate"} · ${entry.state ?? "Review in progress"} · ${reviews.find(review => review.id === entry.lineageId)?.selectedLenses?.join(", ") || "Lenses unavailable"}`).join("; ") : undefined });
+		})().catch(() => { try { respond({ reviews: [], unavailable: true }); } catch { /* closed view */ } });
 	});
 
 	// Desktop's get_review_mode/set_review_mode (#3324) reach this same switch

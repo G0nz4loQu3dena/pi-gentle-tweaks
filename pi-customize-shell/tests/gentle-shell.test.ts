@@ -7841,6 +7841,7 @@ test("mobile folds live work into one row above the editor that opens /qs:panel 
 		void commands.get("qs:panel")!.handler("", ctx);
 		await new Promise((resolve) => setImmediate(resolve));
 		const sheet = openPanelLines(ui);
+		assert.match(sheet.map(line => line.trimEnd()).join("\n"), /ACTIVITY\n\n[\s\S]*TODOS[\s\S]*STATUS\n\n[\s\S]*CHANGES[\s\S]*REVIEW[\s\S]*INTEGRATIONS/);
 		assert.match(sheet[0]!, /^ ✿ Panel +esc back $/);
 		assert.ok(sheet.some((line) => /▾ TODOS/.test(line)) && sheet.some((line) => /Run the suite/.test(line)), "the sheet shows the rail sections");
 		(ui.overlayView as unknown as { handleInput(data: string): void }).handleInput("\x1b");
@@ -8541,7 +8542,9 @@ for (const mode of ["regular", "fullscreen"]) {
 		const again = commands.get("qs:panel")!.handler("", ctx);
 		const snapshot = view!.render(120).map(line => stripAnsi(line).trimEnd()).join("\n");
 		for (const title of ["TODOS", "AGENTS", "JOBS", "CHANGES", "REVIEW", "INTEGRATIONS"]) assert.match(snapshot, new RegExp(`▾ ${title}`));
-		assert.match(snapshot, /Unavailable while Gentle Shell is off/);
+		assert.match(snapshot, /Not available in this view/);
+		assert.match(snapshot, /ACTIVITY\n\n[\s\S]*TODOS[\s\S]*JOBS[\s\S]*AGENTS[\s\S]*STATUS\n\n[\s\S]*CHANGES[\s\S]*REVIEW[\s\S]*INTEGRATIONS/);
+		assert.doesNotMatch(snapshot, /Gentle Shell|\bidle\b/);
 		if (mode === "regular") t.diagnostic(`Shell off, 120 columns:\n${snapshot}`);
 		assert.equal(opens, 1);
 		assert.equal(sidebarState(tui).active, false);

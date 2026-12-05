@@ -122,7 +122,7 @@ export interface PanelSheet {
 	maxScroll: number;
 }
 
-const SHEET_ORDER = ["todo", "jobs", "agents", "footer"] as const;
+const SHEET_ORDER = ["todo", "jobs", "agents", "footer", "review-detail"] as const;
 
 /**
  * The rail's sections as a full-width sheet (/qs:panel, mobile): a fixed
@@ -142,10 +142,15 @@ export function renderPanelSheet(parts: ReadonlyMap<string, { render(width: numb
 	const inner = Math.max(0, target - 2);
 	const title = ` ${fitPanelLine(`${theme.fg("accent", "✿")} ${theme.fg("text", theme.bold ? theme.bold("Panel") : "Panel")}`, paintHoverable(theme, SHEET_BACK, view.backHovered ?? false, "muted"), inner)} `;
 	const content: string[] = [];
+	let activity = false;
 	for (const key of SHEET_ORDER) {
 		const lines = [...(parts.get(key)?.render(inner) ?? [])];
 		while (lines.length && lines[lines.length - 1]!.trim() === "") lines.pop();
 		if (lines.length === 0) continue;
+		if (key === "footer" || (!activity && key !== "review-detail")) {
+			content.push(` ${fitPanelLine(theme.fg("muted", key === "footer" ? "STATUS" : "ACTIVITY"), "", inner)} `);
+		}
+		if (key !== "footer" && key !== "review-detail") activity = true;
 		content.push(" ".repeat(target), ...lines.map((line) => ` ${line}${" ".repeat(Math.max(0, inner - visibleWidth(line)))} `));
 	}
 	const viewport = Math.max(1, Math.floor(view.rows) - 1);

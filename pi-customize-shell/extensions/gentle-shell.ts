@@ -150,6 +150,7 @@ import { releaseSidebarHover, setSidebarHover, sidebarHeader, sidebarPart, sideb
 import { installSidebar, invalidateSidebar, narrowStatusOwner, SIDEBAR_BREAKPOINT, STATUS_OWNER } from "../lib/shell-sidebar-layout.ts";
 import { renderWorkRow, setChromeSurface, workRowLead } from "../lib/shell-panel.ts";
 import { createPanelSheet } from "../lib/shell-panel-view.ts";
+import { loadPanelReviews } from "../lib/panel-review.ts";
 import { registerStandalonePanel } from "../lib/standalone-panel.ts";
 import { installPagePaint, type PageTheme } from "../lib/shell-page.ts";
 import { layoutSchematic } from "../lib/visual-layout-preview.ts";
@@ -2398,9 +2399,9 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 	const openPanelSheet = createPanelSheet((host) => {
 		const state = sidebarState(host);
 		return new Map([...state.parts].filter(([key]) => key !== "todo" || state.visibility?.todo !== false).map(([key, rail]) => [key, { render: (width: number) => [...rail.render(width)] }]));
-	}, () => sidebarTui);
+	}, () => sidebarTui, ctx => loadPanelReviews(pi, ctx));
 	pi.registerCommand(PANEL_COMMAND_NAME, {
-		description: "Show the sidebar panel (todos, jobs, agents, changes, review, integrations) as a full-width sheet.",
+		description: "Show activity and status. Review is read-only: Enter opens, Tab selects, Esc returns or closes.",
 		handler: async (_args, ctx) => openPanelSheet(ctx),
 	});
 	const openUsage = (ctx: ExtensionContext) =>
