@@ -1,4 +1,5 @@
-import { lstatSync, readFileSync, readdirSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { writeJsonAtomic } from "../../../extensions/history/atomic-write.ts";
 import { failure, isRecord, isSlug, success, validateTabSpec, validateValues, type Result, type TabSpec, type ValidationContext, type Value } from "./schema.ts";
@@ -67,7 +68,7 @@ export class CustomTabStore {
 	}
 	private spec(input: unknown, slug: string, path: string): TabSpec {
 		const checked = validateTabSpec(input, this.context);
-		if (!checked.ok) throw new Error(`${path}: ${checked.errors.join("; ")}`);
+		if (checked.ok === false) throw new Error(`${path}: ${checked.errors.join("; ")}`);
 		if (checked.value.slug !== slug) throw new Error(`${path}.slug: must match tab directory`);
 		return checked.value;
 	}
@@ -108,7 +109,7 @@ export class CustomTabStore {
 		const spec = current === null ? undefined : specs.get(current as number);
 		const rawValues = this.read(dir, "values.json", {});
 		const values = spec ? validateValues(spec, rawValues, this.context.registry) : isRecord(rawValues) && Object.keys(rawValues).length === 0 ? success({}) : failure("values: no saved spec");
-		if (!values.ok) throw new Error(`values.json: ${values.errors.join("; ")}`);
+		if (values.ok === false) throw new Error(`values.json: ${values.errors.join("; ")}`);
 		return { slug, current: current as number | null, spec, draft, history, values: values.value };
 	}
 	readTab(slug: string): Result<TabState> {
@@ -120,8 +121,16 @@ export class CustomTabStore {
 	}
 	createDraft(input: unknown, request: string): Result<TabState> {
 		const checked = validateTabSpec(input, this.context);
-		if (!checked.ok) return checked;
+		if (checked.ok === false) return checked;
 		return this.attempt(() => {
+			if (typeof request !== "string" || !request.trim()) throw new Error("request: must be a non-empty string");
+			const dir = this.directory(checked.value.slug);
+			if (this.read(dir, "deleted.json", false) === true) {
+				// Retain deleted history outside the active slug namespace.
+				const trash = join(this.root, ".trash"); this.safe(trash);
+				mkdirSync(trash, { recursive: true });
+				renameSync(dir, join(trash, `${checked.value.slug}-${Date.now()}-${randomUUID()}`));
+			}
 			const state = this.load(checked.value.slug);
 			if (state.current !== null || state.draft) throw new Error("tab: already exists; use changeOnTop");
 			return this.putDraft(state, checked.value, request);
@@ -135,7 +144,7 @@ export class CustomTabStore {
 	}
 	changeOnTop(slug: string, input: unknown, request: string): Result<TabState> {
 		const checked = validateTabSpec(input, this.context);
-		if (!checked.ok) return checked;
+		if (checked.ok === false) return checked;
 		return this.attempt(() => {
 			const state = this.load(slug);
 			if (!state.spec) throw new Error("current: no saved version");
@@ -190,6 +199,7 @@ export class CustomTabStore {
 		try {
 			this.safe(this.root);
 			return readdirSync(this.root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)).flatMap(entry => {
+				if (entry.name === ".trash") return [];
 				if (!entry.isDirectory() && !entry.isSymbolicLink()) return [];
 				try {
 					const state = this.load(entry.name);
@@ -208,7 +218,7 @@ export class CustomTabStore {
 			const state = this.load(slug);
 			if (!state.spec) throw new Error("current: no saved version");
 			const values = validateValues(state.spec, input, this.context.registry);
-			if (!values.ok) throw new Error(values.errors.join("; "));
+			if (values.ok === false) throw new Error(values.errors.join("; "));
 			this.write(this.directory(slug), "values.json", values.value);
 			return values.value;
 		});

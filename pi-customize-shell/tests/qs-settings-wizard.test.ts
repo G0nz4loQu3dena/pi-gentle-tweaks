@@ -37,7 +37,8 @@ test("description before name; three suggestions; exact inherited model and scop
  s.key("My working preferences"); s.key("\x1b[13;2u"); s.key("Commits");
  t.diagnostic(`Description at 120 cols:\n${s.frame()}`);
  assert.match(s.key(ENTER), /Name/); t.diagnostic(`Name at 120 cols:\n${s.frame()}`);
- s.key("r"); await flush(); const suggestions = s.frame(); for (const name of ["Work", "Workflow", "Preferences"]) assert.match(suggestions, new RegExp(name));
+ assert.match(s.frame(), /ctrl\+r 3 suggestions/);
+ s.key("\x12"); await flush(); const suggestions = s.frame(); for (const name of ["Work", "Workflow", "Preferences"]) assert.match(suggestions, new RegExp(name));
  s.key(DOWN); assert.match(s.key(ENTER), /Model: inherit → fake\/session-model · medium \(session model\)/);
  assert.match(s.frame(), /Scope: only qs-settings\/tabs\/workflow · nothing outside \/qs:settings/);
  t.diagnostic(`Confirmation at 120 cols:\n${s.frame()}`);
@@ -98,4 +99,11 @@ test("back retains the description; invalid long description stays editable", as
 });
 for (const width of [20, 45, 70]) test(`wizard fits ${width} columns`, async t => {
  const s = await setup(t, undefined, width); s.key(TAB); s.key("Appearance"); s.key(ENTER); s.key("Work"); s.key(ENTER); s.key(ESC); s.key(ESC); s.key(ESC);
+});
+
+test("typing a name beginning with r never requests suggestions", async t => {
+ const s = await setup(t); s.key(TAB); s.key("Working preferences"); s.key(ENTER);
+ s.key("r"); s.key("outines");
+ assert.match(s.key(ENTER), /Scope: only qs-settings\/tabs\/routines/);
+ assert.equal(s.prompts.length, 0); assert.deepEqual(s.store.listTabs(), []);
 });

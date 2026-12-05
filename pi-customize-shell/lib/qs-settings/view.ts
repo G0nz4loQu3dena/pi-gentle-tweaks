@@ -72,7 +72,7 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 			if (!tab || tab.status === "broken" || tab.status === "building" || tab.status === "error") return;
 			if (!forms.has(tab.slug)) {
 				const result = tabStore.readTab(tab.slug);
-				if (!result.ok) { tab.status = "broken"; tab.error = result.errors.join("; "); return; }
+				if (result.ok === false) { tab.status = "broken"; tab.error = result.errors.join("; "); return; }
 				const spec = result.value.draft?.spec ?? result.value.spec;
 				if (spec) {
 					const form = new TabForm(spec, tabStore, { agentDir, configHome: env.GENTLE_PI_CONFIG_HOME }, report, !!result.value.draft);

@@ -7,16 +7,16 @@ interface Skill { name: string; filePath: string }
 const HEADING = "## Owner preferences (from /qs:settings)";
 const TRUNCATED = "[Owner preferences truncated]";
 const MAX_BYTES = 2048;
-const singleLine = (value: string) => value.replace(/[\s\u0000-\u001f\u007f]+/gu, " ").trim();
+const singleLine = (value: string) => value.replace(/[\s\u0000-\u001f\u007f-\u009f\u2028\u2029]+/gu, " ").trim();
 
 /** Reuse the validated store, admitting historical skill names only for this read-only snapshot. */
 export function readPreferences(agentDir: string): Preference[] {
 	const store = new CustomTabStore(agentDir, { registry: SETTINGS_REGISTRY, installedSkills: [], allowHistoricalSkills: true });
 	const preferences: Preference[] = [];
 	for (const tab of store.listTabs()) {
-		if (tab.status !== "saved") continue;
+		if (tab.status === "broken") continue;
 		const state = store.readTab(tab.slug);
-		if (!state.ok || state.value.draft || state.value.spec?.kind !== "preferences") continue;
+		if (!state.ok || state.value.spec?.kind !== "preferences") continue;
 		const values = store.readValues(tab.slug);
 		if (!values.ok) continue;
 		for (const field of state.value.spec.fields) {

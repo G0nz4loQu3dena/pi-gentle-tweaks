@@ -16,6 +16,8 @@ export const TAB_JSON_SCHEMA = {
    : { oneOf: ["text", "select"].map(type => object({ ...field, type: { const: type }, skill: { type: "string" }, default: string(500), ...(type === "select" ? { options: { type: "array", minItems: 1, uniqueItems: true, items: string(500, 1) } } : {}) }, ["id", "label", "type", ...(type === "select" ? ["options"] : [])])) } },
  }, ["version", "name", "slug", "description", "kind", "fields"])),
 };
+/** Strip only one complete surrounding fence; all content is still strictly validated. */
+const modelJson = (raw: string): unknown => JSON.parse(raw.trim().replace(/^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/, "$1"));
 interface Job { request: BuildRequest; status: "building" | "error"; error?: string }
 /** Jobs are memory-only; the store is the only writer. Invalid output never reserves a disk slug. */
 export class TabBuilder {
@@ -48,7 +50,7 @@ export class TabBuilder {
  }
  async suggest(description: string): Promise<string[]> {
   const raw = await this.call(`Suggest exactly 3 short tab names derived from this description. Return only a JSON array of 3 distinct strings, each at most 32 characters.\nDescription: ${JSON.stringify(description)}`);
-  const names: unknown = JSON.parse(raw);
+  const names: unknown = modelJson(raw);
   if (!Array.isArray(names) || names.length !== 3 || names.some(name => typeof name !== "string" || this.nameError(name)) || new Set(names.map(name => slugFromName(name))).size !== 3) throw new Error("Names: expected 3 valid, unique names");
   return names as string[];
  }
@@ -60,7 +62,7 @@ export class TabBuilder {
   try {
    const nameError = this.nameError(request.name, slug); if (nameError) throw new Error(nameError);
    const before = request.slug ? this.store.readTab(slug) : undefined;
-   if (before && !before.ok) throw new Error(before.errors.join("; "));
+   if (before && before.ok === false) throw new Error(before.errors.join("; "));
    const base = before?.ok ? before.value : undefined;
    if (base?.draft) throw new Error("draft: save or discard before requesting a change");
    let prompt = [
@@ -78,8 +80,8 @@ export class TabBuilder {
     const raw = await call(prompt);
     let errors: string[];
     try {
-     const checked = validateTabSpec(JSON.parse(raw), this.context);
-     errors = checked.ok ? [] : checked.errors;
+     const checked = validateTabSpec(modelJson(raw), this.context);
+     errors = checked.ok === true ? [] : checked.errors;
      if (checked.ok) {
       if (checked.value.slug !== slug || checked.value.name !== request.name) errors.push("name/slug: must match the confirmed tab identity");
       else spec = checked.value;
@@ -91,10 +93,10 @@ export class TabBuilder {
    }
    if (base) {
     const latest = this.store.readTab(slug);
-    if (!latest.ok || latest.value.current !== base.current || latest.value.draft) throw new Error("Tab changed during build; retry from the current version.");
+    if (latest.ok === false || latest.value.current !== base.current || latest.value.draft) throw new Error("Tab changed during build; retry from the current version.");
    }
    const result = base ? this.store.changeOnTop(slug, spec, request.description) : this.store.createDraft(spec, request.description);
-   if (!result.ok) throw new Error(result.errors.join("; "));
+   if (result.ok === false) throw new Error(result.errors.join("; "));
    this.jobs.delete(slug);
    this.notify(`Tab ${request.name} is ready to review in /qs:settings`);
   } catch (error) {

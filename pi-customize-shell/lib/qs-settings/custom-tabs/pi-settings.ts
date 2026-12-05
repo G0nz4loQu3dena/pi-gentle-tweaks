@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { writeJsonAtomic } from "../../../extensions/history/atomic-write.ts";
+import { writeJsonFileAtomicallySync } from "../../agent-profiles.ts";
 import { isRecord, type Value } from "./schema.ts";
 
 export type PiSettingKey = "theme" | "tuiMode" | "quietStartup";
@@ -69,7 +69,7 @@ export function readPiSetting(agentDir: string, key: PiSettingKey): Value {
  * successfully applied settings.json value. Each replacement is atomic, not a
  * two-file transaction: a second-write failure is reported, never hidden.
  */
-export function writePiSetting(agentDir: string, key: PiSettingKey, value: Value): void {
+export function writePiSetting(agentDir: string, key: PiSettingKey, value: Value, onWritten: (path: string) => void = () => {}): void {
 	if (!Object.hasOwn(PI_SETTING_OPTIONS, key) || typeof value !== "string" || !PI_SETTING_OPTIONS[key].includes(value)) throw new Error(`target.pi.${key}: must be one of the options`);
 	const settings = document(agentDir, "settings.json") ?? {};
 	const config = document(agentDir, "gentle-tweaks.json");
@@ -77,9 +77,11 @@ export function writePiSetting(agentDir: string, key: PiSettingKey, value: Value
 	const stored = key === "quietStartup" && value !== "header" ? value === "true" : value;
 	if (config && values) {
 		const next = { ...config, settings: { ...(config.settings as Record<string, unknown> | undefined), values: { ...values, [key]: stored } } };
-		if (!writeJsonAtomic(join(agentDir, "gentle-tweaks.json"), next)) throw new Error("gentle-tweaks.json: atomic write failed; settings.json unchanged");
+		const path = join(agentDir, "gentle-tweaks.json");
+		writeJsonFileAtomicallySync(path, `${JSON.stringify(next, null, 2)}\n`);
+		onWritten(path);
 	}
-	if (!writeJsonAtomic(join(agentDir, "settings.json"), { ...settings, [key]: stored })) {
-		throw new Error(`settings.json: atomic write failed${config ? "; gentle-tweaks.json was updated; retry to synchronize" : ""}`);
-	}
+	const path = join(agentDir, "settings.json");
+	writeJsonFileAtomicallySync(path, `${JSON.stringify({ ...settings, [key]: stored }, null, 2)}\n`);
+	onWritten(path);
 }

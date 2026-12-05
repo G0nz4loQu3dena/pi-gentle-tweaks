@@ -39,7 +39,7 @@ export function createNewTabView(options: WizardOptions) {
    const text = (s: string, role = "text") => currentTheme.fg(role, sanitizeTerminalText(s));
    let lines: string[];
    if (step === "description") lines = [text(change ? "What should change?" : "What should this tab do?", "accent"), "", ...editor.render(Math.max(1, width)), "", text("enter next · shift+enter newline · esc cancel", "dim"), "", ...(!change ? [text("A tab for appearance: theme, fullscreen, banner", "muted"), text("My working preferences: commits, response detail", "muted")] : [])];
-   else if (step === "name") lines = [text("Name", "accent"), "", ...name.render(Math.max(1, width)), "", text("Type a name · r for 3 suggestions · ↑↓ pick · enter next · esc back", "dim"), "", ...(pending ? [text("Suggesting…", "muted")] : suggestions.map((s, i) => text(`${i === selected ? "▸" : " "} ${s}`, i === selected ? "accent" : "text")))];
+   else if (step === "name") lines = [text("Name", "accent"), "", ...name.render(Math.max(1, width)), "", text("Type a name · ctrl+r 3 suggestions · ↑↓ pick · enter next · esc back", "dim"), "", ...(pending ? [text("Suggesting…", "muted")] : suggestions.map((s, i) => text(`${i === selected ? "▸" : " "} ${s}`, i === selected ? "accent" : "text")))];
    else lines = [text("Confirm", "accent"), "", text(`Model: inherit → ${model} (session model)`), text(`Scope: only qs-settings/tabs/${change?.slug ?? slugFromName(name.getValue())} · nothing outside /qs:settings`), "", text("enter build · esc back", "dim")];
    if (error) lines.push("", ...wrapTextWithAnsi(text(error, "warning"), Math.max(1, width)));
    return lines.slice(0, height).map(s => truncateToWidth(s, width, "…"));
@@ -58,7 +58,7 @@ export function createNewTabView(options: WizardOptions) {
     else editor.handleInput(data);
    } else if (step === "name") {
     if (pending) return;
-    if (data === "r" && !name.getValue()) {
+    if (matchesKey(data, "ctrl+r")) {
      const token = ++generation; pending = true; error = "";
      builder.suggest(description).then(names => { if (generation === token) { suggestions = names; selected = 0; } }).catch(reason => { if (generation === token) error = reason instanceof Error ? reason.message : String(reason); }).finally(() => { if (generation === token) { pending = false; tui.requestRender(); } });
     } else if (suggestions.length && (matchesKey(data, "up") || matchesKey(data, "down"))) selected = (selected + (matchesKey(data, "up") ? 2 : 1)) % 3;

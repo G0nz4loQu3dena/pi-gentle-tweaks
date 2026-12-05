@@ -85,7 +85,7 @@ export function validateTabSpec(input: unknown, context: ValidationContext): Res
 			}
 		});
 	}
-	return errors.length ? failure(...errors) : success(structuredClone(input) as TabSpec);
+	return errors.length ? failure(...errors) : success(structuredClone(input) as unknown as TabSpec);
 }
 /** Partial values are allowed: unset fields use defaults in the consumer. Unknown ids are never persisted. */
 export function validateValues(spec: TabSpec, input: unknown, registry: readonly RegistryTarget[]): Result<Record<string, Value>> {

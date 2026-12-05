@@ -1,5 +1,5 @@
 import { lstatSync, readFileSync, unlinkSync } from "node:fs";
-import { writeJsonAtomic } from "../../../extensions/history/atomic-write.ts";
+import { writeJsonFileAtomicallySync } from "../../agent-profiles.ts";
 import { join } from "node:path";
 import { gentlePiConfigHome } from "../../agent-home.ts";
 import { BANNER_COLORS, DEFAULT_BANNER_CONFIG, readBannerConfigSync, writeBannerConfigSync, type BannerConfig } from "../../banner-config.ts";
@@ -95,11 +95,12 @@ export function writeSettings(values: Record<string, unknown>, location: Setting
   entries.push(entry);
  }
  if (errors.length) return failure(...errors);
- const snapshots = new Map<string, unknown | undefined>();
+ const snapshots = new Map<string, string | undefined>();
+ const written = new Set<string>();
  try {
   for (const entry of entries) {
    const read = readSetting(entry.id, location);
-   if (!read.ok) return read;
+   if (read.ok === false) return read;
    const home = entry.storage === "agent" ? location.agentDir : location.configHome ?? gentlePiConfigHome();
    const files = entry.enforcedBy ? [entry.file, entry.enforcedBy.file] : [entry.file];
    for (const file of files) {
@@ -107,7 +108,7 @@ export function writeSettings(values: Record<string, unknown>, location: Setting
     if (snapshots.has(path)) continue;
     try {
      if (!lstatSync(path).isFile()) throw new Error(`${file}: must be a regular non-symlink file`);
-     snapshots.set(path, JSON.parse(readFileSync(path, "utf8")));
+     snapshots.set(path, readFileSync(path, "utf8"));
     } catch (error) {
      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
      snapshots.set(path, undefined);
@@ -116,14 +117,15 @@ export function writeSettings(values: Record<string, unknown>, location: Setting
   }
  } catch (error) { return failure(message(error)); }
  for (const entry of entries) {
-  const result = writeSetting(entry.id, values[entry.id], location);
-  if (result.ok) continue;
+  const result = applySetting(entry.id, values[entry.id], location, path => { written.add(path); });
+  if (result.ok === true) continue;
   const rollbackErrors: string[] = [];
-  for (const [path, original] of [...snapshots].reverse()) {
+  for (const path of [...written].reverse()) {
+   const original = snapshots.get(path);
    try {
     if (original === undefined) {
      try { unlinkSync(path); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-    } else if (!writeJsonAtomic(path, original)) throw new Error("atomic restore failed");
+    } else writeJsonFileAtomicallySync(path, original);
    } catch (error) { rollbackErrors.push(`Rollback failed for ${path}: ${message(error)}`); }
   }
   return failure(...result.errors, ...(rollbackErrors.length ? rollbackErrors : ["Changes rolled back; nothing saved."]));
@@ -133,13 +135,16 @@ export function writeSettings(values: Record<string, unknown>, location: Setting
 
 /** Read-modify-write through the existing format owner; invalid stored documents are never repaired implicitly. */
 export function writeSetting(id: string, value: unknown, location: SettingsLocation): Result<Value> {
+	return applySetting(id, value, location, () => {});
+}
+function applySetting(id: string, value: unknown, location: SettingsLocation, onWritten: (path: string) => void): Result<Value> {
 	const entry = SETTINGS_REGISTRY.find(entry => entry.id === id);
 	if (!entry) return failure("target: unknown setting");
 	const reason = valueError(entry.type, value, entry.options);
 	if (reason) return failure(`target.${id}: ${reason}`);
 	try {
 		if (entry.setter === "writePiSetting") {
-			writePiSetting(location.agentDir, entry.keyPath[0] as PiSettingKey, value as Value);
+			writePiSetting(location.agentDir, entry.keyPath[0] as PiSettingKey, value as Value, onWritten);
 			return success(value as Value);
 		}
 		const home = location.configHome ?? gentlePiConfigHome();
@@ -149,6 +154,11 @@ export function writeSetting(id: string, value: unknown, location: SettingsLocat
 		parent[entry.keyPath.at(-1)!] = value;
 		if (entry.setter === "writeBannerConfigSync") writeBannerConfigSync(document as BannerConfig, home);
 		else writeVisualSettings(document as VisualSettings, { gentlePiConfigHome: home });
+		const path = join(home, entry.file);
+		onWritten(path);
+		// Keep the format owner responsible for validation, normalization and siblings.
+		// Only pretty-print its serialized result with the shared atomic text writer.
+		writeJsonFileAtomicallySync(path, `${JSON.stringify(JSON.parse(readFileSync(path, "utf8")), null, 2)}\n`);
 		return success(value as Value);
 	} catch (error) { return failure(message(error)); }
 }

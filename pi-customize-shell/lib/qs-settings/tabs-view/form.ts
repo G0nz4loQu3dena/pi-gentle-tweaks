@@ -32,12 +32,12 @@ export class TabForm {
   if (this.spec.kind === "settings") {
    for (const field of this.spec.fields) {
     const result = readSetting(field.target, this.location);
-    if (!result.ok) { this.loadError = result.errors.join("; "); break; }
+    if (result.ok === false) { this.loadError = result.errors.join("; "); break; }
     values[field.id] = result.value;
    }
   } else {
    const result = this.store.readValues(this.spec.slug);
-   if (!result.ok) this.loadError = result.errors.join("; ");
+   if (result.ok === false) this.loadError = result.errors.join("; ");
    else for (const field of this.spec.fields) values[field.id] = result.value[field.id] ?? field.default ?? (field.type === "select" ? field.options[0] : "");
   }
   this.stored = values; this.values = { ...values };
@@ -48,7 +48,7 @@ export class TabForm {
  private field() { return this.spec.fields[this.cursor]; }
  private options(): readonly string[] {
   const field = this.field();
-  return field && "target" in field ? SETTINGS_REGISTRY.find(e => e.id === field.target)?.options ?? [] : field?.type === "select" ? field.options : [];
+  return field && "target" in field ? SETTINGS_REGISTRY.find(e => e.id === field.target)?.options ?? [] : field?.type === "select" && "options" in field ? field.options : [];
  }
  private dirty() { return this.draft || this.saveFailed || !!this.loadError || Object.keys(this.values).some(id => this.values[id] !== this.stored[id]); }
  private error(message: string) { this.notice = message; this.report(message, "error"); }
@@ -84,14 +84,14 @@ export class TabForm {
   this.saveFailed = true;
   if (this.loadError) { this.error(this.loadError); return; }
   const checked = validateValues(this.spec, this.values, SETTINGS_REGISTRY);
-  if (!checked.ok) { this.error(checked.errors.join("; ")); return; }
+  if (checked.ok === false) { this.error(checked.errors.join("; ")); return; }
   // T4 owns spec/history lifecycle. A pending spec must be accepted before values
   // can be applied; never write preferences against a different saved schema.
   if (this.draft) { this.error("Draft: save the tab definition before applying values."); return; }
   const result = this.spec.kind === "settings"
    ? writeSettings(Object.fromEntries(this.spec.fields.map(field => [field.target, this.values[field.id]])), this.location)
    : this.store.writeValues(this.spec.slug, checked.value);
-  if (!result.ok) { this.error(result.errors.join("; ")); return; }
+  if (result.ok === false) { this.error(result.errors.join("; ")); return; }
   this.stored = { ...this.values }; this.saveFailed = false;
   this.notice = this.spec.kind === "settings" && "needsReload" in result.value && result.value.needsReload ? "Run /reload to apply" : "Preferences saved.";
   this.report(this.notice, "info");

@@ -34,7 +34,7 @@ These are declarative forms, not generated plugins. They cannot add executable c
 ### Create with +
 
 1. **Describe** what the tab should do. Enter continues; Shift+Enter inserts a newline (up to 500 characters).
-2. **Name** it, or press **r in the empty name input** for three description-based suggestions. ↑↓ chooses a suggestion; Enter accepts. Names are limited to 32 characters and must produce a unique valid slug.
+2. **Name** it, or press **Ctrl+R** (`ctrl+r 3 suggestions`) for three description-based suggestions. ↑↓ chooses a suggestion; Enter accepts. Names are limited to 32 characters and must produce a unique valid slug.
 3. **Confirm** the resolved inherited session model and scope before spending a build call:
    ```text
    Model: inherit → provider/model · medium (session model)
@@ -75,18 +75,19 @@ qs-settings/tabs/<slug>/
   current                      # selected version (JSON number)
   values.json                  # saved preference values
   deleted.json                 # tombstone after confirmed deletion
+qs-settings/tabs/.trash/        # deleted history archived when its slug is reused
 ```
 
-Settings-form values go through existing setters to their allowlisted configuration files, not `values.json`. Pi settings update `settings.json` and, when present, `gentle-tweaks.json` → `settings.values`. Banner/layout settings use the Gentle configuration home. Writes are atomic per file; multi-file applies use best-effort rollback and report failures rather than claiming **Saved**.
+Settings-form values go through existing setters to their allowlisted configuration files, not `values.json`. Pi settings update `settings.json` and, when present, `gentle-tweaks.json` → `settings.values`. Banner/layout settings use the Gentle configuration home. Writes keep two-space JSON indentation and a trailing newline. Writes are atomic per file; multi-file applies restore only files actually written, byte-for-byte, using best-effort rollback and report failures rather than claiming **Saved**.
 
 Missing/invalid/unreadable shortcut files load as empty; a later successful save replaces invalid shortcut data. Broken custom tabs are marked `!`, not silently rebuilt.
 
 ## Safety and reload
 
-- The builder asks the session model for **JSON only**, validates its schema, confirmed identity, allowlisted targets and installed skill names, and offers one repair round on invalid output. Invalid definitions never reach disk. The model has no file-writing or tool access through this builder.
+- The builder asks the session model for **JSON only**, validates its schema, confirmed identity, allowlisted targets and installed skill names, and accepts a single surrounding JSON code fence, and offers one repair round on invalid output. Invalid definitions never reach disk. The model has no file-writing or tool access through this builder.
 - “Nothing outside /qs:settings” describes the generated tab's capabilities, not a filesystem sandbox: accepting a definition writes only its tab directory; saving settings values deliberately updates the registry's known configuration files. No arbitrary paths, commands or generated code are accepted.
 - Settings that require it show **Run /reload to apply** (all current registry entries do). Shortcuts also require reload/restart.
-- Preferences are snapshotted at session start, or after `/reload` loads the extension afresh. Save values, then start a new primary session or reload to refresh them. Draft, broken and deleted tabs are excluded; children never receive the block.
+- Preferences are snapshotted at session start, or after `/reload` loads the extension afresh. Save values, then start a new primary session or reload to refresh them. Unsaved definitions, broken and deleted tabs are excluded; saved definitions and values remain active while a draft is pending; children never receive the block.
 
 ## The injected Owner preferences block
 

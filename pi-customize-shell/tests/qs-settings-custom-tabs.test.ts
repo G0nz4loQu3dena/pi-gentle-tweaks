@@ -1,3 +1,5 @@
+import { syncBuiltinESMExports } from "node:module";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
@@ -41,11 +43,13 @@ test("batch rolls back partial Pi and prior field writes; rollback failures are 
  writeFileSync(join(dir, "settings.json"), JSON.stringify({ theme: "dark", sibling: true }));
  const rename = fs.renameSync;
  let failed = false, denyRollback = false;
+ t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
  t.mock.method(fs, "renameSync", (from: any, to: any) => {
   if (to === join(dir, "settings.json") && !failed) { failed = true; throw new Error("injected write failure"); }
   if (denyRollback && failed && to === join(dir, "gentle-tweaks.json")) throw new Error("injected rollback failure");
   return rename(from, to);
  });
+ syncBuiltinESMExports();
  const batch = (registry as any).writeSettings;
  let result = batch({ "banner.showRose": false, "pi.theme": "light" }, location);
  assert.equal(result.ok, false); assert.match(result.errors.join("; "), /Changes rolled back; nothing saved/);
@@ -170,4 +174,72 @@ test("corrupt persisted files surface broken status without throwing", t => {
 		assert.match(store.listTabs()[0].error!, new RegExp(file.replace(".", "\\.")));
 		assert.equal(store.readTab("my-preferences").ok, false);
 	}
+});
+
+test("read and delete refuse path escapes without writes", t => {
+ const dir = scratch(t), store = new CustomTabStore(dir, context);
+ for (const slug of ["../x", "/abs", "a/b", ".."]) {
+  assert.deepEqual(store.readTab(slug), { ok: false, errors: ["slug: must be kebab-case"] });
+  assert.deepEqual(store.deleteTab(slug), { ok: false, errors: ["slug: must be kebab-case"] });
+ }
+ assert.deepEqual(fs.readdirSync(dir), []);
+});
+test("symlinked tabs root is refused without touching its target", t => {
+ const dir = scratch(t), target = scratch(t);
+ fs.mkdirSync(join(dir, "qs-settings")); fs.symlinkSync(target, join(dir, "qs-settings/tabs"));
+ const store = new CustomTabStore(dir, context);
+ assert.equal(store.createDraft(preferences(), "initial").ok, false);
+ assert.equal(store.readTab("my-preferences").ok, false);
+ assert.equal(store.deleteTab("my-preferences").ok, false);
+ assert.match(store.listTabs()[0].error!, /symlinks are not supported/);
+ assert.deepEqual(fs.readdirSync(target), []);
+});
+test("config writes are two-space JSON with a trailing newline and preserve siblings", t => {
+ const dir = scratch(t), location = { agentDir: dir, configHome: dir };
+ writeFileSync(join(dir, "settings.json"), '{"sibling":{"keep":true}}');
+ writeFileSync(join(dir, "gentle-tweaks.json"), '{"settings":{"values":{}},"sibling":true}');
+ for (const id of ["pi.theme", "banner.color", "visual.density"]) {
+  ok(writeSetting(id, id === "pi.theme" ? "dark" : id === "banner.color" ? "pink" : "compact", location));
+ }
+ for (const file of ["settings.json", "gentle-tweaks.json", "banner.json", "visual-customization.json"]) {
+  const raw = readFileSync(join(dir, file), "utf8");
+  assert.equal(raw, JSON.stringify(JSON.parse(raw), null, 2) + "\n", file);
+ }
+ assert.deepEqual(JSON.parse(readFileSync(join(dir, "settings.json"), "utf8")).sibling, { keep: true });
+ assert.equal(JSON.parse(readFileSync(join(dir, "gentle-tweaks.json"), "utf8")).sibling, true);
+});
+test("rollback restores exact bytes and never attempts untouched files", t => {
+ const dir = scratch(t), location = { agentDir: dir, configHome: dir };
+ const originals = { "gentle-tweaks.json": '{ "settings": { "values": {} }, "sibling": 1 }\n', "settings.json": '{  "theme": "dark" }\n', "banner.json": '{ "color": "pink", "showRose": true, "showTextLogo": true }\n' };
+ for (const [file, raw] of Object.entries(originals)) writeFileSync(join(dir, file), raw);
+ const rename = fs.renameSync; const attempts: string[] = [];
+ t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+ t.mock.method(fs, "renameSync", (from: fs.PathLike, to: fs.PathLike) => {
+  attempts.push(String(to));
+  if (to === join(dir, "settings.json")) throw new Error("settings write denied");
+  return rename(from, to);
+ });
+ syncBuiltinESMExports();
+ const result = registry.writeSettings({ "banner.showRose": false, "pi.theme": "light" }, location);
+ assert.equal(result.ok, false);
+ if (result.ok === false) { assert.match(result.errors.join("; "), /Changes rolled back/); assert.doesNotMatch(result.errors.join("; "), /Rollback failed/); }
+ assert.equal(attempts.filter(path => path === join(dir, "settings.json")).length, 1);
+ for (const [file, raw] of Object.entries(originals)) assert.equal(readFileSync(join(dir, file), "utf8"), raw, file);
+});
+test("invalid batches preserve config hashes and symlinked settings targets", t => {
+ const dir = scratch(t), location = { agentDir: dir, configHome: dir };
+ const files = ["settings.json", "gentle-tweaks.json", "banner.json"];
+ writeFileSync(join(dir, files[0]), '{"theme":"dark"}');
+ writeFileSync(join(dir, files[1]), '{"settings":{"values":{}}}');
+ writeFileSync(join(dir, files[2]), '{"color":"pink","showRose":true,"showTextLogo":true}');
+ const hashes = () => files.map(file => createHash("sha256").update(readFileSync(join(dir, file))).digest("hex"));
+ const before = hashes();
+ for (const batch of [{ "pi.theme": "invalid", "banner.showRose": false }, { "outside": true }, { "banner.color": 1 }]) {
+  assert.equal(registry.writeSettings(batch, location).ok, false); assert.deepEqual(hashes(), before);
+ }
+ const linked = scratch(t), target = join(dir, "settings.json");
+ fs.symlinkSync(target, join(linked, "settings.json"));
+ assert.equal(registry.writeSettings({ "pi.theme": "light" }, { agentDir: linked }).ok, false);
+ assert.equal(writeSetting("pi.theme", "light", { agentDir: linked }).ok, false);
+ assert.deepEqual(hashes(), before); assert.equal(fs.lstatSync(join(linked, "settings.json")).isSymbolicLink(), true);
 });

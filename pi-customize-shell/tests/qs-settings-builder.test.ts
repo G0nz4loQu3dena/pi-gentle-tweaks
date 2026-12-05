@@ -78,3 +78,33 @@ test("wrong identity is repaired, never written to another tab", async t => {
  await s.builder.build({ name: "Work", description: "Working preferences" });
  assert.deepEqual(s.store.listTabs(), []); assert.match(s.builder.listTabs()[0].error!, /name|slug/);
 });
+
+test("deleted slug is available to the store and builder again", async t => {
+ const s = setup(t, async () => JSON.stringify(spec));
+ ok(s.store.createDraft(spec, "initial")); ok(s.store.saveDraft("work")); ok(s.store.deleteTab("work"));
+ assert.equal(s.builder.nameError("Work"), undefined);
+ ok(s.store.createDraft(spec, "again")); ok(s.store.saveDraft("work")); ok(s.store.deleteTab("work"));
+ await s.builder.build({ name: "Work", description: "Working preferences" });
+ assert.equal(s.builder.listTabs()[0].status, "draft");
+ assert.equal(ok(s.store.readTab("work")).current, null);
+ assert.deepEqual(ok(s.store.history("work")), []);
+});
+for (const fence of ["json", ""]) test(`accepts a single ${fence || "plain"} JSON fence`, async t => {
+ let calls = 0;
+ const s = setup(t, async () => { calls++; return "\x60\x60\x60" + fence + "\n" + JSON.stringify(spec) + "\n\x60\x60\x60"; });
+ await s.builder.build({ name: "Work", description: "Working preferences" });
+ assert.equal(calls, 1); assert.equal(s.builder.listTabs()[0].status, "draft");
+});
+for (const output of [
+ "{bad", JSON.stringify({ ...spec, command: "run" }),
+ JSON.stringify({ ...spec, fields: [{ id: "x", label: "X", type: "toggle", target: "outside" }], kind: "settings" }),
+ JSON.stringify({ ...spec, fields: [{ id: "x", label: "X", type: "text", skill: "missing" }] }),
+ JSON.stringify({ ...spec, name: "Other", slug: "other" }),
+ "\x60\x60\x60json\n{}\n\x60\x60\x60\nextra",
+]) test(`invalid model output is rejected twice without writes: ${output}`, async t => {
+ let calls = 0; const s = setup(t, async () => { calls++; return output; });
+ await s.builder.build({ name: "Work", description: "Working preferences" });
+ assert.equal(calls, 2); assert.deepEqual(readdirSync(s.home), []);
+ assert.deepEqual(s.store.listTabs(), []); assert.equal(s.builder.listTabs()[0].status, "error");
+ assert.deepEqual(s.messages, []);
+});

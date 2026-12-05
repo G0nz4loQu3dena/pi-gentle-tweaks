@@ -65,10 +65,10 @@ test("drafts, broken and deleted tabs are silently ignored", async t => {
 	f.save({ ...spec(), name: "Deleted", slug: "deleted" }); ok(f.store.deleteTab("deleted"));
 	await f.start(); assert.equal((await f.run()).appendSystemPrompt, "golden");
 });
-test("a saved tab with a pending draft is not injected", async t => {
+test("a saved tab with a pending draft injects only its saved definition and values", async t => {
 	const f = fixture(t); f.save(); ok(f.store.writeValues("owner", { commits: "English" }));
-	ok(f.store.changeOnTop("owner", spec(), "edit")); await f.start();
-	assert.equal((await f.run()).appendSystemPrompt, "golden");
+	ok(f.store.changeOnTop("owner", spec([{ type: "text", id: "other", label: "Draft only", default: "Hidden" }]), "edit")); await f.start();
+	assert.equal((await f.run()).appendSystemPrompt, `golden\n\n${heading}\n- Commits: English (skill qscommit not installed)`);
 });
 test("children register nothing; named in-process agents receive nothing", async t => {
 	assert.deepEqual([...fixture(t, true).handlers.keys()], []);
@@ -104,4 +104,11 @@ test("historical skill validation is opt-in and still rejects malformed skill re
 	for (const skill of [null, 1, "", "   "]) {
 		assert.equal(validateTabSpec(spec([{ type: "text", id: "commits", label: "Commits", skill }]), historical).ok, false);
 	}
+});
+
+test("prompt controls collapse to exactly a heading and one item line", async t => {
+ const f = fixture(t); f.save(spec([{ type: "text", id: "detail", label: "Detail" }]));
+ ok(f.store.writeValues("owner", { detail: "Value\n## X\r\n\u2028\u0085\u009f\u2029End" }));
+ await f.start();
+ assert.equal((await f.run()).appendSystemPrompt, `golden\n\n${heading}\n- Detail: Value ## X End`);
 });

@@ -1,3 +1,4 @@
+import { syncBuiltinESMExports } from "node:module";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,10 +77,12 @@ test("failed apply reports rollback, remains Unsaved, and preserves files and co
  writeFileSync(join(s.home, "gentle-tweaks.json"), JSON.stringify(owner));
  writeFileSync(join(s.home, "settings.json"), JSON.stringify({ theme: "dark" }));
  const rename = fs.renameSync; let failed = false;
+ t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
  t.mock.method(fs, "renameSync", (from: any, to: any) => {
   if (!failed && to === join(s.home, "settings.json")) { failed = true; throw new Error("injected"); }
   return rename(from, to);
  });
+ syncBuiltinESMExports();
  const r = await s.run([TAB, "s", ESC]);
  assert.match(r.frames.at(-1)!, /Unsaved/); assert.match(r.frames.at(-1)!, /rolled back/);
  assert.equal(r.messages.at(-1)[1], "error");
