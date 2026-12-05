@@ -56,6 +56,7 @@ import { inheritedUnsafeGitEnvironmentKeys } from "../lib/review-repository.ts";
 import { historyDir, loadHistory, loadStoredTask, pruneHistory, saveTask, type StoredTask } from "../lib/agents-history.ts";
 import { sessionToMarkdown } from "../lib/agents-transcript.ts";
 import { AgentsView } from "../lib/agents-view.ts";
+import type { PanelAgentSource } from "../lib/shell-panel-view.ts";
 import { withOverlayRepaint } from "../lib/overlay-repaint.ts";
 import { PresencePublisher, sanitizeDisplayLabel, listPresence, sessionHash } from "../lib/orchestrator-presence.ts";
 import { incomingMessageCard, outgoingMessageCall, outgoingMessageResult, type OrchestratorMessageDetails } from "../lib/orchestrator-message-card.ts";
@@ -74,7 +75,7 @@ import { isInteractiveRpcHost } from "../lib/rpc-host.ts";
 import { createNativeFullscreenInteraction } from "../lib/native-fullscreen-interaction.ts";
 import { HERDR_BUSY_CHANNEL, nextHerdrBusyAction, type HerdrBusyEmitted } from "../lib/herdr-busy.ts";
 import { HERDR_DESKTOP_TASKS, HERDR_DESKTOP_TASKS_REQUEST, HERDR_DESKTOP_TASK_FINISHED, HERDR_DESKTOP_JOBS, HERDR_DESKTOP_JOB_SETTLED, HERDR_DESKTOP_CONSULT, HERDR_DESKTOP_SEND, HERDR_DESKTOP_INBOUND, type HerdrDesktopInbound, type HerdrDesktopJobSettled } from "../lib/herdr-desktop-events.ts";
-import { AGENTS_GLYPH, agentsCardTone, agentsSpend, agentsSummary, renderAgentsAlert, renderAgentsCard, renderAgentsSection, widgetExpiryMs, widgetRows } from "../lib/agents-widget.ts";
+import { AGENTS_GLYPH, agentsCardTone, agentsSpend, agentsSummary, renderAgentsAlert, renderAgentsCard, renderAgentsSection, widgetExpiryMs, widgetRows, widgetTasks } from "../lib/agents-widget.ts";
 import { CARD_TONE, cachedCard, cardAwaitingResult, cardBodyRows, cardBottom, cardInnerWidth, cardRunningLine, cardTop, floatRows, headingFits, markCardResult, panelHeaderRow, panelInnerWidth, renderCard, type CardRowContext, type CardTheme, type CardTone } from "../lib/shell-card.ts";
 import { openInExternalEditor } from "./gentle-shell.ts";
 import { gentlePiConfigHome } from "../lib/agent-home.ts";
@@ -2424,7 +2425,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 		} catch { /* Partial history is acceptable; the live session keeps running. */ }
 	};
 
-	const openOverlay = async (ctx: ExtensionContext) => {
+	const openOverlay = async (ctx: ExtensionContext, initialTaskId?: string) => {
 		if (!ctx.hasUI) return;
 		if (ctx.mode !== "tui") {
 			ctx.ui.notify("The agents overlay requires TUI mode.", "warning");
@@ -2440,6 +2441,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 					theme,
 					rows: () => Math.max(0, tui.terminal.rows),
 					store,
+					initialTaskId,
 					sessionId: ctx.sessionManager.getSessionId() ?? "",
 					presence: {
 						profile: agentHome,
@@ -2565,7 +2567,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 	// lists every task; the above-editor widget keeps its row budget. Only the
 	// header row is the clickable collapse control, exactly like Todos; a click
 	// on an agent row below it opens /qs:agents.
-	const agentsCard = (tui: TUI, theme: Parameters<typeof renderAgentsCard>[1], rail: boolean): Component & { dispose(): void; digest(): string; surface?: "panel"; summary?(): ReturnType<typeof agentsSummary>; alert?(width: number): string[]; open?(): void } => {
+	const agentsCard = (tui: TUI, theme: Parameters<typeof renderAgentsCard>[1], rail: boolean): Component & PanelAgentSource & { dispose(): void; digest(): string; surface?: "panel"; summary?(): ReturnType<typeof agentsSummary>; alert?(width: number): string[]; open?(): void } => {
 		let hovered = false;
 		let hoveredRow: number | undefined;
 		let headerRow = 0;
@@ -2628,6 +2630,9 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 			},
 		});
 		return {
+			// The panel reads the same retained rows as the widget, but opens a specific task.
+			panelAgents: () => widgetTasks(visibleTasks(), deps.now()),
+			openAgent: async (id) => { if (widgetCtx) await openOverlay(widgetCtx, id); },
 			// The mobile work row folds this section; a tap on it opens /qs:agents.
 			...(rail ? { open: () => { if (widgetCtx) void openOverlay(widgetCtx); } } : {}),
 			// The panel editor draws the alert above its rule while the IDE chrome

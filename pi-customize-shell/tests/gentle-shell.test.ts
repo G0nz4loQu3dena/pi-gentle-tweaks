@@ -8578,6 +8578,35 @@ for (const mode of ["regular", "fullscreen"]) {
 	});
 }
 
+for (const shell of ["off", "on"]) test(`Shell ${shell} preserves live agent capabilities through the panel adapter`, async t => {
+ const { pi, handlers, commands } = fakePi();
+ gentleShell(pi, { GENTLE_PI_SHELL: shell });
+ const { ctx, ui } = fakeContext();
+ await fire(handlers, "session_start", ctx);
+ const tui = { terminal: { rows: 40, columns: 120 }, requestRender() {} } as unknown as TUI;
+ if (shell === "on") {
+  const footer = (ui.footerFactory as Function)(tui, plainTheme, { getGitBranch: () => "main", getExtensionStatuses: () => new Map(), getAvailableProviderCount: () => 1, onBranchChange: () => () => {} });
+  t.after(() => footer.dispose());
+ }
+ const opened: string[] = [];
+ const rail = {
+  render: () => ["▾ AGENTS", "  legacy rail"], invalidate() {},
+  panelAgents: () => [{ id: "one", agent: "Writer", model: "model-one", status: "running", lastStep: "Reading" }, { id: "two", agent: "Verifier", model: "model-two", status: "completed", lastStep: "Done" }],
+  openAgent: async (id: string) => { opened.push(id); },
+ };
+ sidebarState(tui).parts.set("agents", rail);
+ let view: any;
+ ctx.ui.custom = ((factory: Function) => new Promise(resolve => { view = factory(tui, plainTheme, fakeKeybindings, resolve); })) as typeof ctx.ui.custom;
+ const pending = commands.get("qs:panel")!.handler("", ctx);
+ assert.match(view.render(120).map(stripAnsi).join("\n"), /Writer · model-one · running · Reading[\s\S]*Verifier · model-two · completed · Done/);
+ view.handleInput("\x1b[B"); view.render(120); view.handleInput("\r");
+ await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+ assert.deepEqual(opened, ["two"]);
+ assert.match(view.render(120).map(stripAnsi).join("\n"), /› Verifier/);
+ view.handleInput("\x1b"); await pending;
+ await fire(handlers, "session_shutdown", ctx);
+});
+
 test("Shell on registers the panel once", () => {
 	const { pi, commandRegistrations, commands } = fakePi();
 	gentleShell(pi, {});

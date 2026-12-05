@@ -1,11 +1,17 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, type TUI, type TuiMouseEvent } from "@earendil-works/pi-tui";
-import { panelSheetBackHit, renderPanelSheet, type PanelTheme } from "./shell-panel.ts";
+import { panelSheetBackHit, renderPanelSheet, renderPanelHeader, renderPanelRow, type PanelTheme } from "./shell-panel.ts";
 import { withOverlayRepaint } from "./overlay-repaint.ts";
 import { renderPanelReviews, renderReviewDetail, type PanelReviews } from "./panel-review.ts";
-import { stripAnsi } from "./terminal-theme.ts";
+import { sanitizeTerminalText, stripAnsi } from "./terminal-theme.ts";
 
-type PanelParts = ReadonlyMap<string, { render(width: number): string[] }>;
+export interface PanelAgent { id: string; agent: string; model?: string; status?: string; lastStep?: string }
+/** Optional capabilities supplied by the existing Agents owner, never a copied store. */
+export interface PanelAgentSource {
+	panelAgents?(): readonly PanelAgent[];
+	openAgent?(id: string): Promise<void>;
+}
+type PanelParts = ReadonlyMap<string, { render(width: number): string[] } & PanelAgentSource>;
 /** Work row, editor rule, input, closing row, status bar and a spare. */
 const SHEET_RESERVED_ROWS = 6;
 
@@ -37,6 +43,20 @@ export function createPanelSheet(
 				let detail = false;
 				let overviewScroll = 0;
 				let active = true;
+				let focus: "agents" | "review" | undefined;
+				let selectedAgent: string | undefined;
+				let agents: readonly PanelAgent[] = [];
+				let agentSource: PanelAgentSource | undefined;
+				let openingAgent = false;
+				let revealSelection = false;
+				let hits: Array<{ y: number; id: string }> = [];
+				const openAgent = () => {
+					if (!selectedAgent || !agentSource?.openAgent || openingAgent) return;
+					openingAgent = true;
+					void agentSource.openAgent(selectedAgent).catch(() => {
+						if (active) ctx.ui.notify("Agent view is not available.", "warning");
+					}).finally(() => { openingAgent = false; if (active) tui.requestRender(); });
+				};
 				const back = () => {
 					if (detail) { detail = false; scrollTop = overviewScroll; tui.requestRender(); }
 					else { active = false; close(null); }
@@ -52,6 +72,16 @@ export function createPanelSheet(
 						const host = hostTui?.() ?? tui;
 						const rows = Math.max(4, (host.terminal?.rows ?? 24) - SHEET_RESERVED_ROWS);
 						const parts = new Map(readParts(host, theme));
+						agentSource = parts.get("agents");
+						agents = agentSource?.panelAgents?.() ?? [];
+						if (!agents.some(agent => agent.id === selectedAgent)) selectedAgent = agents[0]?.id;
+						focus ??= agents.length ? "agents" : "review";
+						if (!agents.length) focus = "review";
+						if (agents.length && !detail) parts.set("agents", { render: w => [
+							renderPanelHeader(theme, w, { title: focus === "agents" ? "Agents" : "Agents · Tab to focus", open: true }),
+							...agents.map(agent => renderPanelRow(w, theme.fg(focus === "agents" && agent.id === selectedAgent ? "accent" : "text", sanitizeTerminalText(`${focus === "agents" && agent.id === selectedAgent ? "›" : " "} ${[agent.agent, agent.model, agent.status, agent.lastStep].filter(Boolean).join(" · ")}`)))),
+							renderPanelRow(w, theme.fg("muted", "Tab section · ↑↓ select · Enter open · Esc back")),
+						] });
 						if (loadReviews) {
 							if (detail && reviews.reviews[selected]) {
 								parts.clear();
@@ -68,21 +98,52 @@ export function createPanelSheet(
 									// read-only inventory loads (and after it has loaded).
 									const live = start < 0 ? [] : lines.slice(start + 1, next < 0 ? lines.length : next)
 										.filter(line => stripAnsi(line).trim() && !stripAnsi(line).includes("No review reported."));
-									const reviewRows = renderPanelReviews(reviews, theme, w, selected);
+									const reviewRows = renderPanelReviews(reviews, theme, w, focus === "review" ? selected : -1, agents.length > 0);
 									return [...lines.slice(0, at), ...reviewRows.slice(0, 2), ...live, ...reviewRows.slice(2), "", ...lines.slice(start < 0 ? at : next < 0 ? lines.length : next)];
 								} });
 							}
 						}
-						const sheet = renderPanelSheet(parts, theme, width, { rows, scrollTop, backHovered });
+						let sheet = renderPanelSheet(parts, theme, width, { rows, scrollTop, backHovered });
+						if (revealSelection && !detail) {
+							const footerRows = focus === "review" ? parts.get("footer")?.render(width - 2) ?? [] : [];
+							const target = focus === "agents"
+								? sheet.rows.find(row => row.part === "agents" && row.row === agents.findIndex(agent => agent.id === selectedAgent) + 1)
+								: sheet.rows.find(row => row.part === "footer" && stripAnsi(footerRows[row.row] ?? "").trim().startsWith("› "));
+							if (target) {
+								if (target.y < scrollTop) scrollTop = target.y;
+								else if (target.y >= scrollTop + rows - 2) scrollTop = target.y - rows + 3;
+								scrollTop = Math.min(sheet.maxScroll, Math.max(0, scrollTop));
+								sheet = renderPanelSheet(parts, theme, width, { rows, scrollTop, backHovered });
+							}
+							revealSelection = false;
+						}
 						maxScroll = sheet.maxScroll;
 						scrollTop = Math.min(scrollTop, maxScroll);
+						hits = detail ? [] : sheet.rows.filter(row => row.part === "agents" && row.row > 0 && row.row <= agents.length)
+							.map(row => ({ y: row.y + 1 - scrollTop, id: agents[row.row - 1]!.id }))
+							.filter(hit => hit.y > 0 && hit.y < rows && (scrollTop === maxScroll || hit.y < rows - 1));
 						return sheet.lines;
 					},
 					handleInput(data: string) {
+						if (openingAgent) return;
 						if (matchesKey(data, Key.escape) || data === "q") { back(); return; }
-						if (loadReviews && !detail && reviews.reviews.length) {
-							if (data === "\t") { selected = (selected + 1) % reviews.reviews.length; tui.requestRender(); return; }
-							if (matchesKey(data, Key.enter)) { detail = true; overviewScroll = scrollTop; scrollTop = 0; tui.requestRender(); return; }
+						if (!detail) {
+							if (data === "\t") {
+								if (agents.length) focus = focus === "agents" ? "review" : "agents";
+								else if (reviews.reviews.length) selected = (selected + 1) % reviews.reviews.length;
+								revealSelection = true; tui.requestRender(); return;
+							}
+							const delta = matchesKey(data, Key.down) || data === "j" ? 1 : matchesKey(data, Key.up) || data === "k" ? -1 : 0;
+							if (delta && (focus === "agents" ? agents.length : reviews.reviews.length)) {
+								if (focus === "agents") selectedAgent = agents[Math.max(0, Math.min(agents.length - 1, agents.findIndex(agent => agent.id === selectedAgent) + delta))]!.id;
+								else selected = Math.max(0, Math.min(reviews.reviews.length - 1, selected + delta));
+								revealSelection = true; tui.requestRender(); return;
+							}
+							if (matchesKey(data, Key.enter)) {
+								if (focus === "agents") openAgent();
+								else if (reviews.reviews[selected]) { detail = true; overviewScroll = scrollTop; scrollTop = 0; tui.requestRender(); }
+								return;
+							}
 						}
 						if (matchesKey(data, Key.down) || data === "j") scrollTop = Math.min(maxScroll, scrollTop + 1);
 						else if (matchesKey(data, Key.up) || data === "k") scrollTop = Math.max(0, scrollTop - 1);
@@ -94,6 +155,10 @@ export function createPanelSheet(
 						const onBack = panelSheetBackHit(sheetWidth || event.width, event.x, event.y);
 						if (event.type === "move" && onBack !== backHovered) { backHovered = onBack; return { handled: true, render: true }; }
 						if (event.type === "click" && event.button === "left" && onBack) { back(); return { handled: true, render: true }; }
+						if (!openingAgent && !detail && event.type === "click" && event.button === "left" && event.width === sheetWidth && event.x >= 1 && event.x < sheetWidth - 1) {
+							const hit = hits.find(hit => hit.y === event.y);
+							if (hit) { focus = "agents"; selectedAgent = hit.id; openAgent(); return { handled: true, render: true }; }
+						}
 						if (event.type === "wheel") {
 							scrollTop = Math.max(0, Math.min(maxScroll, scrollTop + Math.sign(event.wheelDelta ?? 0)));
 							return { handled: true, render: true };

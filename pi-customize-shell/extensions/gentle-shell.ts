@@ -2398,10 +2398,10 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 	// The rail's sections as a full-width sheet: /qs:panel, or a tap on the mobile work row.
 	const openPanelSheet = createPanelSheet((host) => {
 		const state = sidebarState(host);
-		return new Map([...state.parts].filter(([key]) => key !== "todo" || state.visibility?.todo !== false).map(([key, rail]) => [key, { render: (width: number) => [...rail.render(width)] }]));
+		return new Map([...state.parts].filter(([key]) => key !== "todo" || state.visibility?.todo !== false));
 	}, () => sidebarTui, ctx => loadPanelReviews(pi, ctx));
 	pi.registerCommand(PANEL_COMMAND_NAME, {
-		description: "Show activity and status. Review is read-only: Enter opens, Tab selects, Esc returns or closes.",
+		description: "Show activity and status. Tab switches Agents/Review; ↑↓ selects; Enter or agent click opens; Esc returns or closes. Review is read-only.",
 		handler: async (_args, ctx) => openPanelSheet(ctx),
 	});
 	const openUsage = (ctx: ExtensionContext) =>

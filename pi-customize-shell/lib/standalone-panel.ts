@@ -48,7 +48,7 @@ export function registerStandalonePanel(pi: ExtensionAPI, now: () => number): vo
 		// Read mounted live renderers, never copy Todo or Agents' private stores.
 		for (const [key, title] of [["todo", "Todos"], ["agents", "Agents"]] as const) {
 			const live = parts.get(key);
-			parts.set(key, { render: (width) => {
+			parts.set(key, { ...live, render: (width) => {
 				const rows = live?.render(width) ?? [];
 				return rows.length ? rows : section(title, "No active items or source unavailable.", width, theme);
 			}, invalidate() {} });
@@ -71,7 +71,7 @@ export function registerStandalonePanel(pi: ExtensionAPI, now: () => number): vo
 		return parts;
 	}, undefined, ctx => loadPanelReviews(pi, ctx));
 	pi.registerCommand("qs:panel", {
-		description: "Show activity and status. Review is read-only: Enter opens, Tab selects, Esc returns or closes.",
+		description: "Show activity and status. Tab switches Agents/Review; ↑↓ selects; Enter or agent click opens; Esc returns or closes. Review is read-only.",
 		handler: async (_args, ctx) => {
 			if (!ctx.hasUI) return;
 			const id = ctx.sessionManager.getSessionId();

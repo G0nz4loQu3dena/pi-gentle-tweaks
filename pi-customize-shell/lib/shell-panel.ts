@@ -120,6 +120,8 @@ export interface PanelSheet {
 	lines: string[];
 	/** The largest useful scrollTop for this content and height. */
 	maxScroll: number;
+	/** Content coordinates before viewport scrolling, keyed by part and local row. */
+	rows: Array<{ part: string; row: number; y: number }>;
 }
 
 const SHEET_ORDER = ["todo", "jobs", "agents", "footer", "review-detail"] as const;
@@ -142,6 +144,7 @@ export function renderPanelSheet(parts: ReadonlyMap<string, { render(width: numb
 	const inner = Math.max(0, target - 2);
 	const title = ` ${fitPanelLine(`${theme.fg("accent", "✿")} ${theme.fg("text", theme.bold ? theme.bold("Panel") : "Panel")}`, paintHoverable(theme, SHEET_BACK, view.backHovered ?? false, "muted"), inner)} `;
 	const content: string[] = [];
+	const rows: PanelSheet["rows"] = [];
 	let activity = false;
 	for (const key of SHEET_ORDER) {
 		const lines = [...(parts.get(key)?.render(inner) ?? [])];
@@ -151,6 +154,7 @@ export function renderPanelSheet(parts: ReadonlyMap<string, { render(width: numb
 			content.push(` ${fitPanelLine(theme.fg("muted", key === "footer" ? "STATUS" : "ACTIVITY"), "", inner)} `);
 		}
 		if (key !== "footer" && key !== "review-detail") activity = true;
+		lines.forEach((_, row) => rows.push({ part: key, row, y: content.length + 1 + row }));
 		content.push(" ".repeat(target), ...lines.map((line) => ` ${line}${" ".repeat(Math.max(0, inner - visibleWidth(line)))} `));
 	}
 	const viewport = Math.max(1, Math.floor(view.rows) - 1);
@@ -164,5 +168,5 @@ export function renderPanelSheet(parts: ReadonlyMap<string, { render(width: numb
 		shown.push(` ${fitPanelLine(`${theme.fg("accent", "↓")} ${theme.fg("muted", `${remaining} more · scroll`)}`, "", inner)} `);
 	}
 	while (shown.length < viewport) shown.push(fitPanelLine("", "", target));
-	return { lines: paintPanelSurface(theme, [title, ...shown]), maxScroll };
+	return { lines: paintPanelSurface(theme, [title, ...shown]), maxScroll, rows };
 }

@@ -4923,6 +4923,36 @@ test("a task-mode child's dialog reaches the host UI and the answer goes back to
 	assert.deepEqual(await answerThroughUi(undefined, { id: "u5", method: "select", title: "x" }, {}), { cancelled: true });
 });
 
+test("panel agent source opens the requested task with the existing live AgentsView and returns on Esc", async () => {
+ const h = fakePi(), runtime = deps();
+ gentleAgents(h.pi, {}, runtime.deps);
+ const tui = { terminal: { rows: 30, columns: 120 }, requestRender() {} } as unknown as TUI;
+ const { ctx, widgetComponent, overlays, customCompletions } = fakeContext(tui, undefined, undefined, tui);
+ await h.fire("session_start", ctx);
+ for (const label of ["first", "second"]) {
+  await h.tools.get("subagent_run")!.execute(label, { agent: "explore", task: label, mode: "background" }, undefined, undefined, ctx);
+  await tick();
+ }
+ runtime.children[1].emit({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "Selected second task activity" } });
+ await tick();
+ const widget = widgetComponent() as Component & { dispose?(): void };
+ const rail = sidebarState(tui).parts.get("agents")! as typeof widget & { panelAgents(): TaskRecord[]; openAgent(id: string): Promise<void> };
+ const tasks = rail.panelAgents();
+ assert.equal(tasks.length, 2);
+ const second = tasks[1];
+ const opened = rail.openAgent(second.id);
+ const view = overlays.at(-1)!;
+ const lines = view.render(120).map(stripAnsi);
+ assert.match(lines[1], new RegExp(second.model.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+ assert.doesNotMatch(lines[1], /Subagent/, "requested task opens directly in thread mode, not the task directory");
+ assert.match(lines.join("\n"), /Selected second task activity/);
+ view.handleInput("\x1b"); await opened;
+ assert.deepEqual(customCompletions, [null]);
+ assert.deepEqual(runtime.children.map(child => child.killed), [[], []], "opening and returning do not change how children run");
+ widget?.dispose?.();
+ await h.fire("session_shutdown", ctx);
+});
+
 test("AgentsView production composition observes each pointer event once and accepts only left clicks", async () => {
 	const { pi, tools, fire, commands } = fakePi();
 	const harness = deps();

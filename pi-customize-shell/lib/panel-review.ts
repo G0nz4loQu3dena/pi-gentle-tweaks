@@ -60,7 +60,7 @@ export function loadPanelReviews(pi: ExtensionAPI, ctx: ExtensionContext): Promi
  }));
 }
 
-export function renderPanelReviews(data: PanelReviews, theme: PanelTheme, width: number, selected: number): string[] {
+export function renderPanelReviews(data: PanelReviews, theme: PanelTheme, width: number, selected: number, sectionNavigation = false): string[] {
  const row = (s: string, muted = false) => renderPanelRow(width, theme.fg(muted ? "muted" : "text", sanitizeTerminalText(s)));
  return [renderPanelHeader(theme, width, { title: "Review", open: true }),
   row(`Automatic review: ${data.mode ?? "not available"}`, !data.mode),
@@ -69,7 +69,7 @@ export function renderPanelReviews(data: PanelReviews, theme: PanelTheme, width:
   ...(data.unavailable ? [row("Not available in this view.", true)] : []),
   ...(!data.loading && !data.reviews.length ? [row("No reviews yet.", true)] : []),
   ...data.reviews.flatMap((review, i) => [row(`${i === selected ? "›" : " "} ${review.target} · ${review.outcome} · ${review.time ?? "Time unavailable"}`)]),
-  ...(data.reviews.length ? [row("Enter open review · Tab next review · Esc back", true)] : []),
+  ...(data.reviews.length ? [row(sectionNavigation ? "Tab section · ↑↓ select · Enter open review · Esc back" : "Enter open review · Tab next review · Esc back", true)] : []),
  ];
 }
 export function renderReviewDetail(review: PanelReview, theme: PanelTheme, width: number): string[] {

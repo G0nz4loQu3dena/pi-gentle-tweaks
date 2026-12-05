@@ -31,6 +31,8 @@ export interface AgentsViewDeps {
 	rows: number | (() => number);
 	store: TaskStore;
 	sessionId?: string;
+	/** Open from the panel at this task, with Escape returning directly to it. */
+	initialTaskId?: string;
 	presence?: { profile: string; target?: Readonly<Target> };
 	now(): number;
 	onCancel(task: TaskRecord): void;
@@ -298,7 +300,9 @@ export class AgentsView {
 			onLeave: () => this.clearHoveredControl("mode"),
 			onClick: (event) => this.clickMode(event),
 		});
+		this.selectedId = deps.initialTaskId ? `task:${deps.initialTaskId}` : undefined;
 		this.refreshTasks();
+		if (deps.initialTaskId && this.selectedTask()) this.narrowView = "details";
 		this.unsubscribeSummary = deps.store.subscribeSummary(() => {
 			this.clearFooterLayout();
 			this.refreshTasks();
@@ -330,7 +334,7 @@ export class AgentsView {
 	handleInput(data: string): void {
 		if (this.closed) return;
 		if (data === "q") return this.close();
-		if (matchesKey(data, Key.escape)) return this.back();
+		if (matchesKey(data, Key.escape)) return this.deps.initialTaskId ? this.close() : this.back();
 		if (data === "F" && !this.isNarrow()) {
 			this.setNarrowView(this.narrowView === "list" ? "details" : "list");
 			return;
