@@ -3281,7 +3281,7 @@ test("models screen leave untouched removes a stale profile orchestrator and kee
 		if (visits === 1) {
 			chooseOrchestrator(panel);
 			chooseModel(panel, "leave untouched");
-			assert.match(readDetail(panel, "Orchestrator"), /Model\s+leave untouched/);
+			assert.match(readDetail(panel, "Orchestrator"), /Model\s+openai\/alpha · session model \(not pinned\)/);
 			panel.handleInput("\x13");
 			return;
 		}
@@ -3402,7 +3402,7 @@ test("models screen Save preserves an absent orchestrator and sibling profiles",
 	fixture.onInput((panel) => {
 		visits += 1;
 		if (visits === 1) {
-			assert.match(readDetail(panel, "Orchestrator"), /Model\s+leave untouched/);
+			assert.match(readDetail(panel, "Orchestrator"), /Model\s+openai\/alpha · session model \(not pinned\)/);
 			chooseAgent(panel, "worker");
 			chooseModel(panel, "alpha");
 			panel.handleInput("\x13");
@@ -3466,7 +3466,7 @@ test("qs:profiles seeds the profiles store when it is missing", async (t) => {
 		visits += 1;
 		if (visits === 1) {
 			assert.equal(shownProfile(panel), "current");
-			assert.match(readDetail(panel, "Orchestrator"), /Model\s+leave untouched/, "the seed captures agent routing only");
+			assert.match(readDetail(panel, "Orchestrator"), /Model\s+Session model \(not pinned\)/, "the seed captures agent routing only");
 		}
 		panel.handleInput("\x1b");
 	});

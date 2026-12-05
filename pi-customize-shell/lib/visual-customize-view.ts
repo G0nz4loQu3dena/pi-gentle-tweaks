@@ -1,6 +1,7 @@
 import { sanitizeTerminalText } from "./terminal-theme.ts";
 import { decodeKittyPrintable, isKeyRelease, matchesKey, Key, sliceByColumn, truncateToWidth, visibleWidth, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
 import type { VisualProfile } from "./visual-profiles.ts";
+import { panelFooterGap } from "./panel-footer.ts";
 import { CARD_PADDING, renderPaletteCard, renderPaletteSelection } from "./command-palette.ts";
 import { stripAnsi } from "./terminal-theme.ts";
 import { paintHoverable } from "./shell-hover.ts";
@@ -647,11 +648,13 @@ export class VisualCustomizeView {
 		const previewLines = height >= 18 ? 6 : height >= 11 ? 3 : height >= 8 ? 1 : 0;
 		const showHeading = height >= 6;
 		const showTopGap = height >= 12;
-		const showBottomGap = height >= 9;
+		const entries = this.lineEntries(rows);
+		const requiredRows = navOnly ? this.categories.length : Math.max(entries.length, leftWidth ? this.categories.length : 0);
+		const footerRoom = height - 2 - (1 + Number(showHeading) * 2 + Number(showTopGap)) - previewLines;
+		const showBottomGap = showHeading && panelFooterGap(footerRoom, requiredRows, 0) === 1;
 		const chrome = 1 + Number(showHeading) * 2 + Number(showTopGap) + Number(showBottomGap);
 		const contentHeight = Math.max(1, height - 2 - chrome - previewLines);
 		this.selected = Math.min(this.controls.get(category) ?? 0, Math.max(0, rows.length - 1));
-		const entries = this.lineEntries(rows);
 		const line = this.lineOf(entries, this.selected);
 		const focusedSetting = this.pane === "controls" && entries[line]?.setting ? rows[this.selected]?.choice : undefined;
 		const position = navOnly ? this.categoryIndex : line;
@@ -805,6 +808,7 @@ export class VisualCustomizeView {
 		const free = Math.max(0, capacity - lines.length - tail.length - 1);
 		lines.push(...details.slice(0, free).map(line => this.options.theme.fg("text", line)));
 		for (const line of tail) if (lines.length < capacity) lines.push(this.options.theme.fg(line.startsWith("Error:") ? "error" : "accent", line));
+		if (panelFooterGap(capacity, lines.length, 1)) lines.push("");
 		if (lines.length < capacity) lines.push(this.options.theme.fg("muted", footer));
 		const frame = this.detailFrame(lines, width, height);
 		return this.installPointerFrame(frame, { width, height: frame.length, available: height, profile: true, category: this.categories[this.categoryIndex] ?? "Settings", rows: [], hits: hits.filter(hit => hit.y < frame.length - 1) });

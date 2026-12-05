@@ -21,7 +21,7 @@ function render(inputs: string[] = [], width = 100, options: object = {}) {
 
 test("effective routing detail explains untouched, pinned and inherited models", t => {
 	const sessionModel = "anthropic/claude-opus-5-5";
-	const explanation = "The profile does not pin an orchestrator model; this session keeps the model selected in Pi (ctrl+l / model selector). Press enter to pin one.";
+	const explanation = "Not pinned: uses the model selected in Pi · enter to pin";
 	const screen = (config = {}, inputs: string[] = [], width = 120, rows = 40) => __testing.routingTablePanel(
 		config, [], ["worker", "review-refuter"], width, theme, rows, inputs, [], [],
 		{ sessionModel, sessionThinking: "medium", agentModelContext: {
@@ -29,7 +29,7 @@ test("effective routing detail explains untouched, pinned and inherited models",
 		} },
 	).map(stripAnsi);
 	const untouched = screen();
-	assert.match(untouched.join("\n"), /current session model: anthropic\/claude-opus-5-5/);
+	assert.match(untouched.join("\n"), /Model\s+anthropic\/claude-opus-5-5 · session model \(not pinned\)/);
 	assert.match(untouched.join("\n"), /Effort\s+medium/);
 	assert.ok(untouched.map(line => line.split("│").at(-2)?.trim() ?? "").join(" ").replace(/\s+/g, " ").includes(explanation));
 	t.diagnostic(`S2 Orchestrator 120 cols\n${untouched.join("\n")}`);

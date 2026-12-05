@@ -2,12 +2,14 @@ import { Key, matchesKey, truncateToWidth, visibleWidth, type TuiMouseEvent, typ
 import { renderUsagePanel, type ActiveProvider, type UsagePanelScope, type UsageSourceRegistry, type UsageStore, type UsageTheme } from "./shell-usage.ts";
 import type { GaugePaint } from "./shell-gauge.ts";
 import { paintHoverable } from "./shell-hover.ts";
+import { panelFooterGap } from "./panel-footer.ts";
 
 // Gentle Shell subscriptions overlay: a framed panel over the usage store.
 // It reads the store on every render, so a refresh only needs to record.
 
 export interface UsageViewDeps {
 	theme: UsageTheme;
+	rows?(): number;
 	now(): number;
 	active(): ActiveProvider | undefined;
 	// Optional: lets the panel resolve the pending note of a provider whose
@@ -113,6 +115,8 @@ export class UsageView {
 		const body = renderUsagePanel(this.store.all(), theme, inner - 2, this.deps.now(), this.deps.active(), this.deps.registry?.(), this.deps.scope?.(), this.deps.gauge?.()).map(
 			(line) => `${theme.fg(FRAME_ROLE, "│")} ${fit(line, inner - 2)} ${theme.fg(FRAME_ROLE, "│")}`,
 		);
+		const gap = panelFooterGap((this.deps.rows?.() ?? Infinity) - 2, body.length, 1);
+		if (gap) body.push(`${theme.fg(FRAME_ROLE, "│")} ${fit("", inner - 2)} ${theme.fg(FRAME_ROLE, "│")}`);
 		const hints = KEYS.map(([key, label]) => ({ key, label, text: `${key} ${label}`, action: (key === "r" ? "refresh" : "close") as HintAction }));
 		// The hovered hint paints entirely in the shared hover role (key and
 		// label together, one color) instead of its ordinary two-role split --

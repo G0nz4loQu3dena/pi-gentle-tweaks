@@ -5020,17 +5020,20 @@ test("AgentsView production footer uses rendered bounds and invalidates them bef
 		for (let index = 0; index < 12; index += 1) store.apply(selected.id, { type: TASK_EVENT.TEXT, text: `line ${index}\n` }, 2000 + index);
 
 		const buttons = (lines: string[], label: string) => {
-			const footer = lines.at(-2) ?? "";
+			const y = lines.findIndex(line => line.includes(label));
+			const footer = lines[y] ?? "";
 			const start = footer.indexOf(label);
 			assert.ok(start > 0, `the roomy footer exposes ${label}`);
-			return { x: visibleWidth(footer.slice(0, start)), y: lines.length - 2 };
+			return { x: visibleWidth(footer.slice(0, start)), y };
 		};
 		let lines = overlay.render(160).map(stripAnsi);
 		let follow = buttons(lines, "[ Follow ]");
 		let open = buttons(lines, "[ Open session ]");
 		assert.match(lines[1] ?? "", /寿司/, "a unicode task remains inside the body, not the header or footer");
-		assert.match(lines[follow.y] ?? "", /s Stop selected.*a all sessions/, "the existing stop and scope shortcuts remain beside the footer buttons");
-		assert.match(overlay.render(59).map(stripAnsi).at(-2) ?? "", /\[Scope\]/, "the narrow list keeps mouse-accessible scope controls");
+		assert.match(lines[follow.y + 2] ?? "", /s Stop selected.*a all sessions/, "the existing stop and scope shortcuts remain below the footer buttons");
+		assert.match(lines[follow.y - 1] ?? "", /^│\s+│$/, "body/action gap");
+		assert.match(lines[follow.y + 1] ?? "", /^│\s+│$/, "action/hint gap");
+		assert.ok(buttons(overlay.render(59).map(stripAnsi), "[Scope]").y > 0, "the narrow list keeps mouse-accessible scope controls");
 		lines = overlay.render(160).map(stripAnsi);
 		follow = buttons(lines, "[ Follow ]");
 		open = buttons(lines, "[ Open session ]");

@@ -35,7 +35,8 @@ test("UsageView frames the panel, keeps every line at width, and shows the empty
 	const plain = lines.map(stripAnsi);
 	assert.match(plain[1], /^│ openai-codex · pro · updated just now +│$/);
 	assert.match(plain[2], /^│ {3}codex week +[▰▱]{16} +40% · resets in 2h 0m +│$/);
-	assert.match(plain[3], /r refresh .* esc close/);
+	assert.match(plain.at(-2) ?? "", /r refresh .* esc close/);
+	assert.match(plain.at(-3) ?? "", /^│\s+│$/, "footer is separated without dropping provider rows");
 });
 
 test("UsageView refetches on r and closes on escape or q", async () => {

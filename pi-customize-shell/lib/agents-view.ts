@@ -1,4 +1,6 @@
 import { Key, matchesKey, truncateToWidth, visibleWidth, type Component, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
+import { panelFooterGap } from "./panel-footer.ts";
+import { stripAnsi } from "./terminal-theme.ts";
 import { measureAgentsViewLayout, type AgentsViewLayout } from "./agents-view-layout.ts";
 import { HOVER_ROLE, paintHoverable } from "./shell-hover.ts";
 import { emptyThread, isFinished, TASK_STATUS, type TaskRecord, type TaskStore, type TaskThread, type ThreadItem } from "./agents-protocol.ts";
@@ -437,15 +439,29 @@ export class AgentsView {
 		const top = theme.fg(ROLE.FRAME, "╭─ ") + theme.fg(ROLE.TITLE, title) + theme.fg(ROLE.FRAME, ` ${rule(inner - visibleWidth(title) - 3 - controlsWidth)}`) + mode + close + theme.fg(ROLE.FRAME, "╮");
 		const detail = layout.mode === "panes" || this.narrowView === "details" ? this.threadWindow(layout.bodyRows, layout.threadWidth) : [];
 		const body: string[] = [];
+		let contentRows = 0;
 		for (let row = 0; row < layout.bodyRows; row += 1) {
-			if (layout.mode === "panes") body.push(`${theme.fg(ROLE.FRAME, "│")} ${fit(this.taskLine(row), layout.listWidth)} ${theme.fg(ROLE.FRAME, "│")} ${fit(detail[row] ?? "", layout.threadWidth)}${theme.fg(ROLE.FRAME, "│")}`);
-			else body.push(`${theme.fg(ROLE.FRAME, "│")} ${fit(this.narrowView === "list" ? this.taskLine(row) : detail[row] ?? "", layout.listWidth)} ${theme.fg(ROLE.FRAME, "│")}`);
+			const task = layout.mode === "panes" || this.narrowView === "list" ? this.taskLine(row) : "";
+			const info = detail[row] ?? "";
+			// Measure the content, not frame glyphs: a thread containing a literal │ is not blank.
+			if (stripAnsi(task).trim() || stripAnsi(info).trim()) contentRows = row + 1;
+			if (layout.mode === "panes") body.push(`${theme.fg(ROLE.FRAME, "│")} ${fit(task, layout.listWidth)} ${theme.fg(ROLE.FRAME, "│")} ${fit(info, layout.threadWidth)}${theme.fg(ROLE.FRAME, "│")}`);
+			else body.push(`${theme.fg(ROLE.FRAME, "│")} ${fit(this.narrowView === "list" ? task : info, layout.listWidth)} ${theme.fg(ROLE.FRAME, "│")}`);
 		}
 		const keyHints = this.selectedRow()?.kind === "heading" ? [["←/→", "group"] as const, ...this.keys(layout.mode === "narrow")] : this.keys(layout.mode === "narrow");
 		const keys = keyHints.map(([key, label]) => `${theme.fg(ROLE.KEY, key)} ${theme.fg(ROLE.KEY_TEXT, label)}`).join("   ");
-		const footer = this.footer(keys, inner - 2);
+		// Only reclaim blank tail rows: never hide a task or thread line for chrome.
+		const separated = panelFooterGap(body.length + 1, contentRows, 2, 2) === 1;
+		const footer = this.footer(keys, inner - 2, separated);
 		const keysLine = `${theme.fg(ROLE.FRAME, "│")} ${fit(footer, inner - 2)} ${theme.fg(ROLE.FRAME, "│")}`;
-		return [top, ...body, keysLine, theme.fg(ROLE.FRAME, `╰${rule(inner)}╯`)];
+		const bottom = theme.fg(ROLE.FRAME, `╰${rule(inner)}╯`);
+		if (separated) {
+			const empty = `${theme.fg(ROLE.FRAME, "│")} ${fit("", inner - 2)} ${theme.fg(ROLE.FRAME, "│")}`;
+			this.pointerLayout.bodyRows -= 3;
+			this.pointerLayout.footerY! -= 2;
+			return [top, ...body.slice(0, -3), empty, keysLine, empty, `${theme.fg(ROLE.FRAME, "│")} ${fit(keys, inner - 2)} ${theme.fg(ROLE.FRAME, "│")}`, bottom];
+		}
+		return [top, ...body, keysLine, bottom];
 	}
 
 	invalidate(): void {
@@ -794,7 +810,7 @@ export class AgentsView {
 		this.pointerScope.invalidate();
 	}
 
-	private footer(keys: string, width: number): string {
+	private footer(keys: string, width: number, separated = false): string {
 		const task = this.actionableTask();
 		const controls = [
 			{ label: FOLLOW_BUTTON, short: "Follow", region: this.followRegion, enabled: Boolean(task) },
@@ -824,7 +840,7 @@ export class AgentsView {
 			more.render(1);
 			actions.push({ x: 2 + width - 1, width: 1, region: more });
 			text = fit(text, width - 1) + ">";
-		} else if (visibleWidth(text) + 1 < width) text += " " + truncateToWidth(keys, width - visibleWidth(text) - 1, "…");
+		} else if (!separated && visibleWidth(text) + 1 < width) text += " " + truncateToWidth(keys, width - visibleWidth(text) - 1, "…");
 		if (this.pointerLayout) this.pointerLayout.actions = actions;
 		return text;
 	}

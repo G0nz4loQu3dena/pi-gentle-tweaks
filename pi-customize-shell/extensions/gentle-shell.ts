@@ -2457,6 +2457,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 			(tui, theme, _keybindings, done) => {
 				const view = new UsageView(usage, {
 					theme,
+					rows: () => tui.terminal.rows,
 					now: () => deps.now(),
 					active: () => (ctx.model ? { provider: ctx.model.provider } : undefined),
 					registry: () => usageSources,

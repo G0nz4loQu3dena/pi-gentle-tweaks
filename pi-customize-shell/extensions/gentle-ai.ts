@@ -1,3 +1,4 @@
+import { panelFooterGap } from "../lib/panel-footer.ts";
 import { isEnvFilePath, matchesSensitivePathPattern, SSH_DIRECTORY_PATTERN } from "../lib/sensitive-paths.ts";
 import { emptyFallbacksFile, fallbacksFilePath, followProfileRename, readFallbacksFile, setChain, writeFallbacksFile, type FallbackStep } from "../lib/model-fallback-store.ts";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
@@ -4779,7 +4780,7 @@ class RoutingTablePanel implements OverlayComponent {
 		const value = this.modelValue(key);
 		if (this.draft[key]?.model) return value;
 		if (key === PROFILE_ORCHESTRATOR_KEY) return this.sessionModel
-			? `${value} → current session model: ${this.sessionModel}${this.sessionThinking ? ` · ${this.sessionThinking}` : ""}` : value;
+			? `${this.sessionModel} · session model (not pinned)` : "Session model (not pinned)";
 		if (isProviderReviewRole(key)) {
 			const resolved = reviewHostRelaySelection(key, this.draft).selection;
 			return resolved ? `${value} → ${resolved}` : value;
@@ -5578,10 +5579,10 @@ class RoutingTablePanel implements OverlayComponent {
 		const detailWidth = split ? inner - left - 5 : inner;
 		const detail: Array<{ text: string; action?: RoutingTableMouseAction }> = [];
 		const add = (text: string, tone: PanelTone = "text", action?: RoutingTableMouseAction) =>
-			detail.push({ text: this.renderText(text, tone), action });
+			detail.push({ text: this.renderText(truncateToWidth(sanitizeTerminalText(text), detailWidth, "…"), tone), action });
 		const field = (name: string, value: string, action?: RoutingTableMouseAction, edited = false) => {
-			const wrapped = wrapTextWithAnsi(sanitizeTerminalText(value), Math.max(1, detailWidth - 10));
-			wrapped.forEach((line, index) => detail.push({ text: this.renderText((index === 0 ? name : "").padEnd(10), "muted") + this.renderText(line, edited ? "edited" : "text"), action }));
+			const clipped = truncateToWidth(sanitizeTerminalText(value), Math.max(1, detailWidth - 10), "…");
+			detail.push({ text: this.renderText(name.padEnd(10), "muted") + this.renderText(clipped, edited ? "edited" : "text"), action });
 		};
 		const spacious = available >= (split ? 30 : 40);
 		add(agentLabel(key), "title");
@@ -5602,12 +5603,16 @@ class RoutingTablePanel implements OverlayComponent {
 		else chain.forEach((step, index) => add(`${index + 1}. ${step.model} · ${step.thinking ?? "inherit"}`, "text", { kind: "fallbacks", row: key }));
 		add("enter model · e effort · t tier · f fallback", "dim");
 		if (key === PROFILE_ORCHESTRATOR_KEY && !this.draft[key]?.model) {
-			for (const line of wrapTextWithAnsi("The profile does not pin an orchestrator model; this session keeps the model selected in Pi (ctrl+l / model selector). Press enter to pin one.", detailWidth)) add(line, "muted");
+			add("Not pinned: uses the model selected in Pi · enter to pin", "muted");
 		}
 
 		// Reserve the actions, keyboard hints and two feedback lines before
 		// allocating either pane. Short terminals scroll the list around focus.
-		const room = Math.max(0, available - lines.length - 5);
+		const groups = new Set(this.rows.map(row => this.agentGroup(row))).size;
+		const listRows = this.rows.length + groups * 2 - 1;
+		const bodyRows = split ? Math.max(listRows, detail.length) : listRows + 1 + detail.length;
+		const footerGap = panelFooterGap(available, lines.length + bodyRows, 5, 3);
+		const room = Math.max(0, available - lines.length - 5 - footerGap * 3);
 		const detailRoom = Math.min(detail.length, split ? room : Math.max(0, room - 4));
 		const details = detail.slice(0, detailRoom);
 		if (detail.length > detailRoom && detailRoom >= 6) {
@@ -5665,6 +5670,7 @@ class RoutingTablePanel implements OverlayComponent {
 		}
 		// A stable mouse target accompanies the key action at every useful width.
 		const allFast = "a All Fast";
+		if (footerGap) lines.push("");
 		region({ kind: "all-fast" }, 1, 1 + allFast.length);
 		lines.push(this.hoverWrap("all-fast", this.renderText(` ${allFast}`, "accent"), ` ${allFast}`));
 		// Footer: three buttons, the unsaved count on the right.
@@ -5676,6 +5682,7 @@ class RoutingTablePanel implements OverlayComponent {
 		const fullLabel = (id: RoutingTableButton) => keyed(id, ROUTING_TABLE_BUTTONS[id]);
 		const shortLabel = (id: RoutingTableButton) => keyed(id, ROUTING_TABLE_SHORT_BUTTONS[id] ?? ROUTING_TABLE_BUTTONS[id]);
 		const label = buttonsWidth(fullLabel) + status.length + 1 <= inner ? fullLabel : shortLabel;
+		if (footerGap) lines.push("");
 		let footer = "";
 		let footerColumn = 0;
 		const button = (id: RoutingTableButton, tone: PanelTone) => {
@@ -5693,6 +5700,7 @@ class RoutingTablePanel implements OverlayComponent {
 		const gap = Math.max(1, inner - footerColumn - status.length - 1);
 		lines.push(footer + " ".repeat(gap) + this.renderText(status, changes > 0 ? "edited" : "good"));
 
+		if (footerGap) lines.push("");
 		lines.push(this.renderText(this.fitHints(inner), "dim"));
 		const [first = "", second = ""] = this.wrapFeedback(inner);
 		lines.push(this.renderText(first, this.escArmed ? "edited" : "muted"));
@@ -5948,7 +5956,9 @@ class RoutingTablePanel implements OverlayComponent {
 			this.renderText(sanitizeTerminalText(this.profileName), "title")
 				+ this.renderText(` has ${changes} unsaved change${changes === 1 ? "" : "s"}.`, "text"),
 		);
-		lines.push("");
+		const available = this.terminalRows ? Math.max(0, Math.floor(this.terminalRows()) - 10) : Infinity;
+		const footerGap = panelFooterGap(available, lines.length, 2, 2);
+		if (footerGap) lines.push("");
 		let column = 0;
 		let buttons = "";
 		for (const id of ["switch-save", "switch-discard", "switch-stay"] as const) {
@@ -5958,6 +5968,7 @@ class RoutingTablePanel implements OverlayComponent {
 			column += text.length + 2;
 		}
 		lines.push(buttons);
+		if (footerGap) lines.push("");
 		lines.push(this.renderText("enter save and switch · d discard · esc stay", "dim"));
 		return { lines, width, top: 6, left: Math.max(0, Math.floor((inner - width) / 2)) };
 	}

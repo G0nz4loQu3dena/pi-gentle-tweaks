@@ -525,12 +525,12 @@ test("AgentsView clears hover on leave, list scrolling, resize, updates, empty l
 test("AgentsView advertises s to stop an active selection, retains c as an alias, and hides stopping for finished tasks", () => {
 	const { store, view, events } = harness(8);
 	store.add(task("active"));
-	assert.match(stripAnsi(view.render(80).at(-2) ?? ""), /\[Stop\]/);
+	assert.match(view.render(80).map(stripAnsi).find(line => line.includes("[ Follow ]")) ?? "", /\[Stop\]/);
 	view.handleInput("s");
 	view.handleInput("c");
 	assert.deepEqual(events, ["cancel:active", "cancel:active"]);
 	store.update("active", { status: TASK_STATUS.CANCELLED, endedAt: 2000 });
-	assert.doesNotMatch(stripAnsi(view.render(80).at(-2) ?? ""), /\[Stop\]/);
+	assert.doesNotMatch(view.render(80).map(stripAnsi).find(line => line.includes("[ Follow ]")) ?? "", /\[Stop\]/);
 	view.handleInput("s");
 	assert.deepEqual(events, ["cancel:active", "cancel:active"], "finished tasks never stop");
 });
@@ -606,12 +606,12 @@ test("AgentsView scopes to this session's own children (active and finished) and
 	let plain = view.render(80).map(stripAnsi);
 	assert.match(plain[0], /^╭─ ❀ Agents · this session · 1 active · 2 finished ─+ \[F Fullscreen\] \[× Close\]╮$/);
 	assert.deepEqual(names(), ["mine", "fresh", "stale"], "the session's own history stays, newest ended first, after the active child; the foreign task stays out");
-	assert.match(plain.at(-2) ?? "", /\[Scope\]/);
+	assert.match(plain.find(line => line.includes("[ Follow ]")) ?? "", /\[Scope\]/);
 	view.handleInput("a");
 	plain = view.render(80).map(stripAnsi);
 	assert.match(plain[0], /^╭─ ❀ Agents · all sessions · 1 active · 2 finished ─+ \[F Fullscreen\] \[× Close\]╮$/);
 	assert.deepEqual(names(), ["mine", "fresh", "stale"], "retained foreign tasks cannot manufacture open orchestrators");
-	assert.match(plain.at(-2) ?? "", /\[Scope\]/);
+	assert.match(plain.find(line => line.includes("[ Follow ]")) ?? "", /\[Scope\]/);
 	view.handleInput("j");
 	assert.equal(view.selectedTask()?.id, "fresh", "navigation moves to the session's own next-newest history entry");
 	view.handleInput("a");
@@ -648,7 +648,7 @@ test("AgentsView footer buttons follow, open only a session-backed selection, an
 	assert.deepEqual(events, ["open:a"]);
 	view.render(200);
 	assert.equal(view.handleMouse(mouse(followX, footerY, width, lines.length, "click")), undefined, "resize discards the old footer geometry before routing clicks");
-	assert.match(stripAnsi(view.render(44).at(-2) ?? ""), /Follow|Open/, "controls take priority over keyboard hints");
+	assert.match(view.render(44).map(stripAnsi).find(line => /Follow|Open/.test(line)) ?? "", /Follow|Open/, "controls remain visible even when hints have their own row");
 	view.handleInput("a");
 	assert.equal(view.handleMouse(mouse(followX, footerY, width, lines.length, "click")), undefined, "a scope change clears old footer geometry until the next frame");
 	view.dispose();
