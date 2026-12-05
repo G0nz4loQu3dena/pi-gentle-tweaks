@@ -21,8 +21,14 @@ export const SENSITIVE_PATH_PATTERNS           = [
 	/(^|\/)secrets(?:\/|$)/,
 	ENV_PATH_PATTERN,
 	/(^|\/)\.(?:envrc|netrc)(?:$|\/)/,
-	/(^|\/)auth\.json$/,
-	/\.(?:pem|key|p12|pfx)$/,
+	/(^|\/)(?:auth|mcp-auth)\.json$/,
+	/(^|\/)\.(?:npmrc|git-credentials|pypirc)(?:\/|$)/,
+	/(^|\/)\.docker\/config\.json$/,
+	/(^|\/)\.kube\/config$/,
+	/(^|\/)\.gnupg(?:\/|$)/,
+	/(^|\/)\.config\/gcloud(?:\/|$)/,
+	/(^|\/)id_(?:rsa|ed25519|ecdsa)(?![^/]*\.pub$)(?:\.[^/]*)?$/,
+	/\.(?:pem|key|p12|pfx|keystore|jks|p8)$/,
 ];
 
 /** Matches a path already normalized to lowercase with forward slashes. */

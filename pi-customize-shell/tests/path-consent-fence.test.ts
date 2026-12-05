@@ -496,6 +496,7 @@ test("a child-process agent_end never decrements the parent's subagent depth", a
 
 test("Super Yolo waives outside permission asks, but not sensitive-path denials", async t => {
 	const f = fixture(t, { mode: "super-yolo" });
+	for (const [tool, input] of inputs(outside)) assert.equal(await f.call(tool, input), undefined, tool);
 	assert.equal(await f.call("write", { path: outside, content: "fixture" }), undefined);
 	const path = join(outside, ".env");
 	assert.deepEqual(await f.call("read", { path }), { block: true, reason: `Gentle AI safety policy blocked access to sensitive path: ${path}. Ask the user for an explicit safer plan.` });

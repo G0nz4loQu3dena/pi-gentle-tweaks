@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { YoloSessionPolicy, YOLO_DIRECTIVE, YOLO_STATUS_TEXT, SUPER_YOLO_STATUS_TEXT, AUTO_MODE_NOTICE, updateYoloPrompt, registerYoloSessionPolicy, discoverYoloUiAdapter } from "../lib/yolo-session-policy.ts";
+import { YoloSessionPolicy, YOLO_DIRECTIVE, YOLO_STATUS_TEXT, SUPER_YOLO_STATUS_TEXT, SUPER_YOLO_DIRECTIVE, AUTO_MODE_NOTICE, updateYoloPrompt, registerYoloSessionPolicy, discoverYoloUiAdapter } from "../lib/yolo-session-policy.ts";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { ReviewSessionIdentity } from "../lib/review-session-standing-permission.ts";
 import { createGentleAiExtension } from "../extensions/gentle-ai.ts";
@@ -70,6 +70,10 @@ test("active-only structured directive qualifies defaults and is removed from re
 	assert.ok(YOLO_DIRECTIVE.includes("Running a project command that makes another program load sensitive files is allowed; opening, printing, copying or transmitting their contents is not."));
 	updateYoloPrompt(options, false);
 	assert.equal(options.appendSystemPrompt, "existing harness");
+});
+
+test("S1 SUPER YOLO explicitly grants outside non-sensitive exploration", () => {
+	assert.ok(SUPER_YOLO_DIRECTIVE.includes("Reading, listing and searching non-sensitive files outside the workspace is covered by this standing permission; do not ask for it. Private paths stay blocked."));
 });
 
 const MODE_CHOICES = [

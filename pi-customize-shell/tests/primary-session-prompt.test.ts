@@ -123,11 +123,16 @@ test("Safety clause allows the task's exact resolved skill reads in every mode w
 	const line = renderPrimaryPrompt().split("\n").find(candidate => candidate.startsWith("- Keep session work inside the project root"));
 	assert.ok(line, "confinement clause is delivered");
 	for (const clause of [
-		"reading the task's exact resolved skill files needs no per-file question in any mode",
-		"Grants are per-target, per-session, never blanket: in-project scripts naming outside paths are not standing consent",
-		"ask before any read or write outside it, naming the absolute path",
+		"Exact resolved task skills need no read question in any mode",
+		"Grants are per-target, per-session, never blanket; in-project scripts grant no outside consent",
+		"outside reads/writes ask with the absolute path",
 		"registered same-clone worktrees",
 	]) assert.ok(line.includes(clause), `missing delivered clause: ${clause}`);
+});
+
+test("S1 Safety clause exempts non-sensitive outside reads only under active YOLO directives", () => {
+	const line = renderPrimaryPrompt().split("\n").find(candidate => candidate.startsWith("- Keep session work inside the project root"));
+	assert.ok(line?.includes("Active YOLO or SUPER YOLO directives waive non-sensitive outside reads, listings and searches, not writes; private paths stay blocked."));
 });
 
 // fix/temp-dir-exemption (user decision): the OS temp directory needs no outside-root question, deletion there
@@ -135,7 +140,7 @@ test("Safety clause allows the task's exact resolved skill reads in every mode w
 test("Safety clause exempts the OS temp directory and keeps the ask-first rule for every other outside path", () => {
 	const line = renderPrimaryPrompt().split("\n").find(candidate => candidate.startsWith("- Keep session work inside the project root"));
 	assert.ok(line, "confinement clause is delivered");
-	assert.ok(line.includes("Reading or writing the OS temp directory (session `TMPDIR`, `/tmp`, `/var/tmp`) needs none either; without asking, delete there only what this session or its tools created."), "missing the temp-directory exemption");
+	assert.ok(line.includes("OS temp (`TMPDIR`, `/tmp`, `/var/tmp`) reads/writes are exempt; delete only session/tool-created items."), "missing the temp-directory exemption");
 	assert.ok(!line.includes("session scratch"), "the temp exemption must not name session scratch, which also covers clones and worktrees outside the temp directory");
-	assert.ok(line.startsWith("- Keep session work inside the project root and registered same-clone worktrees; ask before any read or write outside it, naming the absolute path. Exception: reading the task's exact resolved skill files needs no per-file question in any mode."), "the ask-first outside-root rule changed");
+	assert.ok(line.startsWith("- Keep session work inside the project root and registered same-clone worktrees; outside reads/writes ask with the absolute path. Exact resolved task skills need no read question in any mode."), "the ask-first outside-root rule changed");
 });

@@ -2551,6 +2551,14 @@ function isDesktopCommandWord(word: string, env: NodeJS.ProcessEnv, cwd?: string
 	return false;
 }
 
+// Reuse the consent fence's native tool spelling and nearest-existing-parent
+// resolution. An alias we cannot resolve safely must never bypass the deny.
+function isSensitiveToolTarget(path: string, toolName: string, env: NodeJS.ProcessEnv, cwd = process.cwd()): boolean {
+	if (isSensitivePath(path, env, cwd)) return true;
+	try { return isSensitivePath(canonicalizeTarget(path, cwd, toolName), env, cwd); }
+	catch { return true; }
+}
+
 function isSensitiveRequestContextPath(path: string): boolean {
 	if (isSensitivePath(path)) return true;
 	try { return isSensitivePath(realpathSync(path)); }
@@ -2768,7 +2776,13 @@ function findSensitiveCommandPath(command: string, env: NodeJS.ProcessEnv = proc
 			// backtick is a substitution, so such a word is a script, not a path.
 			const path = word.replaceAll("`", "");
 			const normalized = normalizePolicyPath(path);
-			if (!matchesSensitivePathPattern(normalized)) continue;
+			if (!matchesSensitivePathPattern(normalized)) {
+				// Only literal shell path words are canonicalized: options, prose,
+				// substitutions and globs retain the lexical guard's existing limits.
+				if (exposed && !path.startsWith("-") && !/[\s$`*?{}=;|&()<>]/.test(path) &&
+					isSensitiveToolTarget(path, "bash", env, cwd)) return path;
+				continue;
+			}
 			const inCommandPosition = index === 0;
 			const isScript = SHELL_SCRIPT_SYNTAX.test(word.replace(LEADING_VARIABLE_REFERENCE, ""));
 			const sourcesNonEnvFile = sourced && !isEnvFilePath(normalized);
@@ -2796,7 +2810,7 @@ function evaluateSensitivePathTool(
 	cwd?: string,
 ): ToolCallEventResult | undefined {
 	const sensitivePath = PATH_GUARDED_TOOL_NAMES.has(toolName)
-		? collectPathInputs(input).find((path) => isSensitivePath(path, env, cwd))
+		? collectPathInputs(input).find((path) => isSensitiveToolTarget(path, toolName, env, cwd))
 		: undefined;
 	if (sensitivePath !== undefined) return sensitivePathBlock(sensitivePath);
 	if (!SHELL_COMMAND_TOOLS.has(toolName)) return undefined;

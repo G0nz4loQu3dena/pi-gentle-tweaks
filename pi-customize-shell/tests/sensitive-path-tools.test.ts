@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
+import test, { after } from "node:test";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { createGentleAiExtension, isDesktopActionPathOn } from "../extensions/gentle-ai.ts";
 
@@ -18,12 +18,16 @@ type Handler = (event: { toolName: string; input: unknown; toolCallId: string },
 
 interface HarnessOptions {
 	child?: boolean;
-	mode?: "normal" | "yolo" | "super-yolo";
+	mode?: "normal" | "auto" | "yolo" | "super-yolo";
+	cwd?: string;
 	/** The resolved Gentle Pi agent home (GENTLE_PI_AGENT_HOME) of this process. */
 	agentHome?: string;
 	/** Counts the approval dialog, so a test can prove the mode fixture is live. */
 	onApprovalPrompt?: () => void;
 }
+
+const configHomes: string[] = [];
+after(() => { for (const home of configHomes) rmSync(home, { recursive: true, force: true }); });
 
 function toolCall(options: HarnessOptions = {}) {
 	const handlers: Handler[] = [];
@@ -36,12 +40,13 @@ function toolCall(options: HarnessOptions = {}) {
 	// later tool_call check admits an ordinary path and the whole chain returns
 	// undefined. A block from any check is then observable, not just this guard's.
 	const home = mkdtempSync(join(tmpdir(), "gentle-shell-2349-"));
+	configHomes.push(home);
 	if (options.mode !== undefined) {
 		writeFileSync(join(home, "permission-mode.json"), `${JSON.stringify({ schema: "gentle-pi.permission-mode/v1", mode: options.mode })}\n`);
 	}
 	createGentleAiExtension({ processEnv: { GENTLE_PI_AGENTS_CHILD: options.child === true ? "1" : "0", GENTLE_PI_CONFIG_HOME: home, ...(options.agentHome === undefined ? {} : { GENTLE_PI_AGENT_HOME: options.agentHome }) }, nativeReviewCli: null })(pi);
 	const sessionManager = { getSessionId: () => "session-2349", getBranch: () => [], getEntries: () => [] };
-	const ctx = { cwd: process.cwd(), hasUI: false, sessionManager, ui: { confirm: async () => false, select: async () => { options.onApprovalPrompt?.(); return undefined; } } } as unknown as ExtensionContext;
+	const ctx = { cwd: options.cwd ?? process.cwd(), hasUI: false, sessionManager, ui: { confirm: async () => false, select: async () => { options.onApprovalPrompt?.(); return undefined; } } } as unknown as ExtensionContext;
 	return async (toolName: string, input: unknown) => {
 		for (const handler of handlers) {
 			const result = await handler({ toolName, input, toolCallId: "probe" }, ctx);
@@ -52,6 +57,63 @@ function toolCall(options: HarnessOptions = {}) {
 }
 
 const reason = (path: string) => `Gentle AI safety policy blocked access to sensitive path: ${path}. Ask the user for an explicit safer plan.`;
+
+const pathTools = ["read", "grep", "find", "ls", "write", "edit"] as const;
+const newPrivatePaths = [
+	".npmrc", "config/.npmrc", ".git-credentials", ".docker/config.json", ".kube/config", ".pypirc",
+	".gnupg", ".gnupg/private-keys-v1.d/key", ".config/gcloud", ".config/gcloud/credentials.db",
+	"mcp-auth.json", "config/mcp-auth.json", "id_rsa", "keys/id_ed25519", "id_ecdsa",
+	"id_rsa.backup", "id_ed25519.private", "id_ecdsa.der", "vault.keystore", "vault.jks", "signing.p8",
+];
+for (const path of newPrivatePaths) {
+	test(`S2 denies ${path} through every path tool and bash cat`, async () => {
+		const call = toolCall();
+		for (const tool of pathTools) assert.deepEqual(await call(tool, { path, pattern: "*", content: "fixture", edits: [] }), { block: true, reason: reason(path) }, tool);
+		assert.deepEqual(await call("bash", { command: `cat ${path}` }), { block: true, reason: reason(path) });
+	});
+}
+
+test("S2 public key names and ordinary paths remain allowed", async () => {
+	const call = toolCall();
+	for (const path of ["id_rsa.pub", "keys/id_ed25519.pub", "id_ecdsa.pub", "id_rsa.backup.pub", ".npmrc.example", "docs/config.json"]) {
+		for (const tool of pathTools) assert.equal(await call(tool, { path, pattern: "*", content: "fixture", edits: [] }), undefined, `${tool} ${path}`);
+		assert.equal(await call("bash", { command: `cat ${path}` }), undefined, path);
+	}
+});
+
+for (const mode of ["normal", "auto", "yolo", "super-yolo"] as const) {
+	test(`S2 canonical secret targets and unresolved aliases deny in ${mode}`, async t => {
+		const root = mkdtempSync(join(tmpdir(), "sensitive-alias-"));
+		t.after(() => rmSync(root, { recursive: true, force: true }));
+		const cwd = join(root, "workspace"), secret = join(root, "home", ".ssh");
+		mkdirSync(cwd); mkdirSync(secret, { recursive: true });
+		writeFileSync(join(secret, "fixture"), "dummy, not a real secret");
+		symlinkSync(join(secret, "fixture"), join(cwd, "alias"));
+		symlinkSync(secret, join(cwd, "folder"));
+		symlinkSync(join(secret, "missing"), join(cwd, "dangling"));
+		symlinkSync("loop", join(cwd, "loop"));
+		let prompts = 0;
+		const call = toolCall({ mode, cwd, onApprovalPrompt: () => { prompts++; } });
+		for (const path of ["alias", "folder/new/note.txt", "dangling", "loop"]) {
+			for (const tool of pathTools) assert.deepEqual(await call(tool, { path, pattern: "*", content: "fixture", edits: [] }), { block: true, reason: reason(path) }, `${tool} ${path}`);
+			assert.deepEqual(await call("bash", { command: `cat ${path}` }), { block: true, reason: reason(path) }, `cat ${path}`);
+		}
+		assert.equal(prompts, 0);
+		assert.equal(readdirSync(secret).join(","), "fixture", "admission never changes stored files");
+	});
+}
+
+test("S2 safe symlinks and missing non-sensitive descendants stay allowed in SUPER YOLO", async t => {
+	const root = mkdtempSync(join(tmpdir(), "ordinary-alias-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	mkdirSync(join(root, "docs"));
+	symlinkSync(join(root, "docs"), join(root, "alias"));
+	const call = toolCall({ mode: "super-yolo", cwd: root });
+	for (const path of ["alias", "alias/new/note.md"]) {
+		for (const tool of pathTools) assert.equal(await call(tool, { path }), undefined, `${tool} ${path}`);
+		assert.equal(await call("bash", { command: `cat ${path}` }), undefined);
+	}
+});
 
 test("grep, find, and ls deny a sensitive path exactly like read (gentle-shell#2349)", async () => {
 	const call = toolCall();
