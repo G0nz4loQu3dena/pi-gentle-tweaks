@@ -163,7 +163,7 @@ async function fixture(t: test.TestContext, memory = false, flushed = true, acti
   setStatus() {},
   setWidget() {},
   custom(factory: Parameters<ExtensionUIContext["custom"]>[0]) {
-   return new Promise((resolve) => {
+   return new Promise((resolve, reject) => {
     void Promise.resolve(
      factory(
       {
@@ -183,18 +183,21 @@ async function fixture(t: test.TestContext, memory = false, flushed = true, acti
       // reopen the screen), and u uses the shown profile in this session.
       const names = Object.keys(profiles);
       const shown = () => {
-       const line = (panel.render?.(120) ?? [])[3] ?? "";
-       // eslint-disable-next-line no-control-regex
-       return line.replace(/\x1b\[[0-9;]*m/g, "").replace(/^│\s*/, "").split(/\s{3}|\s*│/)[0]?.trim() ?? "";
+       // S1 inserts optional spacing below the tab rail; the profile line is
+       // the first nonblank body row after it, not a fixed terminal row.
+       const lines = (panel.render?.(120) ?? []).map(line =>
+        // eslint-disable-next-line no-control-regex
+        line.replace(/\x1b\[[0-9;]*m/g, ""));
+       const line = lines.slice(3).find(line => !/^│\s*│$/.test(line)) ?? "";
+       return line.replace(/^│\s*/, "").split(/\s{3}|\s*│/)[0]?.trim() ?? "";
       };
       for (let step = 0; step < names.length && shown() !== selection; step++)
        panel.handleInput?.(names.indexOf(selection) < names.indexOf(shown()) ? "\x1b[D" : "\x1b[C");
-      if (shown() === selection) {
-       selection = undefined;
-       panel.handleInput?.("u");
-      }
+      assert.equal(shown(), selection, "the public panel must reach the requested profile before Use");
+      selection = undefined;
+      panel.handleInput?.("u");
      }
-    });
+    }).catch(reject);
    });
   },
  } as unknown as ExtensionUIContext;
