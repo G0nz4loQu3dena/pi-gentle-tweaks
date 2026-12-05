@@ -52,6 +52,7 @@ try {
  const rollbackCommand=backup=>`PI_CODING_AGENT_DIR=${quote(agent)} PI_GENTLE_TWEAKS_DIR=${quote(dest)} bash ${quote(path.join(dest,'install.sh'))} --rollback ${quote(backup)}`;
  function quote(s) {return "'"+s.replaceAll("'", "'\\''")+"'";}
  if(args[0]==='uninstall' || args[0]==='--rollback') {
+  if(args[0]==='uninstall' && !fs.existsSync(state)) fail('No recorded installation to roll back (nothing changed).');
   const backup=args[0]==='--rollback'?path.resolve(args[1]):JSON.parse(fs.readFileSync(state,'utf8')).backup;
   const manifest=JSON.parse(fs.readFileSync(path.join(backup,'manifest.json'),'utf8'));
   if(manifest.agent!==agent || manifest.home!==home) fail('Backup belongs to a different HOME or agent directory.');

@@ -46,3 +46,13 @@ for(const name of ['pi','node','npm','git']) test(`missing ${name} exits 1 witho
  const b=box();const limited=path.join(b.root,'limited');fs.mkdirSync(limited);for(const n of ['pi','node','npm','git'])if(n!==name)fs.symlinkSync(n==='node'?process.execPath:path.join(b.bin,n),path.join(limited,n));
  const before=tree(b.home);const r=b.run(['--dry-run'],{PATH:limited});assert.equal(r.status,1);assert.equal(r.stdout,'');assert.equal(r.stderr,`Error: prerequisite '${name}' not found; install it and retry.\n`);assert.deepEqual(tree(b.home),before);assert.equal(fs.existsSync(b.env.CALLS),false);
 });
+
+test('uninstall without a recorded installation fails clearly and writes nothing (S2a rollback)', () => {
+	const b = box('{"packages":["npm:gentle-pi"]}\n');
+	const before = tree(b.home);
+	const r = b.run(['uninstall']);
+	assert.equal(r.status, 1);
+	assert.doesNotMatch(r.stderr, /ENOENT/);
+	assert.match(r.stderr, /^Error: No recorded installation to roll back/m);
+	assert.deepEqual(tree(b.home), before);
+});
