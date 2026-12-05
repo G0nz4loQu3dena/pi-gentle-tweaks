@@ -11,8 +11,8 @@ Branch: `feat/customize-shell`, inside `pi-customize-shell/` (lib/standalone-pan
 
 ## Tasks
 
-- T1 · S1-S3 · worker · panel groups, read-only REVIEW data + detail view, neutral messages; tests and snapshots · commit: pending
-- T2 · S1-S3 · parent · full suite vs base, live check, push · commit: pending
+- T1 · S1-S3 · worker · panel groups, read-only REVIEW data + detail view, neutral messages; tests and snapshots · commit: 822ba0f (done)
+- T2 · S1-S3 · parent · full suite vs base, live check, push · commit: merged into remove-tower-panel-agents T3 (done)
 
 ## Log
 
@@ -20,3 +20,4 @@ Branch: `feat/customize-shell`, inside `pi-customize-shell/` (lib/standalone-pan
 - L2 (user, verbatim): "CHANGES, REVIEW e INTEGRATIONS en una misma seccion, me olvide mencionar CHANGES"
 - L3 (user, verbatim): "Ahora, antes de continuar, seguin lo que quisiera, es mas gasto de tokens? si es así, entonces crees que serian lo justo y necesario, marcarlo commo (recomendado)" → answered: panel display costs 0 tokens; only running a review spends tokens.
 - L4 (user, verbatim): "Y como estaba funcionando antes? no quiero que alteres nada de odd o como es que funciona" → decision: REVIEW stays read-only (no start/toggle actions).
+- L5 evidence: worker whole files pass (panel-review 5/5, shell-panel 26, gentle-shell 356/357 known, review-sidebar-state 20, rdd-mode-cache 11, rdd-status-line 32), harness exit 0. REVIEW reads only memoized resolveRddModeStatus + native `review status` (mutation=false) + session tool-result evidence. Full suite found the new private channel gentle-ai:panel-review-read missing from the pinned private-host list in tests/gentle-ai.test.ts (2 tests) → added to the list.
