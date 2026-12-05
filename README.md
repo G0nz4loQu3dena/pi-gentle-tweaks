@@ -215,6 +215,10 @@ Example: keep every default and also exclude one personal skill:
 - **Invalid `gentle-tweaks.json` warning**. Fix the JSON. Until you do, the defaults are used. `./setup.sh doctor` and `./setup.sh verify` also check the file.
 - **`GENTLE_PI_SHELL` is not off in your terminal**. Open a new shell after `apply`. On shells other than zsh and bash, add the block printed by `doctor` yourself. For macOS bash login shells (`~/.bash_profile`) and zsh with `ZDOTDIR`, see [Shell rc file](#shell-rc-file).
 
+## pi-customize-shell (owner's copy of gentle-shell)
+
+`pi-customize-shell/` holds the owner's own copy of [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell) (the `gentle-pi` package), imported with `git subtree` so upstream changes can still be pulled. It carries personal changes (Quedena Studio startup banner, Peruvian Spanish persona). It is unofficial and not part of the `pi-gentle-tweaks` package: installing this repository with `pi install` loads only the extensions listed in the root `package.json`. See [pi-customize-shell/FORK.md](pi-customize-shell/FORK.md).
+
 ## Development
 
 ```sh
