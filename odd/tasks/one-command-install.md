@@ -13,7 +13,7 @@ Branch: `feat/customize-shell` (base c050499).
 - T1 · S1 · worker · tab strip `+` only, underline aligned to active title · commit: see git log (done)
 - T2 · S2a, S2b · worker · one-command installer + README install/agent sections + tests · commit: cccef18 + uninstall fix (done)
 - T3 · S2c · verify (Risk item 5) · clean-HOME install validation · commit: —
-- T4 · S2d · parent · full suite, ff merge main, push, CI · commit: pending
+- T4 · S2d · parent · full suite, ff merge main, push, CI · commit: main 7fc98db (done)
 
 ## Log
 
@@ -22,3 +22,4 @@ Branch: `feat/customize-shell` (base c050499).
 - L3 evidence T1: '+' only; underline spans the active label for first/middle/last tabs and when clipped; RED 6 fails → GREEN 20/20; qs-settings* 107/107.
 - L4 evidence T2: install.sh (prereqs, managed checkout, real npm installs incl. postinstall binary, npm:gentle-pi → local path, setup.sh --shell-source reuse, Quedena-Dark only when unset/default, timestamped backups, printed rollback, idempotent, --dry-run, uninstall byte-identical); README Install + "Instructions for an AI agent"; tests 8/8; root npm test 110/110; shellcheck unavailable locally (CI runs it). Real network/npm/binary/Pi loading only shimmed → T3.
 - L5 evidence T3 (independent verify, real clean HOME, cccef18): S2a met (dry-run writes nothing; real install 28s with npm ci/npm install and gentle-ai 5.1.0 download; settings swap npm:gentle-pi → local shell, unrelated keys kept, Quedena-Dark; setup verify 10 PASS; second run "No changes"; pi list / rpc get_commands load qs:* from the checkout and usage-footer; uninstall byte-identical; missing npm/git → exit 1, nothing written). S2b partial until main has install.sh (raw URL 404). S2c met. CI on cccef18 green ubuntu+macos incl. shellcheck. Advisory fixed: uninstall without installation → clear error, nothing written (RED → GREEN, root 111/111). Other advisories (no source override flag, leftover *.pre-rollback files, codemode notice) noted, not blocking.
+- L6 evidence T4: full suite main 130d1f6 vs 7fc98db: 39 vs 39 fails, 0 new, +108 tests; ff main 130d1f6..7fc98db pushed; CI main green ubuntu+macos; GitHub raw one-liner --dry-run from main: HTTP 200, PLAN printed, exit 0, sandbox unchanged.
