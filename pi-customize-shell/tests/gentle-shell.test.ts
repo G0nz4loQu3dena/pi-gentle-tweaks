@@ -4198,7 +4198,7 @@ test("below-input header remains a fullscreen widget without the rail and follow
 		const pending = commands.get("qs:customize")!.handler("", ctx);
 		await overlayReady;
 		await customizeAction(ui, "Header placement: below-input");
-		assert.match(widget(tui, plainTheme).render(180).join("\n"), /Gentle Shell/);
+		assert.match(widget(tui, plainTheme).render(180).join("\n"), /✿ Pi/);
 		assert.equal(widget(tui, plainTheme).render(180).length, 2);
 		tui.mode = "regular";
 		assert.deepEqual(widget(tui, plainTheme).render(180), []);
@@ -4221,14 +4221,14 @@ test("narrow fullscreen with a below-input header shows only the bottom bar, car
 		const widget = ui.widgets.get("gentle-shell-below-input-header") as (tui: unknown, theme: ShellBarTheme) => { render(width: number): string[] };
 		const topBottom = footer.render(100);
 		assert.equal(topBottom.length, 1, "top placement keeps the compact bar contract");
-		assert.match(topBottom[0]!, /gentle shell/);
+		assert.match(topBottom[0]!, /✿ pi/);
 		const pending = commands.get("qs:customize")!.handler("", ctx);
 		await overlayReady;
 		await customizeAction(ui, "Header placement: below-input");
 		assert.deepEqual(widget(tui, plainTheme).render(100), [], "no second status row below the input at narrow width");
 		const narrow = footer.render(100);
 		assert.equal(narrow.length, 1, "integrations live only in the rail");
-		assert.match(narrow[0]!, /Gentle Shell/, "bottom-only bar reuses the header row");
+		assert.match(narrow[0]!, /✿ Pi/, "bottom-only bar reuses the header row");
 		assert.match(narrow[0]!, /ctx .* 45%/);
 		assert.match(narrow[0]!, /\$0\.000 sub/);
 		assert.match(narrow[0]!, /usage/);
@@ -4242,7 +4242,7 @@ test("narrow fullscreen with a below-input header shows only the bottom bar, car
 		}
 		tui.terminal.columns = 180;
 		assert.equal(widget(tui, plainTheme).render(180).length, 2, "wide keeps the below-input header");
-		assert.match(footer.render(180).join("\n"), /gentle shell/, "wide keeps the compact bottom bar");
+		assert.match(footer.render(180).join("\n"), /✿ pi/, "wide keeps the compact bottom bar");
 		tui.terminal.columns = 100;
 		await customizeAction(ui, "Status placement: hidden");
 		assert.deepEqual(footer.render(100), [], "hidden never paints a bottom bar");
@@ -4294,7 +4294,7 @@ test("T4d unified float footer uses one live owner and restores legacy Changes o
 			const rows = footer.render(width);
 			assert.equal(rows.length, 5, "edge, padding, Changes, header row and padding; statuses stay in the rail");
 			assert.match(stripAnsi(rows[2]!), /1 file · \+2 −0/);
-			assert.match(stripAnsi(rows[3]!), /Gentle Shell/);
+			assert.match(stripAnsi(rows[3]!), /✿ Pi/);
 			assert.doesNotMatch(stripAnsi(rows.join("\n")), /MCP ready/);
 			assert.ok(rows.slice(1).every((row) => row.startsWith(bg)));
 			assert.deepEqual(changes.render(width), []);

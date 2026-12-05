@@ -59,7 +59,7 @@ test("safe Enter shows release details and confirms Not now", async () => {
   input.write("\r");
   assert.equal(await result, "skip");
   const text = plain(output.text);
-  for (const value of ["Gentle Shell", "1.2.3 -> 1.3.0", offer.notesUrl, "Update now (gentle-shell upgrade)", "> 2. Not now", "Skip this version"]) {
+  for (const value of ["Shell update available", "1.2.3 -> 1.3.0", offer.notesUrl, "Update now (gentle-shell upgrade)", "> 2. Not now", "Skip this version"]) {
     assert.ok(text.includes(value), value);
   }
   restored(input, output);
