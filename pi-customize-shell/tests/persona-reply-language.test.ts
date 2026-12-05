@@ -53,9 +53,9 @@ test("[neutral] the voseo prohibition covers regular and irregular forms, not on
 	}
 });
 
-test("[gentleman] Spanish replies keep Rioplatense voseo and get no neutral-only rule", () => {
+test("[gentleman] Spanish replies use Peruvian tú without voseo or Argentine slang and get no neutral-only rule", () => {
 	const prompt = __testing.buildGentlePrompt("gentleman");
-	assert.match(prompt, /When the user writes Spanish, answer in natural Rioplatense Spanish with voseo\./);
-	assert.ok(!prompt.includes("Language: natural Rioplatense"), "P14 PD-57: the persona bullet states the register once, with no second Language line");
+	assert.match(prompt, /When the user writes Spanish, answer in natural Peruvian Spanish with tú, never voseo or Argentine slang\./);
+	assert.ok(!prompt.includes("Language: natural Peruvian"), "P14 PD-57: the persona bullet states the register once, with no second Language line");
 	assert.doesNotMatch(prompt, /never vos forms/, "gentleman prompt must not inherit the neutral voseo prohibition");
 });

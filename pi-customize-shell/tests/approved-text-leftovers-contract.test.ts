@@ -45,13 +45,13 @@ function description(skill: string): string {
 	return line;
 }
 
-test("PD-57: the gentleman Rioplatense rule renders once, in the persona bullet", () => {
+test("PD-57: the gentleman Peruvian rule renders once, in the persona bullet", () => {
 	for (const mode of MODES) {
 		const gentleman = render("gentleman", mode);
-		assert.ok(!gentleman.includes("Language: natural Rioplatense"), `[${mode}] the duplicate Language line must go`);
-		assert.equal(count(gentleman, "- When the user writes Spanish, answer in natural Rioplatense Spanish with voseo."), 1, `[${mode}] the persona bullet stays once`);
+		assert.ok(!gentleman.includes("Language: natural Peruvian"), `[${mode}] the duplicate Language line must go`);
+		assert.equal(count(gentleman, "- When the user writes Spanish, answer in natural Peruvian Spanish with tú, never voseo or Argentine slang."), 1, `[${mode}] the persona bullet stays once`);
 		const neutral = render("neutral", mode);
-		assert.ok(!neutral.includes("Rioplatense Spanish with voseo"), `[${mode}] neutral never gets the Rioplatense rule`);
+		assert.ok(!neutral.includes("Peruvian Spanish with tú"), `[${mode}] neutral never gets the Peruvian rule`);
 		assert.ok(neutral.includes("Do NOT use voseo or any regional conjugations"), `[${mode}] neutral register rule stays`);
 	}
 });

@@ -607,7 +607,7 @@ test("byte delta: net per-session injection delta matches byte-measurements.md (
 test("gentleman persona selected: GENTLEMAN_PERSONA_PROMPT content appears once, no neutral-only rule leaks in", () => {
 	const prompt = __testing.buildGentlePrompt("gentleman");
 	assert.match(prompt, /Current persona mode: gentleman/);
-	assert.match(prompt, /answer in natural Rioplatense Spanish with voseo/i);
+	assert.match(prompt, /answer in natural Peruvian Spanish with tú, never voseo or Argentine slang/i);
 	assert.doesNotMatch(
 		prompt,
 		/Do NOT use voseo \(vos ten[eé]s/i,
@@ -621,7 +621,7 @@ test("neutral persona selected: NEUTRAL_PERSONA_PROMPT content appears once, no 
 	assert.match(prompt, /Do NOT use voseo/i);
 	assert.doesNotMatch(
 		prompt,
-		/answer in natural Rioplatense Spanish with voseo/i,
-		"neutral prompt must not leak the gentleman-only voseo instruction",
+		/answer in natural Peruvian Spanish with tú, never voseo or Argentine slang/i,
+		"neutral prompt must not leak the gentleman-only Peruvian instruction",
 	);
 });

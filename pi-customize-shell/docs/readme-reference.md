@@ -173,7 +173,7 @@ otherwise `herdr` from `PATH`, without a shell.
 
 | Capability                     | What it does                                                                                                                                  |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **el Gentleman persona**       | Makes Pi behave like a senior architect and teacher, not a generic chatbot. Spanish responses use Rioplatense voseo by default; neutral mode is saved globally with project overrides. |
+| **el Gentleman persona**       | Makes Pi behave like a senior architect and teacher, not a generic chatbot. Spanish responses use Peruvian Spanish with tú, never voseo or Argentine slang; neutral mode is saved globally with project overrides. |
 | **Configurable startup intro** | Adds a rose/text-logo startup intro, compact runtime panel, color presets, and commands to hide or show the decorative parts.                  |
 | **Work routing discipline**    | ODD keeps small tasks inline and delegates context-heavy work. |
 | **Subagent orchestration**     | Keeps one parent session responsible while child agents explore, implement, test, or review with focused context.                             |
@@ -1099,7 +1099,7 @@ How the effective block is built: on each primary `before_agent_start`, the exte
 
 | Persona     | Behavior                                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------- |
-| `gentleman` | Senior architect, teacher, direct technical feedback, Rioplatense Spanish/voseo when the user writes Spanish. |
+| `gentleman` | Senior architect, teacher, direct technical feedback, Peruvian Spanish with tú, never voseo or Argentine slang when the user writes Spanish. |
 | `neutral`   | Same discipline, warmer professional language, no regional expression, no voseo in any verb form.             |
 
 Both modes reply in the language of the user's latest message and never default to Spanish, so an English message gets an English reply even after context compaction.

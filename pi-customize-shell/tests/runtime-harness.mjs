@@ -540,7 +540,7 @@ async function run() {
 		assert.match(neutralAppended, /Do not use slang or regional expressions/);
 		assert.doesNotMatch(
 			neutralAppended,
-			/When the user writes Spanish, answer in natural Rioplatense Spanish with voseo/,
+			/When the user writes Spanish, answer in natural Peruvian Spanish with tú/,
 			"neutral persona prompt must not include unconditional voseo instructions after reload",
 		);
 		const subagentEvent = { agentName: "worker", systemPrompt: "worker base", systemPromptOptions: { appendSystemPrompt: "" } };
@@ -557,7 +557,7 @@ async function run() {
 		assert.equal(localOverridePromptResult, undefined, "before_agent_start must not return a replacement systemPrompt");
 		assert.match(
 			localOverrideEvent.systemPromptOptions.appendSystemPrompt,
-			/When the user writes Spanish, answer in natural Rioplatense Spanish with voseo/,
+			/When the user writes Spanish, answer in natural Peruvian Spanish with tú, never voseo or Argentine slang/,
 		);
 		const personaCtx = createCtx(promptCwd, true);
 		personaCtx.ui.select = async () => "neutral";

@@ -146,8 +146,8 @@ test("S5 change 5: the neutral persona states its Spanish register once (persona
 		assert.ok(prompt.includes("- Do not use slang or regional expressions."), `[${mode}] regional-expressions rule must stay`);
 		// P14 (PD-57): the gentleman persona also states its register once, in its persona bullet.
 		const gentleman = render("gentleman", mode);
-		assert.ok(!gentleman.includes("Language: natural Rioplatense Spanish with voseo when the user writes Spanish."), `[${mode}] gentleman duplicate Language line must go`);
-		assert.ok(gentleman.includes("- When the user writes Spanish, answer in natural Rioplatense Spanish with voseo."), `[${mode}] gentleman register rule must stay`);
+		assert.ok(!gentleman.includes("Language: natural Peruvian Spanish with tú when the user writes Spanish."), `[${mode}] gentleman duplicate Language line must go`);
+		assert.ok(gentleman.includes("- When the user writes Spanish, answer in natural Peruvian Spanish with tú, never voseo or Argentine slang."), `[${mode}] gentleman register rule must stay`);
 	}
 });
 

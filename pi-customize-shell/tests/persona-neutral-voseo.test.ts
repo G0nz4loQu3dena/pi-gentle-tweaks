@@ -4,7 +4,7 @@ import { __testing } from "../extensions/gentle-ai.ts";
 
 // These tests assert that the composed main-agent prompt (built by buildGentlePrompt)
 // does not encourage Rioplatense voseo in neutral mode, and does include the expected
-// voseo/Rioplatense markers in gentleman mode.
+// Peruvian tú instruction and voseo prohibition in gentleman mode.
 
 test("neutral mode composed prompt does not instruct to use voseo", () => {
 	const prompt = __testing.buildGentlePrompt("neutral");
@@ -46,21 +46,21 @@ test("neutral mode composed prompt has no positive voseo/Rioplatense instruction
 	);
 });
 
-test("gentleman mode composed prompt contains voseo reference", () => {
+test("gentleman mode composed prompt prohibits voseo and Argentine slang", () => {
 	const prompt = __testing.buildGentlePrompt("gentleman");
 	assert.match(
 		prompt,
-		/voseo/i,
-		"gentleman prompt must reference voseo",
+		/never voseo or Argentine slang/i,
+		"gentleman prompt must prohibit voseo and Argentine slang",
 	);
 });
 
-test("gentleman mode composed prompt contains Rioplatense reference", () => {
+test("gentleman mode composed prompt selects Peruvian Spanish with tú", () => {
 	const prompt = __testing.buildGentlePrompt("gentleman");
 	assert.match(
 		prompt,
-		/Rioplatense/i,
-		"gentleman prompt must reference Rioplatense",
+		/Peruvian Spanish with tú/i,
+		"gentleman prompt must select Peruvian Spanish with tú",
 	);
 });
 
@@ -110,10 +110,10 @@ test("neutral and gentleman modes produce different language-boundary text", () 
 		"neutral prompt must not contain positive 'natural Rioplatense' language instruction",
 	);
 
-	// Gentleman must contain the Rioplatense instruction (P14 PD-57: once, in the persona bullet)
+	// Gentleman must contain the Peruvian instruction (P14 PD-57: once, in the persona bullet)
 	assert.match(
 		gentlemanPrompt,
-		/When the user writes Spanish, answer in natural Rioplatense Spanish with voseo\./,
-		"gentleman prompt must contain the natural Rioplatense persona instruction",
+		/When the user writes Spanish, answer in natural Peruvian Spanish with tú, never voseo or Argentine slang\./,
+		"gentleman prompt must contain the natural Peruvian persona instruction",
 	);
 });
