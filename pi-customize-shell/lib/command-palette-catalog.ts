@@ -20,6 +20,7 @@ export const COMMAND_PALETTE_CATALOG: readonly CommandPaletteCatalogGroup[] = [
 	{
 		title: "Configuration",
 		items: [
+			{ command: "qs:settings", label: "Settings · shortcuts" },
 			{ command: "qs:profiles", label: "Models and profiles" },
 			{ command: "qs:persona", label: "Switch persona" },
 			{ command: "qs:review-mode", label: "Review mode (receipt-driven development)" },

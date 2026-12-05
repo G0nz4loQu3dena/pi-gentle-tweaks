@@ -4,6 +4,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import gentleMusic from "../extensions/gentle-music.ts";
 import gentleTps from "../extensions/gentle-tps.ts";
 import startupBanner from "../extensions/startup-banner.ts";
+import qsSettings from "../extensions/qs-settings.ts";
 
 // gentle-shell#3386 phase 2: delegated children (GENTLE_PI_AGENTS_CHILD=1) have no
 // terminal, so the UI-only entrypoints register nothing there. Parents are unchanged.
@@ -31,6 +32,13 @@ function recorder() {
 	} as unknown as ExtensionAPI;
 	return { pi, events, commands, handlers };
 }
+
+test("S1: a child session registers no qs:settings command, shortcut or hook", (t) => {
+	asChild(t, true);
+	const r = recorder();
+	qsSettings(r.pi);
+	assert.deepEqual([r.events, r.commands], [[], []]);
+});
 
 const usage = { input: 7, output: 20, cacheRead: 3, cacheWrite: 2, totalTokens: 32 };
 

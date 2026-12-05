@@ -659,6 +659,7 @@ test("COMMAND_PALETTE_CATALOG matches the curated command set, in order", () => 
 	);
 	const byTitle = (title: string) => COMMAND_PALETTE_CATALOG.find((group) => group.title === title)?.items.map((item) => item.command);
 	assert.deepEqual(byTitle("Configuration"), [
+		"qs:settings",
 		"qs:profiles",
 		"qs:persona",
 		"qs:review-mode",

@@ -1,0 +1,37 @@
+import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { KeyId } from "@earendil-works/pi-tui";
+import { readShortcuts } from "../lib/qs-settings/store.ts";
+import { openSettings } from "../lib/qs-settings/view.ts";
+
+export default function settings(pi: ExtensionAPI, env: NodeJS.ProcessEnv = process.env): void {
+	if (env.GENTLE_PI_AGENTS_CHILD === "1") return;
+	const agentDir = env === process.env ? getAgentDir() : env.PI_CODING_AGENT_DIR || getAgentDir();
+	pi.registerCommand("qs:settings", {
+		description: "Open settings > Shortcuts: search /qs:* commands, press a combination to assign, change or remove a key. Run /reload after saving.",
+		handler: async (_args, ctx) => {
+			if (!ctx.hasUI || ctx.mode !== "tui") {
+				ctx.ui.notify("/qs:settings requires interactive TUI mode.", "warning");
+				return;
+			}
+			await openSettings(pi, ctx, env, agentDir);
+		},
+	});
+	// The host snapshots extension shortcuts at startup and /reload. Do not
+	// pretend that registering a key from a running dialog applies it live.
+	for (const [command, key] of Object.entries(readShortcuts(agentDir))) {
+		pi.registerShortcut(key as KeyId, {
+			description: `Run /${command}`,
+			handler: async ctx => {
+				if (!pi.getCommands().some(item => item.name === command)) {
+					ctx.ui.notify(`/${command} is not available in this session.`, "warning");
+					return;
+				}
+				if (!ctx.isIdle()) {
+					ctx.ui.notify("Wait until Pi is idle to run a command shortcut.", "warning");
+					return;
+				}
+				pi.sendUserMessage(`/${command}`, { expandPromptTemplates: true });
+			},
+		});
+	}
+}

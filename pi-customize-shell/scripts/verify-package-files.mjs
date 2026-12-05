@@ -35,6 +35,10 @@ export const installerPaths = Object.freeze([
 export const designCanvasAssetPaths = Object.freeze(Object.keys(DESIGN_CANVAS_ASSETS).map((name) => `assets/design-canvas/${name}`));
 
 export const requiredPaths = [
+  "extensions/qs-settings.ts",
+  "lib/qs-settings/store.ts",
+  "lib/qs-settings/view.ts",
+  "docs/qs-settings.md",
   "bin/gentle-shell.mjs",
   ...installerPaths,
   "extensions/gentle-notifications.ts",
