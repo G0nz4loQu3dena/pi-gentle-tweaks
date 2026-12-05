@@ -12,12 +12,13 @@ Branch: `feat/customize-shell`. Terminal UI skill: /Users/gonzaloquedena/.pi/age
 
 ## Tasks
 
-- T1 · S3, S4 · worker A · stats grid layout in extensions/startup-banner.ts with text snapshots at widths 80/100/120/160/200 · commit: pending
-- T2 · S1, S2 · worker B · /gentle:profiles grid + card margins in extensions/gentle-ai.ts with text snapshots at widths 80/120/160/200 · commit: pending
-- T3 · S1-S4 · parent · full suite vs base, visual check, docs, push · commit: pending
+- T1 · S3, S4 · worker A · stats grid layout in extensions/startup-banner.ts with text snapshots at widths 80/100/120/160/200 · commit: 184011e (done)
+- T2 · S1, S2 · worker B · /gentle:profiles grid + card margins in extensions/gentle-ai.ts with text snapshots at widths 80/120/160/200 · commit: 97cb0e9 + 8f9759c (done)
+- T3 · S1-S4 · parent · full suite vs base, visual check, docs, push · commit: this docs commit (done)
 
 ## Log
 
 - L1 (user, verbatim): "ok, pero mi idea era cambiar totalmente el layout: -'…Screenshot 2026-12-05 at 12.41.50 AM.png' -'…12.42.10 AM.png' - etc... dando un poco más de gap, por ejemplo acá el cuadro ese también está muy pegado a lo que aparece por debajo: '…12.42.58 AM.png' luego, me desagrada cuando el shell es algo más extenso como: '…12.43.40 AM.png', igual aparece muy pegado al banner y se ve como desalineado. Y cuando está muy pequeño: '…12.44.08 AM.png', pues no me agrada que todo se apile en una sola fila, siendo espacio desperdiciado por los lados, quizas se podría distribuir en más columnas. OBJETIVO - arreglar las observaciones realizadas"
 - L2 screenshot notes: wide (≈200 cols) stats split in 2 columns, left column starts left of the logo and the right column far right of center, stats start on the row right after the logo; narrow (≈160 cols) stats in a single 9-row column centered with empty sides; profiles table at ≈190 cols as described in S1; fallback card drawn directly on top of the next table row.
 - L3 lesson from previous feature: run the WHOLE affected test files (tests/gentle-ai.test.ts, tests/profile-fast-tier.test.ts, tests/profiles-panel-delegation-mode.test.ts, tests/routing-table-fallbacks.test.ts, tests/startup-banner.test.ts) — focused runs missed regressions before.
+- L4 evidence: redesign made tests/session-profile-extension.test.ts hang (fixture read profile names from a fixed row; the new blank spacing row shifted it) — fixed in the fixture (8f9759c), production code unchanged; its 2 remaining failures also fail on the base import. Full suite HEAD 12258 tests / 39 fail vs base 40; HEAD-only: 4 path-encoding environmental (space in checkout path) + 2 shell-git-runner-stall deadline tests and 1 skill-registry watcher test that pass when rerun alone/again (load-sensitive timing flakes in files this feature did not touch).
