@@ -54,6 +54,7 @@ export interface ShellBarModel {
 // live counters. Only the structured jobs count may join context/cost when
 // Status is absent; opaque extension statuses and working state stay excluded.
 export interface ShellHeaderModel {
+	oddStatus?: string;
 	jobs?: number;
 	cwd: string;
 	branch: string | null;
@@ -74,6 +75,7 @@ export interface ShellHeaderModel {
 export function buildShellHeaderModel(model: ShellBarModel, showJobs = false): ShellHeaderModel {
 	const { cwd, branch, dirty, modelId, effort, profile, contextPercent, contextHeadroom, costTotal, subscription, usage } = model;
 	return { cwd, branch, dirty, modelId, effort, profile, contextPercent, costTotal, subscription, usage,
+		...(oddStatus(model) ? { oddStatus: oddStatus(model) } : {}),
 		...(contextHeadroom !== undefined ? { contextHeadroom } : {}),
 		...(showJobs && model.jobs?.length ? { jobs: model.jobs.length } : {}) };
 }
@@ -168,10 +170,13 @@ function locationSegment(model: Pick<ShellBarModel, "cwd" | "branch" | "dirty">,
 		: theme.fg(ROLE.PATH, model.cwd) + dirty;
 }
 
-function executionSegment(modelId: string, effort: string | undefined, theme: ShellBarTheme): string {
-	return effort
-		? `${theme.fg(ROLE.MODEL, modelId)} ${theme.fg(ROLE.LABEL, "·")} ${theme.fg(ROLE.EFFORT, effort)}`
-		: theme.fg(ROLE.MODEL, modelId);
+function oddStatus(model: Pick<ShellBarModel, "statuses"> | ShellHeaderModel): string | undefined {
+	return "statuses" in model ? model.statuses.find(status => /^(?:ODD|ODD lite)$/.test(sanitizeStatus(status))) : model.oddStatus;
+}
+
+function executionSegment(modelId: string, effort: string | undefined, theme: ShellBarTheme, odd?: string): string {
+	const label = theme.fg(ROLE.MODEL, modelId) + (odd ? ` ${theme.fg(ROLE.LABEL, sanitizeStatus(odd))}` : "");
+	return effort ? `${label} ${theme.fg(ROLE.LABEL, "·")} ${theme.fg(ROLE.EFFORT, effort)}` : label;
 }
 
 function contextSegments({ contextPercent, contextHeadroom }: Pick<ShellBarModel, "contextPercent" | "contextHeadroom">, theme: ShellBarTheme, paint?: GaugePaint, withGauge = true): [string, ...string[]] {
@@ -189,11 +194,11 @@ function costSegment(costTotal: number, subscription: boolean, theme: ShellBarTh
 
 function buildSegments(model: ShellBarModel, theme: ShellBarTheme, presentation?: Presentation, paint?: GaugePaint): string[] {
 	const location = locationSegment(model, theme);
-	const modelSegment = executionSegment(model.modelId, model.effort, theme);
+	const modelSegment = executionSegment(model.modelId, model.effort, theme, oddStatus(model));
 	const [context] = contextSegments(model, theme, paint);
 	const cost = costSegment(model.costTotal, model.subscription, theme);
 	const usage = model.usage ? renderUsageBar(model.usage, theme, model.modelId, paint) : undefined;
-	const statuses = model.statuses.map((status) => theme.fg(ROLE.STATUS, sanitizeStatus(status)));
+	const statuses = model.statuses.filter(status => status !== oddStatus(model)).map((status) => theme.fg(ROLE.STATUS, sanitizeStatus(status)));
 	return [
 		...(presentation?.density === "minimal" ? [] : [theme.fg(ROLE.BRAND, SHELL_BAR_BRAND)]),
 		location,
@@ -352,7 +357,7 @@ export function renderShellTitleRow(model: ShellBarModel, theme: ShellBarTheme, 
 	const profileName = model.profile ? sanitizeStatus(model.profile) : "";
 	const profile = profileName ? ` ${theme.fg(ROLE.SEPARATOR, "·")} ${theme.fg(ROLE.LABEL, profileName)}` : "";
 	const right = options.model
-		? `${executionSegment(model.modelId, model.effort, theme)}${profile}`
+		? `${executionSegment(model.modelId, model.effort, theme, oddStatus(model))}${profile}`
 		: model.sessionName ? theme.fg(ROLE.VALUE, sanitizeStatus(model.sessionName)) : "";
 	return paintChromeRow(theme, ` ${fitPanelLine(left, right, Math.max(0, target - 2))} `);
 }
@@ -389,7 +394,7 @@ export function renderShellStatusBar(model: ShellBarModel, theme: ShellBarTheme,
 	const tier = model.profileTier ? ` ${theme.fg(ROLE.LABEL, "·")} ${theme.fg(model.profileTier === "fast" ? "warning" : ROLE.LABEL, model.profileTier === "fast" ? "Fast" : "Standard")}` : "";
 	const profileName = model.profile ? sanitizeStatus(model.profile) : "";
 	const profile = profileName ? ` ${theme.fg(ROLE.LABEL, "·")} ${theme.fg(ROLE.LABEL, profileName)}` : "";
-	const exec = presentation?.visibility.modelDetails === false ? "" : executionSegment(model.modelId, model.effort, theme);
+	const exec = presentation?.visibility.modelDetails === false ? "" : executionSegment(model.modelId, model.effort, theme, oddStatus(model));
 	const cost = showCounters ? costSegment(model.costTotal, model.subscription, theme) : "";
 	const contexts = showCounters ? contextSegments(model, theme, paint, !minimal) : [];
 	const counterStages = showCounters ? contexts.map((context) => [context, cost]) : [[]];
@@ -451,8 +456,8 @@ function headerLeftStages(model: ShellHeaderModel, theme: ShellBarTheme, showMod
 	const brand = theme.fg(ROLE.BRAND, theme.bold(HEADER_BRAND));
 	const location = locationSegment(model, theme);
 	if (!showModelDetails) return [[brand, location], [brand]];
-	const withEffort = executionSegment(model.modelId, model.effort, theme);
-	const modelOnly = executionSegment(model.modelId, undefined, theme);
+	const withEffort = executionSegment(model.modelId, model.effort, theme, oddStatus(model));
+	const modelOnly = executionSegment(model.modelId, undefined, theme, oddStatus(model));
 	const withProfile = model.profile ? `${withEffort} ${theme.fg(ROLE.LABEL, "·")} ${theme.fg(ROLE.MODEL, sanitizeStatus(model.profile))}` : withEffort;
 	return [
 		[brand, location, withProfile],

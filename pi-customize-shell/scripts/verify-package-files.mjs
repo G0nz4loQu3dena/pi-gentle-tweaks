@@ -87,6 +87,8 @@ export const requiredPaths = [
   ...designCanvasAssetPaths,
   "scripts/npm-pack-result.mjs",
   "assets/orchestrator.md",
+  "assets/orchestrator-lite.md",
+  "lib/odd-mode.ts",
   "assets/orchestrator-delegation.md",
   "assets/orchestrator-full-delegation.md",
   "assets/orchestrator-full-delegation-card.md",

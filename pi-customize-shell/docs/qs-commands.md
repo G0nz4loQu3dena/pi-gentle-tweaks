@@ -24,6 +24,7 @@ This table follows registrations in `extensions/*.ts`, including their registrat
 | `/qs:install-review` | Repair or refresh global review assets only. | — |
 | `/qs:jobs` | Inspect background jobs and output; `s` stops the selected running job. | — |
 | `/qs:mode` | Choose session permissions (`normal`, `auto`, `yolo`, `super-yolo`, `status`); `default <mode>` saves the primary-session default. | — |
+| `/qs:odd` | Toggle ODD on/lite; `lite`, `on` set and `status` shows the persisted choice. Works while busy; applies from the next message. Reassign in Shortcuts; removing a saved assignment restores Alt+O. | Alt+O |
 | `/qs:music` | Open the optional music player; control with `next`, `pause`, `play`, `stop`, `status`. | — |
 | `/qs:panel` | Open Activity/Status; select an agent to close Panel and open Agents focused on it, or inspect read-only review details. | — |
 | `/qs:persona` | Switch between `gentleman` (Peruvian Spanish) and `neutral`. | — |

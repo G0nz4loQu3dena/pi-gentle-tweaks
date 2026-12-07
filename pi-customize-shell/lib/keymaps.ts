@@ -28,6 +28,7 @@ export interface KeymapAction {
 }
 
 export const KEYMAP_ACTIONS: readonly KeymapAction[] = [
+	{ id: "odd", label: "Toggle ODD on/lite", env: "GENTLE_PI_ODD_KEY", defaultKey: "alt+o", command: "qs:odd" },
 	{ id: "commands", label: "Command palette", env: "GENTLE_PI_COMMANDS_KEY", defaultKey: "alt+k", command: "qs:commands" },
 	{ id: "changes", label: "Browse changes", env: "GENTLE_PI_SHELL_CHANGES_KEY", defaultKey: "alt+g", command: "qs:changes" },
 	{ id: "usage", label: "Subscription usage", env: "GENTLE_PI_SHELL_USAGE_KEY", defaultKey: "alt+u", command: "qs:usage" },

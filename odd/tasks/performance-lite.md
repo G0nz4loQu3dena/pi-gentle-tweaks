@@ -1,0 +1,30 @@
+# performance-lite
+
+Make simple tasks fast: an ODD lite mode toggled by a key, lighter images, a smaller tool/skills surface, script-editing guidance and a longer provider cache.
+Branch: `feat/customize-shell` (base ccde715, = main). Package: `pi-customize-shell/` (+ root `extensions/gentle-tweaks` only if needed).
+
+## Specs
+
+- **S1 (ODD lite + toggle)** "Modo ODD lite (/qs:odd lite|on)" + "Quisiera que para modo ODD lite, al presionar una combinacion de tecla, se vaya intercalando, asic como cuando preisono ctrl+P alterno modelos, pues alternar el ODD y trabajar respectivamente". Required: two modes, `on` (today's behavior, unchanged) and `lite`. `lite` keeps persona, language rules, safety, Risk-free concise work: work inline, read only what is needed, run the relevant check once, no feature documents/Engram task mirrors, no automatic worker/explore/verify subagents, no automatic commits, no review ceremony unless the user asks; injects a much smaller prompt block than `on` (measured). `/qs:odd` (no arg) toggles, `/qs:odd lite|on` sets; a default key cycles on↔lite (free of Pi/package collisions; assignable in /qs:settings Shortcuts like any /qs:* command) and works while Pi is busy (applies from the next turn); the current mode shows in the status/footer like the model; the choice persists across sessions; children unaffected.
+- **S2 (images)** "Imágenes livianas: Reducir capturas a ~1280 px y sacar del contexto las viejas." Required: images returned by `read` (and other tool results) are downscaled so the longest side is ≤ 1280 px (aspect kept, format kept or JPEG when smaller; never upscaled); images older than the last N (default 3) user turns are replaced in the model context by a short text placeholder (`[image omitted from context: <name or source> <w×h> — re-read the file to see it again]`) without altering the saved session file; configurable/off-switch documented.
+- **S3 (tools & skills diet)** "Herramientas y skills a dieta: Ocultar las de review cuando no se usan, acortar descripciones, menos tools de Engram y skills listadas una sola vez (~10–15k tokens menos por turno)." Required: review tools (gentle_review*) not sent to the model when RDD is off or ODD is lite; long tool descriptions trimmed without losing required contract text (digest-pinned contracts untouched); Engram tools reduced to the commonly used subset (search, save, update, get_observation, context, session_summary) unless the user re-enables all; the skills list appears once (no duplicate "Effective session skills" table when Pi already lists them); the per-turn skill disk scan is memoized. Measure prompt+tools tokens before/after.
+- **S4 (scripts + cache)** "Guía de scripts + caché larga: Editar scripts por partes en vez de regenerarlos y activar la caché de 1 h si Pi lo permite." Required: a short prompt rule (both modes): long generated scripts/documents are written to a file once and then patched with edits instead of regenerated whole; if Pi/provider supports long (1 h) prompt-cache retention, enable it for the primary session (document how), else report that it is unsupported.
+- **S5 (proof)** before/after numbers: base prompt + tool tokens in `on` and `lite`, image tokens for a 2000×1129 slide, and the full test suite with no new failures vs base.
+
+## Tasks
+
+- T1 · S1 · worker · ODD lite mode, /qs:odd, cycle key, status indicator, persistence · commit: see git log (done)
+- T2 · S2 · worker · image downscale + old-image pruning in context · commit: see git log (done)
+- T3 · S3 · worker · tools/skills diet + memoized skill scan · commit: pending
+- T4 · S4 · worker · script-editing rule + long cache · commit: pending
+- T5 · S1, S3 · verify (Risk item 3: prompt/tool contract changes) · commit: —
+- T6 · S5 · parent · measurements, full suite vs base, docs, push main · commit: pending
+
+## Log
+
+- L1 (user, verbatim): "necesito que realices un analisis completo a este entorno o al desarrollo que tenemos, necesito optimizar en lo posible todo esto desarrollado, ya que a veces corriendo tareas simples, como editar un ppt o desarrolalrlo, esta que se traba mucho, mnuy distinto a entornos utilizados como el harness de claude code, codex, etc..."
+- L2 evidence (parent analysis, PPT session 2026-12-07, 92 min): 79 model turns avg 16.5 s; slowest turns 2–3 min emitting 15–20k output tokens (whole python-pptx scripts); 12 slide images 2000×1129 (4.7 MB) kept in context, max context 282k tokens; first-turn cacheWrite 54,153 tokens; turn 5 full cache miss rewrote 87,169 tokens (idle > 5 min); RDD status 0.02 s; git status in ~ 0.05 s. Explorer estimates: tool definitions ~16k tokens (incl. 22 Engram tools, long gentle_review* descriptions), ODD/orchestrator/persona/RDD ~10k, skills listed twice ~6–10k, context files ~6k; per-turn skill-registry scanDisk without memo (skill-registry.ts:992–1004, :461); usage-footer fetch every 60 s.
+- L3 (user, verbatim): selected "1 · Modo ODD lite (/qs:odd lite|on)", "2 · Imágenes livianas", "3 · Herramientas y skills a dieta", "4 · Guía de scripts + caché larga" with "Quisiera que para modo ODD lite, al presionar una combinacion de tecla, se vaya intercalando, asic como cuando preisono ctrl+P alterno modelos, pues alternar el ODD y trabajar respectivamente"
+- L4 decision (parent): S2 placeholder text is `[image omitted from context: <name or source> <w×h> — re-read the file to see it again]`; T1 shortcut alt+o via lib/keymaps.ts (shared KEYMAP_ACTIONS) approved.
+- L5 evidence T1: lite injects 3,086 B vs 36,957 B in on (native review + todo); on golden unchanged; alt+o via KEYMAP_ACTIONS, reassignable; busy toggle applies next message; ODD shown beside model; RED 6/7 → GREEN 15/15; gentle-ai.test 208/208; qs-settings* 108/108; keymaps 13/13.
+- L6 evidence T2: Pi resizeImage (Photon/WASM) in extensions/qs-images.ts; primary-only pruning with the S2 placeholder; slide 3,011 → 1,234 tokens; 12-slide history 36,128 → 3,702; RED 5 fails → GREEN 49/49; 3 quiet-tool-rendering pi-pretty failures reported as pre-existing (to confirm in T6).

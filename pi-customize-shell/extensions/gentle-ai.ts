@@ -12,6 +12,7 @@ import { defaultTempScratchFs, isTempScratchRemoval, type TempScratchFs } from "
 import { SHELL_COMMAND_TOOLS } from "../lib/background-jobs.ts";
 import { evaluateDeliveredTestTool } from "../lib/delivered-test-lint.ts";
 import { commitSliceToolResult } from "../lib/commit-slice-signal.ts";
+import { beginOddModeRun, isNamedAgentStartEvent, oddModeForRun, oddModeLabel, ODD_STATUS_KEY, registerOddMode, type OddMode } from "../lib/odd-mode.ts";
 import { withReviewerProgress } from "../lib/reviewer-stream.ts";
 import { checkDeliveryConflictMarkers } from "../lib/delivery-conflict-markers.ts";
 import { appendContextBackstopNotice, createContextBackstopSignal, createThrottledContextMeasure } from "../lib/context-backstop.ts";
@@ -1897,7 +1898,12 @@ function buildGentlePrompt(
 	rddStatusLine: string = renderRddStatusLine(undefined),
 	hostMode?: string,
 	delegationMode: OrchestratorMode = DEFAULT_ORCHESTRATOR_MODE,
+	oddMode: OddMode = "on",
 ): string {
+	if (oddMode === "lite") {
+		const personaPrompt = persona === "neutral" ? NEUTRAL_PERSONA_PROMPT : GENTLEMAN_PERSONA_PROMPT;
+		return `Current persona mode: ${persona}\n\n${personaPrompt}\n\n${readFileSync(join(ASSETS_DIR, "orchestrator-lite.md"), "utf8").trim()}`;
+	}
 	// cost-speed-painpoints S5, P14 (PD-57): each persona states its Spanish register once, in its
 	// own bullets, so no second Language line repeats it.
 	const personaPrompt =
@@ -2425,23 +2431,6 @@ function readStringPath(value: unknown, path: string[]): string | undefined {
 		current = current[key];
 	}
 	return typeof current === "string" ? current : undefined;
-}
-
-function readAgentStartNames(event: unknown): string[] {
-	return [
-		readStringPath(event, ["agentName"]),
-		readStringPath(event, ["agent"]),
-		readStringPath(event, ["name"]),
-		readStringPath(event, ["agent", "name"]),
-		readStringPath(event, ["subagent", "name"]),
-	]
-		.filter((value): value is string => value !== undefined)
-		.map((value) => value.trim())
-		.filter((value) => value.length > 0);
-}
-
-function isNamedAgentStartEvent(event: unknown): boolean {
-	return readAgentStartNames(event).length > 0;
 }
 
 function normalizePolicyPath(value: string): string {
@@ -12482,6 +12471,8 @@ function createGentleAiExtensionForTesting(
 	const candidateViews = dependencies.candidateViews === undefined ? new CandidateViewRegistry() : dependencies.candidateViews;
 	const herdrLifecycle = createHerdrConfirmationLifecycle(pi.events);
 	const permissionEnvironment = dependencies.processEnv ?? process.env;
+	registerOddMode(pi, permissionEnvironment);
+	const liteRun = (ctx: ExtensionContext) => oddModeForRun(ctx.sessionManager, permissionEnvironment) === "lite";
 	let autoPermissions: AutoPermissionRuntime | undefined;
 	const yolo = registerYoloSessionPolicy(pi, permissionEnvironment, { onChange: () => autoPermissions?.cancelPending() });
 	let classifier: AutoPermissionClassifier | undefined;
@@ -13320,8 +13311,10 @@ function createGentleAiExtensionForTesting(
 		const isNamedAgent = isNamedAgentStartEvent(event);
 		const isChildSession = permissionEnvironment.GENTLE_PI_AGENTS_CHILD === "1";
 		const isPrimarySession = !isNamedAgent && !isChildSession;
+		const oddMode = isPrimarySession ? beginOddModeRun(ctx.sessionManager, permissionEnvironment, event.systemPromptOptions) : "on";
+		if (isPrimarySession) ctx.ui.setStatus?.(ODD_STATUS_KEY, oddModeLabel(oddMode));
 		const subagentDepthKey = pendingReviewConsentSessionKey(ctx, pendingReviewConsentFallbackKey);
-		if (isPrimarySession && !ctx.signal?.aborted) explorationBudget.start(subagentDepthKey);
+		if (isPrimarySession && oddMode === "on" && !ctx.signal?.aborted) explorationBudget.start(subagentDepthKey);
 		if (isNamedAgent || isChildSession) {
 			processAgentEndSubagentDepth.set(subagentDepthKey, (processAgentEndSubagentDepth.get(subagentDepthKey) ?? 0) + 1);
 		} else {
@@ -13367,7 +13360,7 @@ function createGentleAiExtensionForTesting(
 			ctx.cwd === promptCwd && (promptManager?.getCwd?.() ?? promptCwd) === promptCwd;
 		// A startup read still in flight fills the memo: wait for it within the
 		// same deadline instead of spawning the same STATUS a second time.
-		const inFlightModeRead = isPrimarySession ? startupModeReads.get(promptCwd) : undefined;
+		const inFlightModeRead = isPrimarySession && oddMode === "on" ? startupModeReads.get(promptCwd) : undefined;
 		if (inFlightModeRead !== undefined) await Promise.race([inFlightModeRead, rddAbortRejection(rddStatusSignal)]).catch(() => undefined);
 		if (!currentPrompt()) {
 			updateYoloPrompt(event.systemPromptOptions, false, false);
@@ -13376,7 +13369,7 @@ function createGentleAiExtensionForTesting(
 			return undefined;
 		}
 		const promptGeneration = rddStatusGeneration(promptCwd);
-		const nextRddStatusLine = isPrimarySession
+		const nextRddStatusLine = isPrimarySession && oddMode === "on"
 			? await resolveRddStatusLine(nativeReviewCli, promptCwd, rddStatusSignal, undefined, ctx, rddStatusTimeoutMs)
 			: undefined;
 		if (!currentPrompt()) {
@@ -13396,7 +13389,7 @@ function createGentleAiExtensionForTesting(
 		rddOffReviewLoadout = isPrimarySession && isRddStatusLineOff(rddStatusLine);
 		if (rddOffReviewLoadout) applyRddOffReviewPrompt(event.systemPromptOptions as ReviewToolPromptOptions | undefined);
 		const sessionWorkflow = isPrimarySession ? resolveSessionWorkflow(ctx, permissionEnvironment) : undefined;
-		const gentlePrompt = rddStatusLine === undefined
+		const gentlePrompt = !isPrimarySession
 			? ""
 			: `\n\n${buildGentlePrompt(
 					readPersonaMode(ctx.cwd),
@@ -13409,6 +13402,7 @@ function createGentleAiExtensionForTesting(
 					// Enter back restores them. A child or named-agent session keeps the
 					// organic rules: its own instructions are the bounded task it received.
 					sessionWorkflow?.orchestratorMode ?? DEFAULT_ORCHESTRATOR_MODE,
+					oddMode,
 				)}`;
 		// gentle-pi#560 / gentle-ai#4056, #4057: inject the mirrored provider
 		// contract bundle's review execution contract for the primary session
@@ -13416,7 +13410,7 @@ function createGentleAiExtensionForTesting(
 		// gentle-shell#1494: skip it while RDD reads off, since no review can
 		// start; on and unknown keep it so the reviewed path never loses it.
 		const reviewContractPrompt =
-			isPrimarySession && nativeReviewCli !== null && !isRddStatusLineOff(rddStatusLine)
+			isPrimarySession && oddMode === "on" && nativeReviewCli !== null && !isRddStatusLineOff(rddStatusLine)
 				? (() => {
 					const fragment = loadReviewContractPromptFragment(ctx);
 					return fragment === null ? "" : `\n\n${fragment}`;
@@ -13446,7 +13440,7 @@ function createGentleAiExtensionForTesting(
 		const primaryRole: ControlledEngineeringRole | undefined =
 			sessionWorkflow?.orchestratorMode === "organic" && sessionWorkflow.controlledEngineering === true ? "writer" : undefined;
 		const childRole = CONTROLLED_ENGINEERING_ROLES.find((role) => role === childMark);
-		const controlledRole = isPrimarySession ? primaryRole : isChildSession ? childRole : undefined;
+		const controlledRole = isPrimarySession ? (oddMode === "lite" ? undefined : primaryRole) : isChildSession ? childRole : undefined;
 		controlledForRequest = isPrimarySession || isChildSession ? controlledRole !== undefined : undefined;
 		updateControlledEngineeringPrompt(event.systemPromptOptions, controlledRole);
 		const promptMode = isPrimarySession ? await yolo.mode(ctx) : "normal";
@@ -13470,7 +13464,7 @@ function createGentleAiExtensionForTesting(
 		if (subagentDepth > 0) processAgentEndSubagentDepth.set(sessionKey, subagentDepth - 1);
 		if (nativeReviewCli?.reviewMode === undefined || nativeReviewCli.targetStatus === undefined) return;
 		if (ctx.hasUI !== true || !reminderSessionActive) return;
-		if (subagentDepth > 0) return;
+		if (subagentDepth > 0 || liteRun(ctx)) return;
 		const root = resolveSessionWorktree(ctx.cwd, ctx.cwd)?.root;
 		if (!root) return;
 		let mutation: string | undefined;
@@ -13523,7 +13517,7 @@ function createGentleAiExtensionForTesting(
 	pi.on("agent_before_settle", (event, ctx) => {
 		if (permissionEnvironment.GENTLE_PI_AGENTS_CHILD !== "1") {
 			const sessionKey = pendingReviewConsentSessionKey(ctx, pendingReviewConsentFallbackKey);
-			if ((verifierSettleNamedRuns.get(sessionKey) ?? 0) <= 0 && event.outcome === "completed") {
+			if ((verifierSettleNamedRuns.get(sessionKey) ?? 0) <= 0 && !liteRun(ctx) && event.outcome === "completed") {
 				const reminder = verifierSettleReminders.beforeSettle(
 					sessionKey,
 					finalAssistantText(event.context.contextMessages),
@@ -13574,19 +13568,19 @@ function createGentleAiExtensionForTesting(
 		// so a crossing is announced on the next sampled result — never later than one window past it.
 		const sessionKey = pendingReviewConsentSessionKey(ctx, pendingReviewConsentFallbackKey);
 		const primary = permissionEnvironment.GENTLE_PI_AGENTS_CHILD !== "1" && (processAgentEndSubagentDepth.get(sessionKey) ?? 0) === 0;
-		const explorationNotice = explorationBudget.result(sessionKey, event, primary, ctx.signal?.aborted === true, () => resolveSessionWorkflow(ctx, permissionEnvironment).orchestratorMode);
+		const explorationNotice = explorationBudget.result(sessionKey, event, primary && !liteRun(ctx), ctx.signal?.aborted === true, () => resolveSessionWorkflow(ctx, permissionEnvironment).orchestratorMode);
 		// Keep discovery payloads intact. Steer only an already-active run so the
 		// next model step sees the notice without starting a new run while idle.
 		if (explorationNotice && typeof ctx.isIdle === "function" && !ctx.isIdle()) {
 			try { pi.sendMessage({ customType: "gentle-pi.exploration-budget", content: explorationNotice, details: explorationBudget.facts(sessionKey), display: true }, { deliverAs: "steer", triggerTurn: true }); } catch { /* Advisory only. */ }
 		}
 		let notice: string | undefined;
-		try { notice = primary ? contextBackstopSignal(sessionKey, contextBackstopMeasure(sessionKey, () => ctx.getContextUsage?.()), () => resolveSessionWorkflow(ctx, permissionEnvironment).orchestratorMode) : undefined; } catch { notice = undefined; }
+		try { notice = primary && !liteRun(ctx) ? contextBackstopSignal(sessionKey, contextBackstopMeasure(sessionKey, () => ctx.getContextUsage?.()), () => resolveSessionWorkflow(ctx, permissionEnvironment).orchestratorMode) : undefined; } catch { notice = undefined; }
 		const withNotice = (patch: ToolResultEventResult | undefined) => notice ? appendContextBackstopNotice(event, patch, notice) : patch;
 		// Harness roadmap T4: a parent commit reports the branch's authored
 		// changed lines so delivery slicing reads a number, not an estimate.
 		if (SHELL_COMMAND_TOOLS.has(event.toolName)) {
-			if (permissionEnvironment.GENTLE_PI_AGENTS_CHILD === "1") return undefined;
+			if (permissionEnvironment.GENTLE_PI_AGENTS_CHILD === "1" || (primary && liteRun(ctx))) return undefined;
 			try { return withNotice(await commitSliceToolResult(event, ctx.cwd)); } catch { return withNotice(undefined); }
 		}
 		await recordWriteResult(event, ctx);
@@ -13675,7 +13669,7 @@ function createGentleAiExtensionForTesting(
 			return { block: true, reason: `${event.toolName} runs only as a direct tool call: call it directly, never from codemode or another tool.` };
 		}
 		const primaryToolCall = permissionEnvironment.GENTLE_PI_AGENTS_CHILD !== "1" && (processAgentEndSubagentDepth.get(pendingReviewConsentSessionKey(ctx, pendingReviewConsentFallbackKey)) ?? 0) === 0;
-		if (primaryToolCall && !ctx.signal?.aborted) explorationBudget.call(pendingReviewConsentSessionKey(ctx, pendingReviewConsentFallbackKey), event.toolCallId, event.toolName, event.parentToolCallId);
+		if (primaryToolCall && !liteRun(ctx) && !ctx.signal?.aborted) explorationBudget.call(pendingReviewConsentSessionKey(ctx, pendingReviewConsentFallbackKey), event.toolCallId, event.toolName, event.parentToolCallId);
 		// #2652: count a verifier launch attempt before any admission check can reject it.
 		if (primaryToolCall) verifierSettleReminders.toolCall(pendingReviewConsentSessionKey(ctx, pendingReviewConsentFallbackKey), event.toolName, event.input);
 		// One early mode read settles the session binding (and its one-time epoch

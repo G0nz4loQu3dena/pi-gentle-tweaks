@@ -1,0 +1,77 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { gentlePiConfigHome } from "./agent-home.ts";
+import { writeJsonAtomic } from "../extensions/history/atomic-write.ts";
+import { effectiveKey, loadKeymaps } from "./keymaps.ts";
+import { readShortcuts } from "./qs-settings/store.ts";
+
+export type OddMode = "on" | "lite";
+
+/** Pi and agent-provider versions use different names for the named-agent marker. */
+export function isNamedAgentStartEvent(event: unknown): boolean {
+ const read = (path: string[]) => {
+  let current: unknown = event;
+  for (const key of path) {
+   if (current === null || typeof current !== "object") return undefined;
+   current = (current as Record<string, unknown>)[key];
+  }
+  return typeof current === "string" && current.trim().length > 0;
+ };
+ return [["agentName"], ["agent"], ["name"], ["agent", "name"], ["subagent", "name"]].some(read);
+}
+export const ODD_MODE_FILE = "odd-mode.json";
+export const ODD_STATUS_KEY = "gentle-pi.odd";
+const runs = new WeakMap<object, OddMode>();
+const boundaries = new WeakMap<object, OddMode>();
+
+/** Missing/invalid configuration preserves the historical prompt. Children never inherit lite. */
+export function readOddMode(env: NodeJS.ProcessEnv = process.env): OddMode {
+ if (env.GENTLE_PI_AGENTS_CHILD === "1") return "on";
+ try {
+  const data = JSON.parse(readFileSync(join(gentlePiConfigHome(env), ODD_MODE_FILE), "utf8"));
+  return data?.schema === 1 && data.mode === "lite" ? "lite" : "on";
+ } catch { return "on"; }
+}
+
+export function oddModeLabel(mode: OddMode): string { return mode === "lite" ? "ODD lite" : "ODD"; }
+
+/** Pin at the user-message boundary, so a busy shortcut never changes an in-flight run. */
+export function beginOddModeRun(manager: object, env: NodeJS.ProcessEnv = process.env, boundary?: object): OddMode {
+ const mode = (boundary ? boundaries.get(boundary) : undefined) ?? readOddMode(env);
+ if (boundary) boundaries.set(boundary, mode);
+ runs.set(manager, mode);
+ return mode;
+}
+
+export function oddModeForRun(manager: object, env: NodeJS.ProcessEnv = process.env): OddMode {
+ return env.GENTLE_PI_AGENTS_CHILD === "1" ? "on" : runs.get(manager) ?? readOddMode(env);
+}
+
+/** Registered by gentle-ai, not a separate auto-loaded extension. */
+export function registerOddMode(pi: ExtensionAPI, env: NodeJS.ProcessEnv = process.env): void {
+ if (env.GENTLE_PI_AGENTS_CHILD === "1") return;
+ const publish = (ctx: { ui: { setStatus?: (key: string, text: string) => void } }, mode: OddMode) => ctx.ui.setStatus?.(ODD_STATUS_KEY, oddModeLabel(mode));
+ const change = (arg: string, ctx: { ui: { notify(message: string, type: "info" | "warning" | "error"): void; setStatus?: (key: string, text: string) => void } }) => {
+  const current = readOddMode(env);
+  if (arg === "status") { publish(ctx, current); ctx.ui.notify(oddModeLabel(current), "info"); return; }
+  if (arg !== "" && arg !== "on" && arg !== "lite") { ctx.ui.notify("Usage: /qs:odd [lite|on|status]. ODD unchanged.", "warning"); return; }
+  const next: OddMode = arg === "on" || arg === "lite" ? arg : current === "on" ? "lite" : "on";
+  if (!writeJsonAtomic(join(gentlePiConfigHome(env), ODD_MODE_FILE), { schema: 1, mode: next })) {
+   ctx.ui.notify("Could not save ODD mode. ODD unchanged.", "error"); return;
+  }
+  publish(ctx, next);
+  ctx.ui.notify(`${oddModeLabel(next)} — applies from the next message`, "info");
+ };
+ pi.registerCommand("qs:odd", {
+  description: "Toggle ODD on/lite, or set lite|on|status. Persists; applies from the next message, including while busy. Alt+O cycles by default.",
+  handler: async (args, ctx) => change(args.trim().toLowerCase(), ctx),
+ });
+ // /qs:settings owns a saved command shortcut; never also register the default.
+ const agentDir = env === process.env ? getAgentDir() : env.PI_CODING_AGENT_DIR || getAgentDir();
+ const key = readShortcuts(agentDir)["qs:odd"] ? undefined : effectiveKey("odd", env, loadKeymaps(env).bindings);
+ if (key) pi.registerShortcut?.(key as Parameters<ExtensionAPI["registerShortcut"]>[0], {
+  description: "Toggle /qs:odd on/lite (next message)", handler: async ctx => change("", ctx),
+ });
+ pi.on("session_start", async (_event, ctx) => publish(ctx, readOddMode(env)));
+}

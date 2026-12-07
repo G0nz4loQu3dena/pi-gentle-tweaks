@@ -47,6 +47,14 @@ Slash commands use **`/qs:*`**, not the former `/gentle:*` namespace; old names 
 
 - **`/qs:settings`: Shortcuts + custom tabs.** Assign command keys in responsive columns; conflicts are refused, assignments persist and apply after `/reload` or restart. **+** turns a description into an allowlisted settings form or session preferences with optional installed-skill links: name → inherited-model confirmation → background build → validated JSON Draft. Save, request changes on top, undo or revisit history; no generated code or run-command buttons. Preferences enter primary sessions only. See the [settings guide](docs/qs-settings.md) for keys, storage, safety and reload behavior.
 
+### ODD lite for quick tasks
+
+`/qs:odd` or **Alt+O** cycles `on` ↔ `lite`; `/qs:odd lite|on|status` sets or shows it. The choice persists in `odd-mode.json` beside the other Gentle config (`GENTLE_PI_CONFIG_HOME` when set); default is `on`. Busy toggles apply from the next message, never rewrite the current run. The model/status line shows **ODD** or **ODD lite**.
+
+Lite keeps identity, persona, reply-language rules and safety guards, but works inline: understand, do the work, run the relevant check once, report concisely. It creates no feature documents or Engram task mirrors, launches no automatic explore/worker/verify agents, makes no automatic commits, and runs no review lifecycle unless asked. Delegation, verifier, commit-slice, context-backstop and todo nags are suppressed; the todo tool remains available. Child and named-agent instructions are unchanged. `on` retains the original prompt and workflow.
+
+Reassign `/qs:odd` in `/qs:settings` → Shortcuts, then `/reload`. Removing its saved assignment restores Alt+O. `GENTLE_PI_ODD_KEY=off` disables the default key; a custom value overrides its shared keymap default. A saved Shortcuts assignment takes precedence over that default registration.
+
 ### Panel and agents
 
 `/qs:panel` works with `GENTLE_PI_SHELL=off` without enabling the rest of the Shell UI. It separates **ACTIVITY** (Todos, Jobs, Agents) from **STATUS** (Changes, Review, Integrations), with height-aware gaps.

@@ -316,6 +316,20 @@ for (const busy of [true, false]) test(`saved shortcut uses SDK command dispatch
  assert.equal(readFileSync(path, "utf8"), before);
 });
 
+test("ODD default appears in Shortcuts, can be reassigned, and keeps collision protection for other commands", async t => {
+ const { boot, path } = setup(t);
+ const r = boot(false, 120, 30, ["qs:odd", "qs:panel", "qs:settings"]);
+ await r.run([...select("odd"), ESC]);
+ assert.ok(r.frames.some(frame => frame.includes("Current alt+o · Pending alt+o")));
+ const changed = boot(false, 120, 30, ["qs:odd", "qs:panel", "qs:settings"]);
+ await changed.run([...record("odd", "\x1b[111;7u"), "s", ESC]);
+ assert.deepEqual(JSON.parse(readFileSync(path, "utf8")).bindings, { "qs:odd": "ctrl+alt+o" });
+ const before = readFileSync(path, "utf8"), collision = boot(false, 120, 30, ["qs:odd", "qs:panel", "qs:settings"]);
+ await collision.run([...record("panel", "\x1b[111;3u"), "s", ESC]);
+ assert.equal(readFileSync(path, "utf8"), before);
+ assert.ok(collision.messages.some(([message]) => message.includes("Toggle ODD on/lite")));
+});
+
 test("unavailable command never becomes an agent prompt", async t => {
  const { boot, path } = setup(t);
  writeFileSync(path, JSON.stringify({ schema: 1, bindings: { "qs:missing": "alt+p" } }));

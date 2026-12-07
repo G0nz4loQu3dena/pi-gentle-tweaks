@@ -2,6 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { ScrollView, Text, truncateToWidth, type Component, type TUI } from "@earendil-works/pi-tui";
 import { appendSystemPromptOnce } from "../lib/append-system-prompt.ts";
 import { gentlePiConfigHome } from "../lib/agent-home.ts";
+import { beginOddModeRun, isNamedAgentStartEvent } from "../lib/odd-mode.ts";
 import type { OrchestratorMode } from "../lib/agent-profiles.ts";
 import { resolveOrchestratorMode } from "../lib/orchestrator-mode-policy.ts";
 import { NativePointerRegion } from "../lib/native-pointer-region.ts";
@@ -102,6 +103,7 @@ interface TodoSession {
 	collapsed: boolean;
 	/** A finished list stays on screen for the turn it finished in, then clears. */
 	clearOnNextTurn: boolean;
+	lite?: boolean;
 	/** The last state snapshot sent to the transcript. */
 	lastSent: string | undefined;
 	/** A snapshot queued during the current turn; Pi appends it at turn_end. */
@@ -383,6 +385,8 @@ export default function gentleTodo(pi: ExtensionAPI, env: NodeJS.ProcessEnv = pr
 
 	pi.on("before_agent_start", (event, ctx) => {
 		const current = session(ctx);
+		const named = isNamedAgentStartEvent(event);
+		current.lite = !named && beginOddModeRun(ctx.sessionManager, env, event.systemPromptOptions) === "lite";
 		// Match session replay's user-message clock; custom wakes still receive the rules below.
 		if (event.messageType !== "custom") current.turn += 1;
 		if (current.tui) invalidateSidebar(current.tui);
@@ -394,7 +398,7 @@ export default function gentleTodo(pi: ExtensionAPI, env: NodeJS.ProcessEnv = pr
 		// gentle-shell#1485: pi-claude-bridge drops a handler-returned
 		// systemPrompt, so the rules block goes through appendSystemPrompt. It is
 		// the same bytes on every turn, list or no list (gentle-shell#1662).
-		appendSystemPromptOnce(event.systemPromptOptions, todoPromptBlock(todoOrchestratorMode(ctx, env)));
+		if (!current.lite) appendSystemPromptOnce(event.systemPromptOptions, todoPromptBlock(todoOrchestratorMode(ctx, env)));
 		return undefined;
 	});
 
@@ -440,7 +444,7 @@ export default function gentleTodo(pi: ExtensionAPI, env: NodeJS.ProcessEnv = pr
 		const state = todoStateMessage(current.state) ?? (seen === undefined || seen === TODO_CLOSED_STATE ? undefined : TODO_CLOSED_STATE);
 		if (state !== undefined && seen !== state) add(STATE_TYPE, state, (details) => persistState(current, state, details));
 		const actionable = current.state.tasks.some((task) => task.status === "pending" || task.status === "in_progress");
-		if (!current.reminded && current.toolTurnsSinceWrite >= REMIND_AFTER_TOOL_TURNS && actionable) {
+		if (!current.lite && !current.reminded && current.toolTurnsSinceWrite >= REMIND_AFTER_TOOL_TURNS && actionable) {
 			current.reminded = true;
 			add(REMINDER_TYPE, TODO_REMINDER, (details) => pi.sendMessage?.({ customType: REMINDER_TYPE, content: TODO_REMINDER, display: false, details }, { triggerTurn: false }));
 		}
