@@ -197,6 +197,9 @@ test("S3: organic and full delegation keep the authorized-work boundary under RD
 // Verifier B1: the full-delegation Verify mechanism routes a verifier setup failure to that module (+92 B).
 // cost-speed P14: the duplicate gentleman Language line (-80 B, PD-57) and the core's evidence-budget number aligned
 // to the runtime (-12 B in both modes, PD-81); measured organic 24,164/24,416 B and full delegation 22,131/22,383 B.
+// performance-lite S4 deliberately adds this rule to both on-mode prompts.
+// Keep the prior budgets and allow only the exact required bullet's bytes.
+const SCRIPT_RULE_BYTES = Buffer.byteLength("- For long generated scripts or documents (more than ~150 lines), write them to a file once, then use targeted edits; never regenerate the whole file to change a part. Run long scripts from the file.\n", "utf8");
 const PRIMARY_PROMPT_BUDGETS: Record<(typeof MODES)[number], Record<(typeof PERSONAS)[number], number>> = {
 	// fix/temp-dir-exemption (user decision 2026-11-16, approved up to +175 B): the confinement clause exempts the OS temp
 	// directory in every mode and persona; measured organic 24,164/24,416 -> 24,251/24,503 B and full delegation
@@ -213,7 +216,7 @@ test("S5: the rendered primary prompt fits the lowered per-mode budgets", (t) =>
 	for (const mode of MODES) for (const persona of PERSONAS) {
 		const bytes = Buffer.byteLength(render(persona, mode), "utf8");
 		t.diagnostic(`${mode}/${persona}: ${bytes} B (budget ${PRIMARY_PROMPT_BUDGETS[mode][persona]} B)`);
-		assert.ok(bytes <= PRIMARY_PROMPT_BUDGETS[mode][persona], `${mode}/${persona} primary prompt is ${bytes} B, over ${PRIMARY_PROMPT_BUDGETS[mode][persona]} B`);
+		assert.ok(bytes <= PRIMARY_PROMPT_BUDGETS[mode][persona] + SCRIPT_RULE_BYTES, `${mode}/${persona} primary prompt is ${bytes} B, over ${PRIMARY_PROMPT_BUDGETS[mode][persona] + SCRIPT_RULE_BYTES} B`);
 	}
 });
 

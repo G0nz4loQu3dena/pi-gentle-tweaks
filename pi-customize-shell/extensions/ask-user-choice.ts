@@ -29,7 +29,7 @@ const ChoiceParamsSchema = Type.Object(
 			description: "Two to four ordered options",
 		}),
 		allowCustomResponse: Type.Optional(Type.Boolean({
-			description: "Default true: free text. Set false for provider consent, maintenance or exact opaque-token decisions.",
+			description: "Defaults to true: shows a \"Type your answer\" free-text entry. Set false for provider-owned consent prompts, maintenance authorizations, or any exact opaque-token decision.",
 		})),
 	},
 	{ additionalProperties: false },
@@ -230,7 +230,7 @@ export default function askUserChoice(pi: ExtensionAPI): void {
 		name: CHOICE_TOOL_NAME,
 		renderShell: "self",
 		label: "Ask User Choice",
-		description: "Ask one single-select question (2-4 ordered options). A \"Type your answer\" free-text entry is shown unless allowCustomResponse is false.",
+		description: "Ask one single-select question with two to four ordered options. A \"Type your answer\" free-text entry is shown unless allowCustomResponse is false.",
 		promptSnippet: "Ask one single-select question with 2-4 options plus a default Type your answer entry",
 		promptGuidelines: [
 			"Use ask_user_choice only when a genuine human decision remains and one single-select question with two to four ordered options represents it exactly; when no genuine human decision remains, execute the authorized work without asking, and a technical decision the agent owns never becomes an ask_user_choice call.",

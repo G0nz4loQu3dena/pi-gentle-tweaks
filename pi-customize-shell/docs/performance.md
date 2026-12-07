@@ -84,6 +84,12 @@ The preliminary hand-built 53-skill list produced a zero-byte supplement; it was
 
 Many apparent owner duplicates are symlinks: for example `.claude/skills/caveman` points to `.agents/skills/caveman`. Pi canonicalizes/deduplicates these paths already. No additional duplicate-list saving is claimed for that owner layout. Deterministic public-hook tests verify that byte-identical and symlinked copies are excluded, while distinct same-name project overrides and their consent paths survive.
 
+### Regression-restoration checkpoint
+
+The full-suite regression pass restores the base `orchestrator_session_id` description, `subagent_run` admission sentence, review-input escalation guidance, both digest-pinned ask declarations, and the todo blocked-note requirement. The measurement table above predates these restorations; its tool-byte totals are historical checkpoints, not current totals. Contract preservation takes precedence over the provisional description-length limits. The on-mode prompt budget allows only the exact S4 script bullet beyond its prior limits.
+
+Validation copies must have a no-space path and run package tests from the package's Git root (several fixtures use `process.cwd()`). Clear inherited child-session routing with `GENTLE_PI_AGENTS_CHILD=0` for primary-session tests; otherwise child suppression hides tools and bypasses primary profile/skill setup.
+
 ### Text retained because contracted
 
 - `ask_user_choice`: `"Type your answer" free-text entry is shown unless allowCustomResponse is false`.

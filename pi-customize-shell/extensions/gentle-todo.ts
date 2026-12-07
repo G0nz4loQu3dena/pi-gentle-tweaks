@@ -71,7 +71,7 @@ const TOOL_PARAMETERS = {
 					id: { type: "integer", description: "Existing task id to keep." },
 					title: { type: "string", description: "Short imperative title, e.g. 'Write the parser'." },
 					status: { type: "string", enum: STATUS_ENUM, description: "Default pending; blocked waits externally; dropped is intentionally abandoned." },
-					note: { type: "string", description: "Current activity while in_progress; blocked requires the waiting reason." },
+					note: { type: "string", description: "What is happening right now, shown while in_progress, e.g. 'writing tests'; required for blocked, naming what it waits for, e.g. 'waiting for an admin'." },
 				},
 			},
 		},

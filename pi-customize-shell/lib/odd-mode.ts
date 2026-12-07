@@ -37,15 +37,16 @@ export function readOddMode(env: NodeJS.ProcessEnv = process.env): OddMode {
 export function oddModeLabel(mode: OddMode): string { return mode === "lite" ? "ODD lite" : "ODD"; }
 
 /** Pin at the user-message boundary, so a busy shortcut never changes an in-flight run. */
-export function beginOddModeRun(manager: object, env: NodeJS.ProcessEnv = process.env, boundary?: object): OddMode {
+export function beginOddModeRun(manager: object | undefined, env: NodeJS.ProcessEnv = process.env, boundary?: object): OddMode {
  const mode = (boundary ? boundaries.get(boundary) : undefined) ?? readOddMode(env);
  if (boundary) boundaries.set(boundary, mode);
- runs.set(manager, mode);
+ // Minimal/headless hosts may not expose a session manager.
+ if (manager) runs.set(manager, mode);
  return mode;
 }
 
-export function oddModeForRun(manager: object, env: NodeJS.ProcessEnv = process.env): OddMode {
- return env.GENTLE_PI_AGENTS_CHILD === "1" ? "on" : runs.get(manager) ?? readOddMode(env);
+export function oddModeForRun(manager: object | undefined, env: NodeJS.ProcessEnv = process.env): OddMode {
+ return env.GENTLE_PI_AGENTS_CHILD === "1" ? "on" : (manager ? runs.get(manager) : undefined) ?? readOddMode(env);
 }
 
 /** Registered by gentle-ai, not a separate auto-loaded extension. */
@@ -73,5 +74,6 @@ export function registerOddMode(pi: ExtensionAPI, env: NodeJS.ProcessEnv = proce
  if (key) pi.registerShortcut?.(key as Parameters<ExtensionAPI["registerShortcut"]>[0], {
   description: "Toggle /qs:odd on/lite (next message)", handler: async ctx => change("", ctx),
  });
- pi.on("session_start", async (_event, ctx) => publish(ctx, readOddMode(env)));
+ // The owning gentle-ai startup hook publishes status without adding an await
+ // before its epoch guard; shutdown must not revive a stale startup owner.
 }

@@ -12,7 +12,7 @@ import { defaultTempScratchFs, isTempScratchRemoval, type TempScratchFs } from "
 import { SHELL_COMMAND_TOOLS } from "../lib/background-jobs.ts";
 import { evaluateDeliveredTestTool } from "../lib/delivered-test-lint.ts";
 import { commitSliceToolResult } from "../lib/commit-slice-signal.ts";
-import { beginOddModeRun, isNamedAgentStartEvent, oddModeForRun, oddModeLabel, ODD_STATUS_KEY, registerOddMode, type OddMode } from "../lib/odd-mode.ts";
+import { beginOddModeRun, isNamedAgentStartEvent, oddModeForRun, oddModeLabel, readOddMode, ODD_STATUS_KEY, registerOddMode, type OddMode } from "../lib/odd-mode.ts";
 import { withReviewerProgress } from "../lib/reviewer-stream.ts";
 import { checkDeliveryConflictMarkers } from "../lib/delivery-conflict-markers.ts";
 import { appendContextBackstopNotice, createContextBackstopSignal, createThrottledContextMeasure } from "../lib/context-backstop.ts";
@@ -7897,7 +7897,7 @@ const REVIEW_CONTROLLER_PARAMETER_FIELDS = {
 		},
 		input: {
 			type: "string",
-			description: "JSON object or serialized object string; START/ASSESS/answer-consent/abandon/STATUS accept either. Null is invalid; omit optional input. START: {\"mode\":\"ordinary\",\"lenses\":[...],\"lensesReason\":\"<what you touched and how>\"}; lenses/reason both or neither, 1-4 of risk/resilience/readability/reliability, never with focus. answer-consent: exactly {\"consentBinding\":\"<opaque id>\",\"answer\":\"granted|declined\"}; Pi v3 consent.consentBinding, otherwise consent_binding; Pi-minted, never lineage. baseRef requires committedOnly:true; HEAD, full 40/64-character commit id or ref name. ASSESS optional: baseRef, committedOnly, writerModelId, writerEffort, nativeReviewOutcome, escalate. START/ASSESS escalate: {\"item\":N,\"reason\":\"...\"}; integer 1-6, nonempty reason <=500 UTF-8 bytes; native raises tier/reviewDue so the tier and consent read high; any other shape is rejected; omitting means no escalation. START freezes it, INSPECT rejects it. Ordinary capture only via gentle_review_capture; legacy input separate.",
+			description: "A JSON object or serialized object string. START/ASSESS/answer-consent/abandon/STATUS and every other operation accept either form as the same bytes; each operation validates only the fields it reads. New native ordinary START uses {\"mode\":\"ordinary\"} plus the agent lens selection {\"lenses\":[...],\"lensesReason\":\"<what you touched and how>\"} (both or neither, 1-4 of risk, resilience, readability, reliability; never with focus). answer-consent uses exactly {\"consentBinding\":\"<opaque id>\",\"answer\":\"granted|declined\"}. For Pi v3 use consent.consentBinding; otherwise use top-level consent_binding. Both are Pi-minted, never a lineage id. An explicit baseRef requires committedOnly: true and requests a committed range; baseRef must be HEAD, a full 40- or 64-character commit id, or a ref name. ASSESS accepts an optional object with baseRef, committedOnly, writerModelId, writerEffort, nativeReviewOutcome, and escalate. The escalate is {\"item\":N,\"reason\":\"...\"} with item an integer from 1 to 6 and a non-empty reason of at most 500 UTF-8 bytes; any other shape is rejected, and omitting it means no escalation. A valid escalate is forwarded to native assess, which makes native review due. Ordinary START accepts the same escalate (one line) and freezes it so the tier and consent read high; INSPECT does not take it. Ordinary provider capture belongs only to gentle_review_capture. Legacy controller input remains separate.",
 		},
 		outputPath: { type: "string", description: "Retired; ignored." },
 		inputPath: { type: "string", description: "Repository-local input file for the retired legacy controller flow." },
@@ -13142,6 +13142,7 @@ function createGentleAiExtensionForTesting(
 
 	pi.on("session_start", async (event, ctx) => {
 		const startupEpoch = reminderEpoch;
+		if (permissionEnvironment.GENTLE_PI_AGENTS_CHILD !== "1") ctx.ui.setStatus?.(ODD_STATUS_KEY, oddModeLabel(readOddMode(permissionEnvironment)));
 		const profileSessionId = ctx.sessionManager?.getSessionId?.();
 		if (profileSessionId) clearSessionProfileBinding(profileSessionId);
 		const profileSession = sessionProfiles.start(ctx.sessionManager, (type, data) => pi.appendEntry(type, data), event);

@@ -276,7 +276,7 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
 		name: QUESTION_TOOL_NAME,
 		renderShell: "self",
 		label: "Ask User Question",
-		description: "Ask one to four structured questions (2-4 ordered options each); return all answers together.",
+		description: "Ask one to four structured questions in a single call, each with two to four ordered options, and read the user's answers back in one result.",
 		promptSnippet: "Ask one to four structured questions in one call (2-4 ordered options each)",
 		promptGuidelines: [
 			"Use ask_user_question only when a genuine human decision remains and one to four structured questions represent it exactly; when no genuine human decision remains, execute the authorized work without asking, and a technical decision the agent owns never becomes an ask_user_question call.",
