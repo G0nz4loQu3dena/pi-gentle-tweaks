@@ -1,4 +1,29 @@
-# Tools and skills diet
+# Performance: prompts, tools and cache
+
+## Long scripts and documents
+
+Both ODD `on` and `lite` inject this rule:
+
+> For long generated scripts or documents (more than ~150 lines), write them to a file once, then use targeted edits; never regenerate the whole file to change a part. Run long scripts from the file.
+
+The on-mode rule lives in the package-owned harness, outside the byte-budgeted orchestrator core; lite carries it in its compact asset. No digest-pinned provider contract is edited.
+
+## One-hour Anthropic prompt cache
+
+Pi supports long retention via an environment variable, **not a `settings.json` key**. To enable it for the primary Pi process, add this exact line to your shell startup file (for zsh, `~/.zshrc`), then open a new terminal and restart Pi:
+
+```sh
+export PI_CACHE_RETENTION=long
+```
+
+For one launch only, use `PI_CACHE_RETENTION=long pi`. This also reaches child processes that inherit the environment; it is not a primary-only isolation control. Neither the installer nor this change edits your real shell startup file or Pi settings. No installer default was added because retention is not a settings key. Remove the export and restart Pi to return to the default short retention.
+
+Installed Pi evidence (paths relative to `node_modules/@earendil-works/`):
+
+- `pi-coding-agent/docs/environment-variables.md:88` documents `PI_CACHE_RETENTION=long`; `docs/settings.md` and `dist/core/settings-schema.js` expose cache *warming*, not cache retention. Warming is a separate feature and was not changed.
+- `pi-ai/dist/api/anthropic-messages.js:25–47` resolves the environment default to `long` and emits `cache_control: { type: "ephemeral", ttl: "1h" }` when supported; `:147–154` defaults Anthropic long-cache compatibility to true. An explicit request retention overrides the environment; a provider/model with `supportsLongCacheRetention: false` does not get the one-hour TTL. Compatible gateways must actually support it.
+- `pi-ai/dist/providers/data/anthropic.json:1` lists Claude Sonnet 4.6 short/long lifetimes as 300/3600 seconds and USD/MTok rates: input $3, short cache write $3.75, cache read $0.30. `pi-ai/dist/models.js:701–712` prices one-hour writes at **2× base input**, i.e. $6/MTok here, versus **1.25×** ($3.75) for five-minute writes: **60% more per cache-write token**. One-hour retention can avoid expensive rewrites after idle gaps over five minutes, but costs more for cold or seldom-reused prefixes; hits remain cheaper. Provider-reported costs may override these estimates.
+- `pi-coding-agent/docs/message-types.md:90` defines `cacheWrite1h` as the subset of `cacheWrite` written with one-hour retention. This documents support, not evidence of a live paid cache hit; no provider request was made for this change.
 
 ## Session policy
 
@@ -66,6 +91,6 @@ Many apparent owner duplicates are symlinks: for example `.claude/skills/caveman
 - Review-run outcome names, correction-plan/non-blocking-findings parenthetical, stopped/escalated parenthetical, `resume_input`, cancellation semantics, forecasts and finding-claim relay guidelines remain intact.
 - Review controller authority, ambiguous-result reconciliation, host-owned consent, destructive recovery, diff/logical correction units and the exact high-risk verifier sentence remain intact. The legacy recovery prose-contract comment remains intact.
 - `bash_background` prose and schema were retained: `short-check-routing-contract.test.ts` pins nearly the entire description and exact parameter descriptions, including inclusive 30s limits, timeout diagnosis, explicit limits, RED/GREEN evidence, Engram and RDD boundaries.
-- No `contracts/` file or digest was changed. The on-mode primary-session golden remains unchanged and passes.
+- No `contracts/` file or digest was changed. The tools/skills diet left the on-mode primary-session golden unchanged; the subsequent scripts rule adds only its one intended harness bullet.
 
 Runtime-module verification requires no regeneration: the changed modules are loaded directly as TypeScript and are not generated-runtime sources.

@@ -51,9 +51,21 @@ Slash commands use **`/qs:*`**, not the former `/gentle:*` namespace; old names 
 
 `/qs:odd` or **Alt+O** cycles `on` ↔ `lite`; `/qs:odd lite|on|status` sets or shows it. The choice persists in `odd-mode.json` beside the other Gentle config (`GENTLE_PI_CONFIG_HOME` when set); default is `on`. Busy toggles apply from the next message, never rewrite the current run. The model/status line shows **ODD** or **ODD lite**.
 
-Lite keeps identity, persona, reply-language rules and safety guards, but works inline: understand, do the work, run the relevant check once, report concisely. It creates no feature documents or Engram task mirrors, launches no automatic explore/worker/verify agents, makes no automatic commits, and runs no review lifecycle unless asked. Delegation, verifier, commit-slice, context-backstop and todo nags are suppressed; the todo tool remains available. Child and named-agent instructions are unchanged. `on` retains the original prompt and workflow.
+Lite keeps identity, persona, reply-language rules and safety guards, but works inline: understand, do the work, run the relevant check once, report concisely. It creates no feature documents or Engram task mirrors, launches no automatic explore/worker/verify agents, makes no automatic commits, and runs no review lifecycle unless asked. Delegation, verifier, commit-slice, context-backstop and todo nags are suppressed; the todo tool remains available. Child and named-agent instructions are unchanged. `on` retains the full workflow. Both modes instruct long generated scripts/documents (>~150 lines) to be written once, patched with targeted edits rather than regenerated, and long scripts to be run from their file.
 
 Reassign `/qs:odd` in `/qs:settings` → Shortcuts, then `/reload`. Removing its saved assignment restores Alt+O. `GENTLE_PI_ODD_KEY=off` disables the default key; a custom value overrides its shared keymap default. A saved Shortcuts assignment takes precedence over that default registration.
+
+### One-hour Anthropic prompt cache
+
+Pi supports one-hour retention through the environment, not a `settings.json` key. Add this exact line to your shell startup file (`~/.zshrc` for zsh), then start a new terminal and restart Pi:
+
+```sh
+export PI_CACHE_RETENTION=long
+```
+
+For one launch: `PI_CACHE_RETENTION=long pi`. This enables supported provider requests from the primary session and environment-inheriting children; explicit request options or provider compatibility can override it. Installers and this change do not modify your real Pi settings or shell startup file. Remove the export and restart to restore short retention.
+
+One-hour Anthropic writes cost **2× base input** versus **1.25× for five-minute writes** (60% more per write token); longer reuse can avoid rewrites after idle gaps. Pi's Sonnet 4.6 catalog gives $6 versus $3.75 per million write tokens; reads are $0.30. See [performance evidence and caveats](docs/performance.md#one-hour-anthropic-prompt-cache), including installed Pi source paths. Cache warming is separate and unchanged.
 
 ### Panel and agents
 

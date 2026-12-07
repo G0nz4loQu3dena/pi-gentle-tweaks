@@ -16,7 +16,7 @@ Branch: `feat/customize-shell` (base ccde715, = main). Package: `pi-customize-sh
 - T1 · S1 · worker · ODD lite mode, /qs:odd, cycle key, status indicator, persistence · commit: see git log (done)
 - T2 · S2 · worker · image downscale + old-image pruning in context · commit: see git log (done)
 - T3 · S3 · worker · tools/skills diet + memoized skill scan · commit: see git log (done, trimming partial)
-- T4 · S4 · worker · script-editing rule + long cache · commit: pending
+- T4 · S4 · worker · script-editing rule + long cache · commit: see git log (done)
 - T5 · S1, S3 · verify (Risk item 3: prompt/tool contract changes) · commit: —
 - T6 · S5 · parent · measurements, full suite vs base, docs, push main · commit: pending
 
@@ -30,3 +30,4 @@ Branch: `feat/customize-shell` (base ccde715, = main). Package: `pi-customize-sh
 - L6 evidence T2: Pi resizeImage (Photon/WASM) in extensions/qs-images.ts; primary-only pruning with the S2 placeholder; slide 3,011 → 1,234 tokens; 12-slide history 36,128 → 3,702; RED 5 fails → GREEN 49/49; 3 quiet-tool-rendering pi-pretty failures reported as pre-existing (to confirm in T6).
 - L7 decision (parent): S3 supersedes tests/review-loadout-rdd-off-sdk.test.ts:186/308-310 (gentle_review declared with RDD off); update that contract test to the new off/lite behavior. Baseline: active tool defs 45,062 B (~11.3k tokens) in every mode; injected prompt on/RDD on 37,220 B, on/off 24,559 B, lite 3,086 B.
 - L8 evidence T3: review tools withdrawn for RDD off or ODD lite (SDK matrix 6/6, contract test updated per L7); Engram default 6 tools (QS_ENGRAM_ALL_TOOLS=1 opt-out); skills deduped by name + scan memo; description trimming only 7.7% (pinned contract texts kept, listed in docs/performance.md) — parent's ≥40% target not met. Package injection + tools: on/on 20.7k → 19.1k tokens, on/off 17.6k → 13.9k, lite 12.2k → 8.4k. gentle-ai 208/208, skill-registry 103/103, gentle-agents 404/404, golden unchanged.
+- L9 evidence T4: script rule in on (golden +1 bullet at :57) and lite; odd-mode 17/17; budgets 16,230 B core / 39,113 B assembled. Long cache: Pi supports PI_CACHE_RETENTION=long (docs/environment-variables.md:88; pi-ai anthropic-messages.js:25-47 → TTL 1h); env only, not settings.json; 1h writes cost 2× input (60% more than 5-min writes). Activation = owner shell env.

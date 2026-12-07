@@ -39,6 +39,12 @@ test("on remains byte-identical; lite is compact with persona/language/safety bu
  assert.ok(Buffer.byteLength(lite)<6000); t.diagnostic(`injected on ${Buffer.byteLength(on)} B; lite ${Buffer.byteLength(lite)} B`);
  await odd(h,"on"); assert.equal(await h.prompt(),on);
 });
+for (const mode of ["on", "lite"]) test(`${mode}: long generated scripts and documents use files and targeted edits`, async () => {
+ const h = harness(); await odd(h, mode); const prompt = await h.prompt();
+ const rule = "For long generated scripts or documents (more than ~150 lines), write them to a file once, then use targeted edits; never regenerate the whole file to change a part. Run long scripts from the file.";
+ assert.equal(prompt.split(rule).length - 1, 1, "the complete script-editing rule is injected exactly once");
+});
+
 test("toggle, key cycle, status and persistence; invalid arguments do not change storage", async () => {
  const h=harness(); await odd(h,"status"); assert.equal(h.notices.at(-1),"ODD");
  await odd(h); assert.equal(h.notices.at(-1),"ODD lite — applies from the next message");

@@ -1954,6 +1954,7 @@ ${projectForRddState(projectOddStepsForMode(oddProtocolSteps(), delegationMode),
 
 Harness principles:
 - el Gentleman is not prompt engineering. It is runtime discipline around powerful agents.
+- For long generated scripts or documents (more than ~150 lines), write them to a file once, then use targeted edits; never regenerate the whole file to change a part. Run long scripts from the file.
 - Clarify scope, constraints, acceptance criteria, and non-goals when needed for the human to understand the action or to resolve consequential uncertainty. Reuse what is already established; after informed approval, proceed without repeating the clarification unless new consequential uncertainty appears.
 ${testFirstPrinciple}
 - When the user asks to stop receipt-driven development, run \`gentle-ai review mode disable\` without arguing, working around it, or proposing alternatives first; never enable it unless the user explicitly asks.
