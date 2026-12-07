@@ -8,7 +8,7 @@ import type { AssistantMessage, JsonObject, Tool, ToolCall } from "@earendil-wor
 import type { NativeReviewCli } from "../lib/native-review-cli.ts";
 
 // With receipt-driven development off, the parent request does not require
-// ASSESS and leaves the capture, capture-group, and scope declarations out.
+// ASSESS and leaves the entire review family out.
 // With RDD on, the request is exactly what the registered tools declare. Both
 // paths run through a real Pi SDK session and inspect the provider request.
 
@@ -64,7 +64,9 @@ async function runSession(
 	mode: () => RddMode,
 	beforeSecondPrompt: () => void = () => {},
 	extra?: { tools: string[]; install: (pi: import("@earendil-works/pi-coding-agent").ExtensionAPI) => void },
+	oddMode: "on" | "lite" = "on",
 ): Promise<SessionRun> {
+	writeFileSync(join(bindings.GENTLE_PI_CONFIG_HOME, "odd-mode.json"), JSON.stringify({ schema: 1, mode: oddMode }));
 	const sdk = await import("@earendil-works/pi-coding-agent");
 	const ai = await import("@earendil-works/pi-ai");
 	const { createGentleAiExtension } = await import("../extensions/gentle-ai.ts");
@@ -136,7 +138,7 @@ async function runSession(
 	});
 	try {
 		await session.bindExtensions({ mode: "json", onError: (error) => run.errors.push(error.error) });
-		next = { name: "gentle_review", arguments: { operation: "assess", input: { escalate: { item: 4, reason: "Fixture process concurrency boundary" } } } };
+		next = mode() === "off" || oddMode === "lite" ? undefined : { name: "gentle_review", arguments: { operation: "assess", input: { escalate: { item: 4, reason: "Fixture process concurrency boundary" } } } };
 		await session.prompt("Assess the current change.", { source: "interactive" });
 		beforeSecondPrompt();
 		await session.prompt("Report the plan.", { source: "interactive" });
@@ -153,6 +155,7 @@ function fixture(t: { after: (fn: () => void) => void }): { root: string; bindin
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "gentle-review-loadout-")));
 	const profile = join(root, "profile");
 	mkdirSync(profile);
+	mkdirSync(join(root, "config"));
 	const bindings = {
 		PI_CODING_AGENT_DIR: profile, PI_CODING_AGENT_SESSION_DIR: join(root, "sessions"),
 		GENTLE_PI_AGENT_HOME: profile, GENTLE_PI_CONFIG_HOME: join(root, "config"),
@@ -177,15 +180,13 @@ function registeredGuidelines(run: SessionRun): string[] {
 
 function assertLeanRequest(request: RecordedRequest, run: SessionRun): void {
 	assert.match(request.systemPrompt, /Receipt-driven development: off /);
-	assert.match(request.systemPrompt, LEAN_GUIDELINE);
+	assert.doesNotMatch(request.systemPrompt, /When a plan is requested, gentle_review/);
 	assert.doesNotMatch(request.systemPrompt, /after an authorized implementation, delegated or inline, call it over the diff/);
 	assert.match(request.systemPrompt, /named Task Size high-risk item still requires one independent verifier/);
 	assert.match(request.systemPrompt, /tests, builds, and functional checks still run/);
 	for (const guideline of registeredGuidelines(run)) assert.equal(request.systemPrompt.includes(guideline), false, `RDD off must leave out: ${guideline.slice(0, 80)}`);
 	const names = request.tools.map((tool) => tool.name);
-	assert.ok(names.includes("gentle_review"));
-	for (const hidden of HIDDEN_WHEN_OFF) assert.equal(names.includes(hidden), false, `${hidden} is not declared while RDD is off`);
-	assert.doesNotMatch(request.tools.find((tool) => tool.name === "gentle_review")!.description, /gentle_review_capture/);
+	assert.equal(names.some(name => name.startsWith("gentle_review")), false, "no review tools declared with RDD off");
 }
 
 function assertRegisteredRequest(request: RecordedRequest, run: SessionRun): void {
@@ -204,25 +205,15 @@ test("RDD off: the parent request does not mandate ASSESS; RDD on keeps the regi
 	const on = await runSession(root, "on", bindings, () => "on");
 	assert.deepEqual(off.errors, []);
 	assert.deepEqual(on.errors, []);
-	assert.equal(off.requests.length >= 3, true, "assess turn, tool result turn, follow-up turn");
+	assert.equal(off.requests.length, 2, "two ordinary turns without an inactive ASSESS call");
 
 	for (const request of off.requests) assertLeanRequest(request, off);
 	// The prefix is stable across turns of the same session.
 	assert.equal(new Set(off.requests.map((request) => request.systemPrompt)).size, 1);
 	assert.equal(new Set(off.requests.map((request) => JSON.stringify(request.tools))).size, 1);
-	// ASSESS stays callable and returns its plan.
-	assert.equal(off.assessResults.length, 1);
-	assert.equal(off.assessResults[0].isError, false);
-	assert.equal((off.assessResults[0].details as { schema?: string }).schema, "gentle-pi.review-assessment-plan/v1");
-	const plan = off.assessResults[0].details as Record<string, unknown>;
-	assert.equal(plan.rddLine, "off");
-	assert.equal(plan.nativeRisk, "unassessable");
-	assert.equal(plan.candidate, null);
-	for (const field of ["reviewDue", "reviewDueReason", "nextTransition"]) assert.equal(Object.hasOwn(plan, field), false);
+	assert.equal(off.assessResults.length, 0);
 	assert.equal(off.nativeCalls.assess, 0);
 	assert.equal(off.nativeCalls.target, 0);
-	assert.equal((plan.plan as Record<string, unknown>).writerSelfVerification, true);
-	assert.equal((plan.plan as Record<string, unknown>).independentVerifier, true);
 
 	for (const request of on.requests) {
 		assert.match(request.systemPrompt, /Receipt-driven development: on /);
@@ -293,6 +284,20 @@ test("malformed fresh reads restore guidance while on and unknown preserve pinni
 	}
 });
 
+for (const rdd of ["on", "off"] as const) test(`ODD lite/RDD ${rdd}: no review declarations reach the provider`, { timeout: 30_000 }, async t => {
+	const { root, bindings } = fixture(t);
+	const run = await runSession(root, `lite-${rdd}`, bindings, () => rdd, () => {}, undefined, "lite");
+	assert.deepEqual(run.errors, []);
+	assert.equal(run.requests.length, 2);
+	for (const request of run.requests) {
+		assert.match(request.systemPrompt, /ODD lite/);
+		assert.equal(request.tools.some(tool => tool.name.startsWith("gentle_review")), false);
+	}
+	assert.equal(run.assessResults.length, 0);
+	assert.equal(run.nativeCalls.assess, 0);
+	assert.equal(run.nativeCalls.target, 0);
+});
+
 // P3 (tools by mode): another tool hidden behind codemode joins the RDD-off
 // projection; it never replaces it, and the request stays stable across turns.
 test("RDD off: the review capture tools stay hidden beside a tool hidden behind codemode", { timeout: 30_000 }, async (t) => {
@@ -306,9 +311,8 @@ test("RDD off: the review capture tools stay hidden beside a tool hidden behind 
 		assertLeanRequest(request, off);
 		assert.match(request.systemPrompt, /gentle_review\* tools are model-only: use direct tool calls, never tools\.gentle_review\(\.\.\.\) in codemode/);
 		assert.match(request.systemPrompt, /ALL_TOOLS lists only callable tools; absence there does not mean the direct tool is unavailable/);
-		assert.match(request.tools.find(tool => tool.name === "gentle_review")!.description, /Call directly, never through codemode/);
 		const names = request.tools.map((tool) => tool.name);
-		assert.deepEqual(names, ["read", "gentle_review", "codemode"], "review capture tools and the guide are all left out");
+		assert.deepEqual(names, ["read", "codemode"], "review family and the guide are all left out");
 	}
 	assert.equal(new Set(off.requests.map((request) => JSON.stringify(request.tools.map((tool) => tool.name)))).size, 1);
 	const on = await runSession(root, "on-codemode", bindings, () => "on", () => {}, extra);

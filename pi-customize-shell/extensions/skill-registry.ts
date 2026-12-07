@@ -23,6 +23,7 @@ import { appendSystemPromptOnce, type AppendableSystemPromptOptions } from "../l
 import { setPathConsentSkills } from "../lib/path-consent-fence.ts";
 import { isHomeOrBroadUserDirectory } from "../lib/bounded-writer-admission.ts";
 import { resolveSessionWorktree } from "../lib/session-worktree-registry.ts";
+import { createSkillScanMemo } from "../lib/skill-scan-memo.ts";
 
 const REGISTRY_REL_PATH = ".atl/skill-registry.md";
 const CACHE_REL_PATH = ".atl/.skill-registry.cache.json";
@@ -158,7 +159,8 @@ function isMissingSkillFileError(error: unknown): boolean {
 	return error.code === "ENOENT" || error.code === "ENOTDIR";
 }
 
-async function findSkillFiles(root: string): Promise<string[]> {
+async function findSkillFiles(root: string, observedPaths?: string[]): Promise<string[]> {
+	observedPaths?.push(root);
 	if (!(await pathExists(root))) return [];
 	let entries;
 	try {
@@ -174,6 +176,7 @@ async function findSkillFiles(root: string): Promise<string[]> {
 		// Dot-prefixed entries (e.g. `.backup-foo-2026/`) are hidden, as in Pi's loader.
 		if (entry.name.startsWith(".") || isExcluded(entry.name)) continue;
 		const skillDir = join(root, entry.name);
+		observedPaths?.push(skillDir, join(skillDir, "SKILL.md"));
 		let dirInfo;
 		try {
 			dirInfo = await stat(skillDir);
@@ -201,6 +204,7 @@ async function findSkillFiles(root: string): Promise<string[]> {
 		for (const nestedEntry of nestedEntries) {
 			if (nestedEntry.isSymbolicLink() || isExcluded(nestedEntry.name)) continue;
 			const nestedSkillDir = join(skillDir, nestedEntry.name);
+			observedPaths?.push(nestedSkillDir, join(nestedSkillDir, "SKILL.md"));
 			let nestedDirInfo;
 			try {
 				nestedDirInfo = await stat(nestedSkillDir);
@@ -458,11 +462,13 @@ function renderRegistry(cwd: string, sources: string[], entries: SkillEntry[]): 
 	].join("\n");
 }
 
-async function scanDisk(cwd: string): Promise<{ sources: string[]; entries: SkillEntry[] }> {
-	const dirs = await uniqueExistingDirs([...projectSkillDirs(cwd), ...await userSkillDirs()]);
+async function scanDisk(cwd: string, observedPaths?: string[]): Promise<{ sources: string[]; entries: SkillEntry[] }> {
+	const candidates = [...projectSkillDirs(cwd), ...await userSkillDirs()];
+	observedPaths?.push(...candidates);
+	const dirs = await uniqueExistingDirs(candidates);
 	const entries: SkillEntry[] = [];
 	for (const dir of dirs) {
-		for (const file of await findSkillFiles(dir)) {
+		for (const file of await findSkillFiles(dir, observedPaths)) {
 			const entry = await loadSkill(file);
 			if (entry) entries.push(entry);
 		}
@@ -491,8 +497,8 @@ function clearEffectivePrompt(options: AppendableSystemPromptOptions | undefined
 // effective winners Pi did not list are rendered; nothing is emitted when
 // there are none. Rows keep dedupeBySkillName's name order across turns.
 function unlistedEntries(effective: SkillEntry[], listed: SkillEntry[]): SkillEntry[] {
-	const listedPaths = new Set(listed.map((entry) => comparablePath(entry.path)));
-	return effective.filter((entry) => !listedPaths.has(comparablePath(entry.path)) && !SESSION_EXCLUDE_NAMES.has(entry.name));
+	const listedNames = new Set(listed.map((entry) => entry.name));
+	return effective.filter((entry) => !listedNames.has(entry.name) && !SESSION_EXCLUDE_NAMES.has(entry.name));
 }
 
 // Mirrors Pi 1.5.2 buildSystemPromptSections (dist/core/system-prompt.js:101-108):
@@ -921,8 +927,14 @@ export default function (pi: ExtensionAPI) {
 	if (shouldSkipDuplicateExtensionLoad()) return;
 	// This capture belongs to this extension instance, never to the shared file.
 	let lastResolvedSkills: ResolvedSkill[] = [];
+	const turnScan = createSkillScanMemo(async (cwd: string) => {
+		const paths: string[] = [];
+		const value = await scanDisk(cwd, paths);
+		return { paths: [...new Set(paths)], value };
+	});
 
 	pi.on("session_shutdown", () => {
+		turnScan.clear();
 		startupGeneration += 1;
 		closeSkillRegistryWatchers();
 		lastResolvedSkills = [];
@@ -935,6 +947,7 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("session_start", async (_event, ctx) => {
+		turnScan.clear();
 		if (shouldSkipSkillRegistryStartup(pi)) return;
 		if (repositoryRootedAtHome(ctx.cwd)) return;
 		const cwd = ctx.cwd;
@@ -1001,7 +1014,7 @@ export default function (pi: ExtensionAPI) {
 			lastResolvedSkills = skills.map(trimResolvedSkill);
 		}
 		try {
-			const { entries } = await scanDisk(resolve(ctx.cwd));
+			const { entries } = await turnScan.read(resolve(ctx.cwd));
 			const resolved = lastResolvedSkills.map((skill) => toResolvedEntry(skill, ctx.cwd))
 				.filter((entry): entry is SkillEntry => entry !== undefined);
 			const effective = mergeResolvedWithLoose(resolved, entries, ctx.cwd, lastResolvedSkills.map((skill) => skill.filePath));
@@ -1019,6 +1032,7 @@ export default function (pi: ExtensionAPI) {
 	pi.registerCommand("skill-registry:refresh", {
 		description: "Regenerate .atl/skill-registry.md from local skill sources.",
 		handler: async (_args, ctx) => {
+			turnScan.clear();
 			try {
 				await ensureAtlIgnored(ctx.cwd, true);
 				const result = await regenerateRegistry(ctx.cwd, true, true);

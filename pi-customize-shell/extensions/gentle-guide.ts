@@ -133,7 +133,7 @@ export default function gentleGuide(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 	pi.registerTool({
 		name: GUIDE_TOOL_NAME,
 		label: "Gentle guide",
-		description: "Drive the /qs:guide tour of the shell: start shows the first step as a popover beside the part of the screen it describes and returns its text to explain; next, previous and show (with a step id) move; end closes the popover. Show one step per turn and let the user ask questions between steps.",
+		description: "Drive /qs:guide: start opens a popover and returns text to explain; next/previous/show move, end closes. Show one step per turn; let the user ask questions between steps.",
 		promptSnippet: "Show the shell guided tour one step at a time and explain each step.",
 		parameters: GuideParams,
 		prepareLoadout: hideBehindCodemode(GUIDE_TOOL_NAME),

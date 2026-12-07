@@ -1,0 +1,71 @@
+# Tools and skills diet
+
+## Session policy
+
+- The primary session withdraws all `gentle_review*` tools when RDD is off or ODD is lite, using Pi's `setActiveTools`. They remain registered, not uninstalled. A following message with ODD on and RDD on restores only the tools this policy withdrew. Unknown RDD status retains the existing review loadout. Busy ODD changes apply at the next message boundary; children/named agents retain their existing policy.
+- Engram's default model declarations are `mem_search`, `mem_save`, `mem_update`, `mem_get_observation`, `mem_context`, and `mem_session_summary`. Set `QS_ENGRAM_ALL_TOOLS=1` before starting/reloading Pi to retain Engram's full upstream loadout. This does not activate tools Engram itself registers as deferred, nor change memory persistence or uninstall any tool. The filter also runs before each message to catch startup registration.
+- The effective-skills supplement excludes names already advertised by Pi, even when a loose scan finds a different path. Pi's listed copy remains authoritative. Disk-only skills still appear, and when Pi renders no `<available_skills>` the supplement still supplies the full effective view.
+- Per-message scans reuse session-local results while directory/file metadata stays unchanged. Existing and absent roots, shallow category directories, symlink targets, and skill files are checked; unchanged turns do not reread/parse skill bodies. `/reload`, session replacement/shutdown, and `/skill-registry:refresh` invalidate the memo. Shared disk-registry regeneration retains its existing content-hash checks and CLI parity.
+
+## Measurement
+
+Measured with a throwaway OS-temp recorder: package extension discovery supplies definitions; real extension factories supply harness/todo/diet message hooks. The same recorder runs previous `HEAD` extension sources and working-tree sources. No tools execute; no Engram server or native review process is started. Engram definitions are loaded read-only from the installed npm adapter. Default registration/exposure is respected; codemode is inactive in this loadout. These are reproducible loadout measurements, not provider billing-token counts or a complete conversation benchmark.
+
+Tool bytes are the sum of UTF-8 JSON `{description, parameters}` sizes. This excludes names, snippets/guidelines and provider serialization overhead. Prompt bytes below are package harness/todo injection plus the independently measured 707-byte effective-skills supplement; they exclude Pi's invariant base prompt, its `<available_skills>` listing, Engram's invariant protocol, and conversation history. Approximate tokens use bytes / 4, not a model tokenizer.
+
+| ODD | RDD | Tool bytes before → after | ≈ tool tokens before → after | Injected prompt + supplement before → after | Combined bytes before → after | ≈ combined tokens before → after |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| on | on | 45,062 → 38,546 | 11,266 → 9,637 | 37,927 → 37,927 | 82,989 → 76,473 | 20,747 → 19,118 |
+| on | off | 45,062 → 29,947 | 11,266 → 7,487 | 25,266 → 25,504 | 70,328 → 55,451 | 17,582 → 13,863 |
+| lite | on | 45,062 → 29,947 | 11,266 → 7,487 | 3,793 → 3,793 | 48,855 → 33,740 | 12,214 → 8,435 |
+| lite | off | 45,062 → 29,947 | 11,266 → 7,487 | 3,793 → 3,793 | 48,855 → 33,740 | 12,214 → 8,435 |
+
+RDD-off injection grows by 238 bytes intentionally: withdrawing review tool guidelines must not withdraw independent functional-check/high-risk-verifier obligations.
+
+Package-only registered definition bytes: **37,345 → 34,582 (7.4%)**. Package-only active bytes with on/RDD on: **35,776 → 33,013 (7.7%)**. The requested ≥40% package-definition reduction was **not achieved**; this is not a claim of meeting that target. Schemas/validation remain unchanged. Most review guidance is authority/consent contract text; built-in renderer definitions and other out-of-scope registrations also remain. There is no evidence here for a 10–15k-token per-turn saving.
+
+Engram: 23 registered definitions total 15,028 bytes unchanged; active definitions fall from 14 / 9,286 bytes to 6 / 5,533 bytes. Upstream already defers nine tools. Opt-out preserves that upstream behavior.
+
+### Largest baseline definitions
+
+| Tool | Bytes |
+| --- | ---: |
+| gentle_review | 4,161 |
+| orchestrator_session_id | 3,684 |
+| gentle_design | 2,575 |
+| subagent_run | 2,163 |
+| gentle_review_run | 1,854 |
+| orchestrator_list | 1,692 |
+| todo | 1,666 |
+| codemode (inactive) | 1,569 |
+| bash_background | 1,420 |
+| gentle_review_capture | 1,348 |
+| mem_consolidate (inactive) | 1,288 |
+| ask_user_question | 1,283 |
+| mem_save | 1,181 |
+| mem_search | 1,177 |
+| monitor | 1,144 |
+| edit | 1,134 |
+| mem_update | 1,070 |
+| grep | 1,062 |
+| gentle_review_capture_group | 1,058 |
+| ask_user_choice | 1,043 |
+
+### Owner-layout skill validation
+
+The preliminary hand-built 53-skill list produced a zero-byte supplement; it was not an accurate Pi skill-loader fixture. Repeating with Pi's public `loadSkills`, explicit read-only `~/.agents/skills` and `~/.claude/skills` roots, and defaults disabled resolves **67 skills**, in either root order. The supplement is **707 bytes before and after**, containing only `qspr`, a disk-only effective entry. The original zero is therefore superseded, not a measured saving.
+
+Many apparent owner duplicates are symlinks: for example `.claude/skills/caveman` points to `.agents/skills/caveman`. Pi canonicalizes/deduplicates these paths already. No additional duplicate-list saving is claimed for that owner layout. A deterministic public-hook test with distinct same-name copies reproduces the old repeated-name bug and verifies the new name-based exclusion.
+
+### Text retained because contracted
+
+- `ask_user_choice`: `"Type your answer" free-text entry is shown unless allowCustomResponse is false`.
+- `ask_user_question`: `one to four structured questions`; its guidelines retain exact consent routing, label/header limits, previews, multiSelect and the free-text escape.
+- `gentle_design`: `Call list before designing`, lowercase action names, `<slug>/<artboard>`, `in_progress`, `implemented` and `previewUrl`; comments retain `comments.json` and the resolution note.
+- `subagent_run.repository_root`: `interactive session-scoped consent`; orchestrator schema shapes remain unchanged.
+- Review-run outcome names, correction-plan/non-blocking-findings parenthetical, stopped/escalated parenthetical, `resume_input`, cancellation semantics, forecasts and finding-claim relay guidelines remain intact.
+- Review controller authority, ambiguous-result reconciliation, host-owned consent, destructive recovery, diff/logical correction units and the exact high-risk verifier sentence remain intact. The legacy recovery prose-contract comment remains intact.
+- `bash_background` prose and schema were retained: `short-check-routing-contract.test.ts` pins nearly the entire description and exact parameter descriptions, including inclusive 30s limits, timeout diagnosis, explicit limits, RED/GREEN evidence, Engram and RDD boundaries.
+- No `contracts/` file or digest was changed. The on-mode primary-session golden remains unchanged and passes.
+
+Runtime-module verification requires no regeneration: the changed modules are loaded directly as TypeScript and are not generated-runtime sources.

@@ -37,13 +37,13 @@ const DesignCommentsParams = Type.Object({
 });
 
 const DesignParams = Type.Object({
-	action: Type.Union([Type.Literal("list"), Type.Literal("open"), Type.Literal("stop"), Type.Literal("implement"), Type.Literal("handoff")], { description: "list: designs, artboards, chosen artboards and handoff states, design sources, design/system.md state and canvas state; open: show a design on the canvas; stop: close the canvas; implement: get the handoff for one artboard; handoff: report progress on a handed-off artboard" }),
+	action: Type.Union([Type.Literal("list"), Type.Literal("open"), Type.Literal("stop"), Type.Literal("implement"), Type.Literal("handoff")], { description: "list: sources, system freshness, designs/artboards, handoffs and canvas URL; open: show/refresh; stop: close; implement: get handoff and choose artboard; handoff: report progress." }),
 	slug: Type.Optional(Type.String({ description: "Design slug for open (directory under design/); defaults to the most recent design" })),
 	target: Type.Optional(Type.String({ description: "Artboard for implement or handoff, as <slug>/<artboard>, such as login/01-split.html" })),
 	status: Type.Optional(Type.Union([Type.Literal("in_progress"), Type.Literal("implemented")], { description: "handoff only: in_progress when you start implementing, implemented when it is done" })),
 	note: Type.Optional(Type.String({ maxLength: 1000, description: "handoff only: a short note shown on the canvas" })),
-	previewUrl: Type.Optional(Type.String({ maxLength: 2048, description: "handoff only: the running app's loopback URL (http or https on localhost, 127.0.0.1 or [::1], any port), so the canvas can compare it with the artboard" })),
-	part: Type.Optional(Type.String({ maxLength: 32, description: "handoff only: the part id from an \"Implement only one part\" message; reports on that part alone, without choosing the artboard" })),
+	previewUrl: Type.Optional(Type.String({ maxLength: 2048, description: "handoff: running app preview; http(s) loopback only (localhost, 127.0.0.1 or [::1], any port)." })),
+	part: Type.Optional(Type.String({ maxLength: 32, description: "handoff: exact part id from an \"Implement only one part\" message; chooses no artboard." })),
 });
 
 export interface GentleDesignDeps extends DesignCanvasDeps {
@@ -180,7 +180,7 @@ export default function gentleDesign(pi: ExtensionAPI, deps: GentleDesignDeps = 
 	pi.registerTool({
 		name: DESIGN_COMMENTS_TOOL_NAME,
 		label: "Design comments",
-		description: "List the open canvas comments stored in design/<slug>/comments.json, or mark comments resolved once you have applied them, with a one-line note on what you changed (shown on the canvas next to the comment).",
+		description: "List open design/<slug>/comments.json comments; resolve only after applying, with a one-line canvas note.",
 		promptSnippet: "List open gentle-design canvas comments and resolve them after applying them.",
 		parameters: DesignCommentsParams,
 		prepareLoadout: hideBehindCodemode(DESIGN_COMMENTS_TOOL_NAME, () => withoutDesigns),
@@ -192,7 +192,7 @@ export default function gentleDesign(pi: ExtensionAPI, deps: GentleDesignDeps = 
 	pi.registerTool({
 		name: DESIGN_TOOL_NAME,
 		label: "Gentle Design",
-		description: "Drive the gentle-design canvas. Call list before designing: it reports the project's design sources and whether design/system.md is missing or older than them (sync first, or offer to sync again). list also gives the designs under design/ (artboards, system board, whether the canvas runs and its URL); open a design on the local canvas (optional slug, default the most recent) or refresh it after writing or changing artboards, returning the URL; stop the canvas; implement one artboard (target <slug>/<artboard>), which returns the handoff instructions to follow and records it as the design's chosen artboard; handoff reports your progress on that artboard (status in_progress when you start, implemented when done, with previewUrl of the running app on localhost, 127.0.0.1 or [::1] when there is one), which the canvas shows live; with part (the id an \"Implement only one part\" message names) it reports on that part alone and chooses nothing. Write briefs and run the design-system sync by following the gentle-design skill, not this tool.",
+		description: "Call list before designing; sync missing/stale design/system.md against sources (or offer resync). open/refresh the canvas after artboard edits; stop closes it. implement <slug>/<artboard> returns instructions to follow and chooses the artboard. handoff reports in_progress/implemented and loopback previewUrl; part reports only that part without choosing. Use the gentle-design skill for briefs and design-system sync.",
 		promptSnippet: "List gentle-design designs, open or stop their canvas, get an artboard's implementation handoff, and report its progress.",
 		parameters: DesignParams,
 		prepareLoadout: hideBehindCodemode(DESIGN_TOOL_NAME, () => withoutDesigns),

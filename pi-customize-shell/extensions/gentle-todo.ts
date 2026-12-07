@@ -59,10 +59,10 @@ const TOOL_PARAMETERS = {
 	additionalProperties: false,
 	required: ["action"],
 	properties: {
-		action: { type: "string", enum: ["write", "add", "update", "clear", "list"], description: "write replaces the whole list; add appends one task; update changes one task by id; clear empties the list; list reports it." },
+		action: { type: "string", enum: ["write", "add", "update", "clear", "list"], description: "write replaces all; add appends; update by id; clear empties; list reports." },
 		tasks: {
 			type: "array",
-			description: "For write: the complete ordered list. Keep the id of tasks that already exist so their history survives; omit it for new ones.",
+			description: "write: complete ordered list; preserve existing ids for history, omit new ids.",
 			items: {
 				type: "object",
 				additionalProperties: false,
@@ -70,8 +70,8 @@ const TOOL_PARAMETERS = {
 				properties: {
 					id: { type: "integer", description: "Existing task id to keep." },
 					title: { type: "string", description: "Short imperative title, e.g. 'Write the parser'." },
-					status: { type: "string", enum: STATUS_ENUM, description: "Defaults to pending. blocked: open but waiting on something outside the list; dropped: will not be done, on purpose." },
-					note: { type: "string", description: "What is happening right now, shown while in_progress, e.g. 'writing tests'; required for blocked, naming what it waits for, e.g. 'waiting for an admin'." },
+					status: { type: "string", enum: STATUS_ENUM, description: "Default pending; blocked waits externally; dropped is intentionally abandoned." },
+					note: { type: "string", description: "Current activity while in_progress; blocked requires the waiting reason." },
 				},
 			},
 		},
@@ -299,7 +299,7 @@ export default function gentleTodo(pi: ExtensionAPI, env: NodeJS.ProcessEnv = pr
 		name: TODO_TOOL_NAME,
 		renderShell: "self",
 		label: "Todo",
-		description: "Plan and track multi-step work. Use write to set the whole list, update to move one task, add for a new one, clear to reset, list to read it back.",
+		description: "Plan and track multi-step work.",
 		promptSnippet: "Track multi-step work; rewrite the whole list as the plan changes",
 		promptGuidelines: [
 			"Use todo only for large tracked work or when the user asks for one; small tasks need none.",

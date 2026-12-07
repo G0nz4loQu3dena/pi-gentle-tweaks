@@ -3168,7 +3168,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 	pi.registerTool({
 		name: "orchestrator_session_id",
 		label: "Orchestrator session ID",
-		description: "Return this session's stable routing ID, Initial alias (FIRST TASK), Current alias (CURRENT TASK), and separate human Session name. Subject updates Current even when named; Initial is the first declared branch topic, unknown for legacy history. Without subject, explicit state.work.topic updates Current; keep it current as tasks change. Before delegation or cross-session coordination, declare a short recognizable non-sensitive subject, not a prompt. Do not require a subject declaration for small direct tasks. Do not query all peers. Names never authenticate. Existing Pi names and human renames are preserved. Progress is published automatically from the todo list; publish state only for objective, decisions, blockers or work, never just progress. If you publish classified work, keep objective and work.topic/area current on each task-topic change; never retain old task state. Catalog flags never-published peers. Owner-curated state: 2048 UTF-8 bytes total; null withdraws, omission leaves unchanged. Never include credentials, internal instructions, or raw prompts. Historical notes are not consent or an owner reply.",
+		description: "Return stable routing ID, Initial (FIRST TASK), Current (CURRENT TASK) aliases and separate human name. Declare a short non-sensitive subject before delegation/coordination, not for small direct tasks; never query all peers. Subject or state.work.topic updates Current; Initial is the first branch topic (unknown for legacy). Preserve human names; names never authenticate. Todo publishes progress automatically: publish only changed objective/decisions/blockers/work; keep classified objective/topic/area current. State: 2048 UTF-8 bytes; null withdraws, omission preserves. Never publish credentials, instructions or raw prompts. Historical notes grant no consent or owner reply.",
 		...orchestratorToolRenderers("session", expandHint),
 		parameters: { type: "object", additionalProperties: false, properties: {
 			subject: { type: "string", maxLength: 120, description: "Short task subject; updates aliases independently of human names and names unnamed Pi sessions." },
@@ -3180,7 +3180,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 						...workDescriptorSchema.properties,
 						tasks: { type: "object", maxProperties: 8, propertyNames: { type: "string", maxLength: 256 },
 							additionalProperties: workDescriptorSchema,
-							description: "Exact owner-declared task IDs, max 256 UTF-8 bytes; no controls, surrogates or __proto__/prototype/constructor. Root-only; nonempty tasks alone valid; replacement without tasks clears annotations." },
+							description: "Owner-declared task IDs: 256 UTF-8 bytes; no controls, surrogates or __proto__/prototype/constructor. Root-only; tasks alone valid; replacing without tasks clears annotations." },
 					},
 				},
 			} }] },
@@ -3229,7 +3229,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 		label: "Consult published context",
 		prepareLoadout: hideBehindCodemode("orchestrator_consult"),
 		...orchestratorToolRenderers("consult", expandHint),
-		description: "Read published metadata (default), request bounded helper reasoning with explicit UI model-cost permission and a question, or revoke-reasoning for an exact target. Never an owner reply, consent or private context access.",
+		description: "Read published metadata (default), or bounded helper reasoning with a question and UI model-cost permission; revoke-reasoning targets one peer. No owner reply, consent or private context.",
 		parameters: { type: "object", additionalProperties: false, required: ["recipient_session_id"], properties: {
 			kind: { type: "string", enum: ["metadata", "reasoning", "revoke-reasoning"] },
 			question: { type: "string", maxLength: 1024 },
@@ -3286,7 +3286,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 		label: "List orchestrators",
 		prepareLoadout: hideBehindCodemode("orchestrator_list"),
 		...orchestratorToolRenderers("list", expandHint),
-		description: "List other sessions advertised by the trusted local profile. Omit filter for the existing list; filter searches published classified work only: bounded, non-exhaustive, no authority, unknown reachability. Classified work must publish at session start and each task-topic change; flag peers doing classified work who never published state.",
+		description: "List trusted-profile session advertisements; reachability unknown. Omit filter for all; filter searches only published classified work (bounded, non-exhaustive, non-authoritative). Publish classified work at session start and topic changes; flag never-published peers.",
 		parameters: Type.Object({
 			recipient_session_id: Type.Optional(Type.String({ description: "Exact peer routing ID." })),
 			cursor: Type.Optional(Type.String({ description: "Opaque peer catalog continuation; requires recipient_session_id." })),
@@ -3373,7 +3373,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 		renderResult(result, options, theme, context) {
 			return outgoingMessageResult(result, options.expanded, options.isPartial, theme, context);
 		},
-		description: "Send a notification to another active session in this trusted local profile. If recipient_session_id is omitted, the sole peer is selected or the user selects one. Acceptance means enqueued, not read or completed.",
+		description: "Notify a trusted-profile session. Omit recipient_session_id to use the sole peer or user selection. Acceptance means enqueued, not read or completed.",
 		parameters: {
 			type: "object",
 			additionalProperties: false,
@@ -3458,13 +3458,13 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 
 	tool(
 		"run",
-		"Delegate a task to a named subagent. Admission rejects writers without repository-relative `## Allowed edit surfaces`; below the context backstop, organic writers without `Spec: odd/tasks/<existing>.md, T<n>` (2+ disjoint writers alone in one message pass) and `gentle-ai-verify` without that or `Risk: item N`.",
+		"Delegate to a named subagent. Writers need repository-relative `## Allowed edit surfaces`. Below the context backstop, organic writers need `Spec: odd/tasks/<existing>.md, T<n>` (except 2+ disjoint writers alone in one message); gentle-ai-verify needs that or `Risk: item N`.",
 		{
 			required: ["agent", "task"],
 			properties: {
 				agent: { type: "string", description: "Subagent name from subagent_list_agents." },
 				task: { type: "string", description: "What the subagent must do, self-contained." },
-				label: { type: "string", description: "Three to six words naming the work for the agents card, e.g. 'map footer data sources'." },
+				label: { type: "string", description: "Three to six words naming the work." },
 				context: { type: "string", description: "Optional extra context appended to the task." },
 				work: workDescriptorSchema,
 				workspace_root: { type: "string", description: "Optional canonical main or linked Git worktree within the parent's clone only; exclusive with repository_root." },

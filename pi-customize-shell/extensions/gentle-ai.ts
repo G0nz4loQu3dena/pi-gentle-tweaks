@@ -338,6 +338,7 @@ import {
 import { reconcileUnknownReviewLastEventCapture } from "../lib/review-last-event-controller.ts";
 import { registerYoloSessionPolicy, updateYoloPrompt } from "../lib/yolo-session-policy.ts";
 import { RDD_MODE_CONTROL_CHANNEL, type RddModeControl } from "../lib/rdd-mode-control.ts";
+import { toolDiet } from "../lib/tool-diet.ts";
 import { AutoPermissionRuntime, updateAutoPrompt, type AutoRuntimeClassifier } from "../lib/auto-permission-runtime.ts";
 import { AutoPermissionClassifier } from "../lib/auto-permission-classifier.ts";
 import { acquireChildStandingReviewPermissionClient, type ChildStandingReviewPermissionClient } from "../lib/review-session-standing-permission-ipc.ts";
@@ -1453,10 +1454,10 @@ interface ReviewToolPromptOptions {
 	toolGuidelines?: Record<string, string[]>;
 }
 
-/** Replaces gentle_review's snippet and guidelines in this run's prompt options only. */
-function applyRddOffReviewPrompt(options: ReviewToolPromptOptions | null | undefined): void {
-	if (options?.toolSnippets?.gentle_review !== undefined) options.toolSnippets.gentle_review = RDD_OFF_REVIEW_SNIPPET;
-	if (options?.toolGuidelines?.gentle_review !== undefined) options.toolGuidelines.gentle_review = [...RDD_OFF_REVIEW_GUIDELINES];
+/** Preserve independent verification guidance after withdrawing review declarations. */
+function applyRddOffReviewPrompt(options: (ReviewToolPromptOptions & AppendableSystemPromptOptions) | null | undefined): void {
+	// Tool withdrawal must not withdraw independent verification obligations.
+	if (options) appendSystemPromptOnce(options, RDD_OFF_REVIEW_GUIDELINES[0]);
 }
 
 /** Resolves and renders the RDD status line for a production call site in one call. */
@@ -7895,7 +7896,7 @@ const REVIEW_CONTROLLER_PARAMETER_FIELDS = {
 		},
 		input: {
 			type: "string",
-			description: "A JSON object or serialized object string. START/ASSESS/answer-consent/abandon/STATUS and every other operation accept either form as the same bytes; each operation validates only the fields it reads. New native ordinary START uses {\"mode\":\"ordinary\"} plus the agent lens selection {\"lenses\":[...],\"lensesReason\":\"<what you touched and how>\"} (both or neither, 1-4 of risk, resilience, readability, reliability; never with focus). answer-consent uses exactly {\"consentBinding\":\"<opaque id>\",\"answer\":\"granted|declined\"}. For Pi v3 use consent.consentBinding; otherwise use top-level consent_binding. Both are Pi-minted, never a lineage id. An explicit baseRef requires committedOnly: true and requests a committed range; baseRef must be HEAD, a full 40- or 64-character commit id, or a ref name. ASSESS accepts an optional object with baseRef, committedOnly, writerModelId, writerEffort, nativeReviewOutcome, and escalate. The escalate is {\"item\":N,\"reason\":\"...\"} with item an integer from 1 to 6 and a non-empty reason of at most 500 UTF-8 bytes; any other shape is rejected, and omitting it means no escalation. A valid escalate is forwarded to native assess, which makes native review due. Ordinary START accepts the same escalate (one line) and freezes it so the tier and consent read high; INSPECT does not take it. Ordinary provider capture belongs only to gentle_review_capture. Legacy controller input remains separate.",
+			description: "JSON object or serialized object string; START/ASSESS/answer-consent/abandon/STATUS accept either. Null is invalid; omit optional input. START: {\"mode\":\"ordinary\",\"lenses\":[...],\"lensesReason\":\"<what you touched and how>\"}; lenses/reason both or neither, 1-4 of risk/resilience/readability/reliability, never with focus. answer-consent: exactly {\"consentBinding\":\"<opaque id>\",\"answer\":\"granted|declined\"}; Pi v3 consent.consentBinding, otherwise consent_binding; Pi-minted, never lineage. baseRef requires committedOnly:true; HEAD, full 40/64-character commit id or ref name. ASSESS optional: baseRef, committedOnly, writerModelId, writerEffort, nativeReviewOutcome, escalate. START/ASSESS escalate: {\"item\":N,\"reason\":\"...\"}; integer 1-6, nonempty reason <=500 UTF-8 bytes; native raises tier/reviewDue; START freezes it, INSPECT rejects it. Ordinary capture only via gentle_review_capture; legacy input separate.",
 		},
 		outputPath: { type: "string", description: "Retired; ignored." },
 		inputPath: { type: "string", description: "Repository-local input file for the retired legacy controller flow." },
@@ -12610,10 +12611,10 @@ function createGentleAiExtensionForTesting(
 		readSessionProfileAuthority(ctx.sessionManager);
 		if (ctx.hasUI) notifySessionProfileProblem(ctx);
 	});
-	// Lean RDD-off review loadout (applyRddOffReviewPrompt): every
-	// before_agent_start sets it from the pinned line before Pi prepares that
-	// run's tool loadout, so gentle_review's prepareLoadout reads this run's value.
+	// The pinned RDD line controls primary review-tool withdrawal per message.
+	// Retain the legacy prepareLoadout fallback for explicitly reactivated tools.
 	let rddOffReviewLoadout = false;
+	const reviewToolDiet = toolDiet(pi, name => /^gentle_review(?:_|$)/.test(name));
 	let reminderSessionActive = true;
 	let reminderEpoch = 0;
 	let reminderManager: ExtensionContext["sessionManager"] | undefined;
@@ -13387,7 +13388,8 @@ function createGentleAiExtensionForTesting(
 		// unknown over the status the following fresh prompt will resolve.
 		if (rddStatusLine !== undefined && !staleRead) pinnedRddStatusLines.set(subagentDepthKey, { cwd: promptCwd, line: rddStatusLine });
 		rddOffReviewLoadout = isPrimarySession && isRddStatusLineOff(rddStatusLine);
-		if (rddOffReviewLoadout) applyRddOffReviewPrompt(event.systemPromptOptions as ReviewToolPromptOptions | undefined);
+		if (isPrimarySession) reviewToolDiet(oddMode === "lite" || rddOffReviewLoadout);
+		if (rddOffReviewLoadout) applyRddOffReviewPrompt(event.systemPromptOptions);
 		const sessionWorkflow = isPrimarySession ? resolveSessionWorkflow(ctx, permissionEnvironment) : undefined;
 		const gentlePrompt = !isPrimarySession
 			? ""
