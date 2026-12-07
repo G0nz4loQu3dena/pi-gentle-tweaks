@@ -192,7 +192,7 @@ export default function gentleDesign(pi: ExtensionAPI, deps: GentleDesignDeps = 
 	pi.registerTool({
 		name: DESIGN_TOOL_NAME,
 		label: "Gentle Design",
-		description: "Call list before designing; sync missing/stale design/system.md against sources (or offer resync). open/refresh the canvas after artboard edits; stop closes it. implement <slug>/<artboard> returns instructions to follow and chooses the artboard. handoff reports in_progress/implemented and loopback previewUrl; part reports only that part without choosing. Use the gentle-design skill for briefs and design-system sync.",
+		description: "Call list before designing; sync missing/stale design/system.md against sources (or offer resync). open/refresh the canvas or system board after artboard edits; stop closes it. implement <slug>/<artboard> returns instructions to follow and records it as chosen. handoff reports in_progress/implemented and loopback previewUrl; part reports only that part without choosing. Use the gentle-design skill for briefs and design-system sync.",
 		promptSnippet: "List gentle-design designs, open or stop their canvas, get an artboard's implementation handoff, and report its progress.",
 		parameters: DesignParams,
 		prepareLoadout: hideBehindCodemode(DESIGN_TOOL_NAME, () => withoutDesigns),

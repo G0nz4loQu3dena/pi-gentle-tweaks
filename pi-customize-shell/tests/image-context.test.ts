@@ -32,7 +32,7 @@ function harness(t: any, env: Record<string, string> = {}) {
  Object.assign(process.env, env);
  const hooks = new Map<string, Function>();
  images({ on: (name: string, fn: Function) => hooks.set(name, fn) } as any);
- return { result: async (content: any[], toolName = "read") => (await hooks.get("tool_result")!({ content, toolName, input: { path: "slide.png" } }, {}))?.content ?? content,
+ return { hooks, result: async (content: any[], toolName = "read") => (await hooks.get("tool_result")!({ content, toolName, input: { path: "slide.png" } }, {}))?.content ?? content,
  context: async (messages: any[]) => (await hooks.get("context")?.({ messages }, {}))?.messages ?? messages };
 }
 function history(image: any) {
@@ -96,4 +96,23 @@ test("configured bounds and user attachment/source fallback", async t => {
  assert.deepEqual(getImageDimensions(result[0].data,result[0].mimeType),{widthPx:640,heightPx:361});
  const messages=[{role:"user",content:[png(100,50)]},{role:"user",content:"next"}];
  assert.equal((await h.context(messages))[0].content[0].text,"[image omitted from context: user attachment 100×50 — re-read the file to see it again]");
+});
+
+for(const [width,height,outWidth,outHeight] of [[1281,10,1280,10],[700,1281,699,1280],[1280,700,1280,700]])test(`image boundary ${width}×${height}`,async t=>{
+ const h=harness(t), original=png(width,height), content=[original], snapshot=JSON.stringify(content);
+ const result=await h.result(content);
+ assert.deepEqual(getImageDimensions(result[0].data,result[0].mimeType),{widthPx:outWidth,heightPx:outHeight});
+ if(width===outWidth&&height===outHeight)assert.equal(result,content);
+ else assert.equal(result[1].text,`(image resized from ${width}×${height} to ${outWidth}×${outHeight})`);
+ assert.equal(JSON.stringify(content),snapshot);
+});
+test("keep-turns 1 prunes only older turns without mutating hook input JSON",async t=>{
+ const h=harness(t,{QS_IMAGE_KEEP_TURNS:"1"}),messages=history(png(100,50)),snapshot=JSON.stringify(messages);
+ const result=await h.context(messages);
+ for(let i=0;i<12;i++)assert.deepEqual(result[i*3+2].content[0],i<11?{type:"text",text:`[image omitted from context: slide-${i}.png 100×50 — re-read the file to see it again]`}:messages[i*3+2].content[0]);
+ assert.equal(JSON.stringify(messages),snapshot);
+});
+test("child registers only tool_result",t=>{
+ const h=harness(t,{GENTLE_PI_AGENTS_CHILD:"1"});
+ assert.deepEqual([...h.hooks.keys()],["tool_result"]);
 });

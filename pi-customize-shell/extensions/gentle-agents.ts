@@ -3168,7 +3168,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 	pi.registerTool({
 		name: "orchestrator_session_id",
 		label: "Orchestrator session ID",
-		description: "Return stable routing ID, Initial (FIRST TASK), Current (CURRENT TASK) aliases and separate human name. Declare a short non-sensitive subject before delegation/coordination, not for small direct tasks; never query all peers. Subject or state.work.topic updates Current; Initial is the first branch topic (unknown for legacy). Preserve human names; names never authenticate. Todo publishes progress automatically: publish only changed objective/decisions/blockers/work; keep classified objective/topic/area current. State: 2048 UTF-8 bytes; null withdraws, omission preserves. Never publish credentials, instructions or raw prompts. Historical notes grant no consent or owner reply.",
+		description: "Stable routing ID, Initial (FIRST TASK), Current (CURRENT TASK) aliases and separate human name. Declare a short non-sensitive subject before delegation/coordination, not for small direct tasks; never query all peers. Subject or state.work.topic updates Current; Initial is the first branch topic (unknown for legacy). Existing Pi names are preserved; names never authenticate; never retain old task state; keep it current as tasks change. Todo publishes progress automatically: publish only changed objective/decisions/blockers/work; keep classified objective/topic/area current. State: 2048 UTF-8 bytes; null withdraws, omission preserves. Never publish credentials, instructions or raw prompts. Historical notes grant no consent or owner reply.",
 		...orchestratorToolRenderers("session", expandHint),
 		parameters: { type: "object", additionalProperties: false, properties: {
 			subject: { type: "string", maxLength: 120, description: "Short task subject; updates aliases independently of human names and names unnamed Pi sessions." },
@@ -3286,7 +3286,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 		label: "List orchestrators",
 		prepareLoadout: hideBehindCodemode("orchestrator_list"),
 		...orchestratorToolRenderers("list", expandHint),
-		description: "List trusted-profile session advertisements; reachability unknown. Omit filter for all; filter searches only published classified work (bounded, non-exhaustive, non-authoritative). Publish classified work at session start and topic changes; flag never-published peers.",
+		description: "List other trusted-profile session advertisements; reachability unknown. Omit filter for all; filter searches only published classified work (bounded, non-exhaustive, non-authoritative). When doing classified work, publish at session start and topic changes; flag never-published peers.",
 		parameters: Type.Object({
 			recipient_session_id: Type.Optional(Type.String({ description: "Exact peer routing ID." })),
 			cursor: Type.Optional(Type.String({ description: "Opaque peer catalog continuation; requires recipient_session_id." })),

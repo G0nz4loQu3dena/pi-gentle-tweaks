@@ -27,9 +27,9 @@ Installed Pi evidence (paths relative to `node_modules/@earendil-works/`):
 
 ## Session policy
 
-- The primary session withdraws all `gentle_review*` tools when RDD is off or ODD is lite, using Pi's `setActiveTools`. They remain registered, not uninstalled. A following message with ODD on and RDD on restores only the tools this policy withdrew. Unknown RDD status retains the existing review loadout. Busy ODD changes apply at the next message boundary; children/named agents retain their existing policy.
+- The primary session withdraws all `gentle_review*` tools when RDD is off or ODD is lite, using Pi's `setActiveTools`. They remain registered, not uninstalled. A following message with ODD on and RDD on restores only the tools this policy withdrew, in original registration order; user-deactivated tools stay inactive. In lite, review tools are unavailable: switch with `/qs:odd on` (alt+o) before requesting a review. Unknown RDD status retains the existing review loadout. Busy ODD changes apply at the next message boundary; children/named agents retain their existing policy.
 - Engram's default model declarations are `mem_search`, `mem_save`, `mem_update`, `mem_get_observation`, `mem_context`, and `mem_session_summary`. Set `QS_ENGRAM_ALL_TOOLS=1` before starting/reloading Pi to retain Engram's full upstream loadout. This does not activate tools Engram itself registers as deferred, nor change memory persistence or uninstall any tool. The filter also runs before each message to catch startup registration.
-- The effective-skills supplement excludes names already advertised by Pi, even when a loose scan finds a different path. Pi's listed copy remains authoritative. Disk-only skills still appear, and when Pi renders no `<available_skills>` the supplement still supplies the full effective view.
+- The effective-skills supplement excludes only the same canonical (realpath) file or byte-identical SKILL.md content already advertised by Pi, not merely matching names. A different project/scope winner is still advertised with its winning path, including for path consent. Disk-only skills still appear, and when Pi renders no `<available_skills>` the supplement still supplies the full effective view.
 - Per-message scans reuse session-local results while directory/file metadata stays unchanged. Existing and absent roots, shallow category directories, symlink targets, and skill files are checked; unchanged turns do not reread/parse skill bodies. `/reload`, session replacement/shutdown, and `/skill-registry:refresh` invalidate the memo. Shared disk-registry regeneration retains its existing content-hash checks and CLI parity.
 
 ## Measurement
@@ -40,14 +40,16 @@ Tool bytes are the sum of UTF-8 JSON `{description, parameters}` sizes. This exc
 
 | ODD | RDD | Tool bytes before → after | ≈ tool tokens before → after | Injected prompt + supplement before → after | Combined bytes before → after | ≈ combined tokens before → after |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| on | on | 45,062 → 38,546 | 11,266 → 9,637 | 37,927 → 37,927 | 82,989 → 76,473 | 20,747 → 19,118 |
-| on | off | 45,062 → 29,947 | 11,266 → 7,487 | 25,266 → 25,504 | 70,328 → 55,451 | 17,582 → 13,863 |
-| lite | on | 45,062 → 29,947 | 11,266 → 7,487 | 3,793 → 3,793 | 48,855 → 33,740 | 12,214 → 8,435 |
-| lite | off | 45,062 → 29,947 | 11,266 → 7,487 | 3,793 → 3,793 | 48,855 → 33,740 | 12,214 → 8,435 |
+| on | on | 45,062 → 38,804 | 11,266 → 9,701 | 37,927 → 37,927 | 82,989 → 76,731 | 20,747 → 19,183 |
+| on | off | 45,062 → 30,069 | 11,266 → 7,517 | 25,266 → 25,504 | 70,328 → 55,573 | 17,582 → 13,893 |
+| lite | on | 45,062 → 30,069 | 11,266 → 7,517 | 3,793 → 3,893 | 48,855 → 33,962 | 12,214 → 8,491 |
+| lite | off | 45,062 → 30,069 | 11,266 → 7,517 | 3,793 → 3,893 | 48,855 → 33,962 | 12,214 → 8,491 |
 
 RDD-off injection grows by 238 bytes intentionally: withdrawing review tool guidelines must not withdraw independent functional-check/high-risk-verifier obligations.
 
-Package-only registered definition bytes: **37,345 → 34,582 (7.4%)**. Package-only active bytes with on/RDD on: **35,776 → 33,013 (7.7%)**. The requested ≥40% package-definition reduction was **not achieved**; this is not a claim of meeting that target. Schemas/validation remain unchanged. Most review guidance is authority/consent contract text; built-in renderer definitions and other out-of-scope registrations also remain. There is no evidence here for a 10–15k-token per-turn saving.
+Qualifier-restoration measurement: current registered definitions for the five changed tools were compared with HEAD 0073edf descriptions using UTF-8 JSON bytes. Deltas: `orchestrator_session_id` +66, `orchestrator_list` +18, `ask_user_choice` +22, `gentle_design` +16, `gentle_review.input` +136. Total +258 bytes with review active; +122 with review withdrawn. The table recomputes the earlier full-loadout totals from those deltas, not a new full extension-discovery run. Prompt columns retain the earlier checkpoint (before the later scripts-rule addition), plus the 100-byte lite review-switch instruction; current focused-hook lite injection is 3,385 bytes without the skills supplement. Combined columns are checkpoint estimates, not a fresh current-prompt measurement.
+
+Package-only registered definition bytes: **37,345 → 34,840 (6.7%)**. Package-only active bytes with on/RDD on: **35,776 → 33,271 (7.0%)**. The requested ≥40% package-definition reduction was **not achieved**; this is not a claim of meeting that target. Schemas/validation remain unchanged. Most review guidance is authority/consent contract text; built-in renderer definitions and other out-of-scope registrations also remain. There is no evidence here for a 10–15k-token per-turn saving.
 
 Engram: 23 registered definitions total 15,028 bytes unchanged; active definitions fall from 14 / 9,286 bytes to 6 / 5,533 bytes. Upstream already defers nine tools. Opt-out preserves that upstream behavior.
 
@@ -80,7 +82,7 @@ Engram: 23 registered definitions total 15,028 bytes unchanged; active definitio
 
 The preliminary hand-built 53-skill list produced a zero-byte supplement; it was not an accurate Pi skill-loader fixture. Repeating with Pi's public `loadSkills`, explicit read-only `~/.agents/skills` and `~/.claude/skills` roots, and defaults disabled resolves **67 skills**, in either root order. The supplement is **707 bytes before and after**, containing only `qspr`, a disk-only effective entry. The original zero is therefore superseded, not a measured saving.
 
-Many apparent owner duplicates are symlinks: for example `.claude/skills/caveman` points to `.agents/skills/caveman`. Pi canonicalizes/deduplicates these paths already. No additional duplicate-list saving is claimed for that owner layout. A deterministic public-hook test with distinct same-name copies reproduces the old repeated-name bug and verifies the new name-based exclusion.
+Many apparent owner duplicates are symlinks: for example `.claude/skills/caveman` points to `.agents/skills/caveman`. Pi canonicalizes/deduplicates these paths already. No additional duplicate-list saving is claimed for that owner layout. Deterministic public-hook tests verify that byte-identical and symlinked copies are excluded, while distinct same-name project overrides and their consent paths survive.
 
 ### Text retained because contracted
 

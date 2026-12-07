@@ -45,6 +45,13 @@ for (const mode of ["on", "lite"]) test(`${mode}: long generated scripts and doc
  assert.equal(prompt.split(rule).length - 1, 1, "the complete script-editing rule is injected exactly once");
 });
 
+test("lite review requests require switching on first", async () => {
+ const h=harness(); await odd(h,"lite"); const lite=await h.prompt();
+ assert.ok(lite.includes("review tools are unavailable"));
+ assert.ok(lite.includes("switch with /qs:odd on (alt+o) first"));
+ assert.ok(!lite.includes("no review lifecycle unless the user asks"));
+});
+
 test("toggle, key cycle, status and persistence; invalid arguments do not change storage", async () => {
  const h=harness(); await odd(h,"status"); assert.equal(h.notices.at(-1),"ODD");
  await odd(h); assert.equal(h.notices.at(-1),"ODD lite — applies from the next message");

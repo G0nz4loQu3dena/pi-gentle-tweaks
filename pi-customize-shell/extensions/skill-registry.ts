@@ -496,9 +496,38 @@ function clearEffectivePrompt(options: AppendableSystemPromptOptions | undefined
 // Pi already lists every skill it loaded in `<available_skills>`, so only the
 // effective winners Pi did not list are rendered; nothing is emitted when
 // there are none. Rows keep dedupeBySkillName's name order across turns.
-function unlistedEntries(effective: SkillEntry[], listed: SkillEntry[]): SkillEntry[] {
-	const listedNames = new Set(listed.map((entry) => entry.name));
-	return effective.filter((entry) => !listedNames.has(entry.name) && !SESSION_EXCLUDE_NAMES.has(entry.name));
+async function unlistedEntries(effective: SkillEntry[], listed: SkillEntry[]): Promise<SkillEntry[]> {
+	// A same-name Pi entry is not necessarily the scope winner. Compare actual
+	// files, not names or normalized frontmatter, and fail open on unreadable files.
+	const identities = new Map<string, Promise<{ canonical?: string; content?: Buffer }>>();
+	const identity = (path: string) => {
+		let value = identities.get(path);
+		if (!value) {
+			value = Promise.all([realpath(path).catch(() => undefined), readFile(path).catch(() => undefined)])
+				.then(([canonical, content]) => ({ canonical, content }));
+			identities.set(path, value);
+		}
+		return value;
+	};
+	const out: SkillEntry[] = [];
+	for (const entry of effective) {
+		if (SESSION_EXCLUDE_NAMES.has(entry.name)) continue;
+		const winner = await identity(entry.path);
+		let duplicate = false;
+		for (const piEntry of listed) {
+			// Runtime-resolved entries are already absolute; the identical spelling
+			// denotes the same file even if it disappeared after Pi loaded it.
+			if (entry.path === piEntry.path) { duplicate = true; break; }
+			const pi = await identity(piEntry.path);
+			if ((winner.canonical !== undefined && winner.canonical === pi.canonical)
+				|| (winner.content !== undefined && pi.content !== undefined && winner.content.equals(pi.content))) {
+				duplicate = true;
+				break;
+			}
+		}
+		if (!duplicate) out.push(entry);
+	}
+	return out;
 }
 
 // Mirrors Pi 1.5.2 buildSystemPromptSections (dist/core/system-prompt.js:101-108):
@@ -1019,7 +1048,7 @@ export default function (pi: ExtensionAPI) {
 				.filter((entry): entry is SkillEntry => entry !== undefined);
 			const effective = mergeResolvedWithLoose(resolved, entries, ctx.cwd, lastResolvedSkills.map((skill) => skill.filePath));
 			const piListed = piRendersAvailableSkills(options as { selectedTools?: unknown });
-			const advertised = unlistedEntries(effective, piListed ? resolved : []);
+			const advertised = await unlistedEntries(effective, piListed ? resolved : []);
 			appendEffectivePrompt(options, ctx.cwd, advertised, piListed);
 			if (generation === startupGeneration && ctx.sessionManager === manager && manager?.getSessionId?.() === sessionId && ctx.cwd === cwd) {
 				setPathConsentSkills(ctx, "registry", advertised.map(entry => entry.path));
