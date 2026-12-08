@@ -671,7 +671,7 @@ test("COMMAND_PALETTE_CATALOG matches the curated command set, in order", () => 
 		"qs:telemetry",
 		"qs:dev-binary",
 	]);
-	assert.deepEqual(byTitle("Session"), ["qs:guide", "qs:yolo", "qs:changes", "qs:agents", "qs:jobs", "qs:usage", "qs:review-session-permission", "qs:voice", "qs:design"]);
+	assert.deepEqual(byTitle("Session"), ["qs:guide", "qs:yolo", "qs:changes", "qs:git", "qs:agents", "qs:jobs", "qs:usage", "qs:review-session-permission", "qs:voice", "qs:design"]);
 	assert.deepEqual(byTitle("Diagnostics"), ["qs:status", "qs:doctor"]);
 	assert.equal(byTitle("SDD"), undefined);
 	assert.deepEqual(byTitle("Skills"), ["skill-registry:refresh"]);
@@ -724,6 +724,11 @@ test("buildCommandPaletteGroups keeps only registered commands, attaches descrip
 	assert.deepEqual(session?.items.map((item) => item.command), ["qs:changes"]);
 	assert.equal(session?.items[0]?.shortcut, "alt+g");
 	assert.equal(groups.some((group) => group.title === "SDD"), false);
+});
+
+test("Git history is discoverable with its live description and key", () => {
+ const groups = buildCommandPaletteGroups([{ name: "qs:git", description: "Open history" }], { "qs:git": "alt+shift+g" });
+ assert.deepEqual(groups, [{ title: "Session", items: [{ command: "qs:git", label: "Git history and contributions", description: "Open history", shortcut: "alt+shift+g" }] }]);
 });
 
 test("buildCommandPaletteGroups drops every group when nothing in the catalog is registered", () => {

@@ -3,6 +3,8 @@ import test from "node:test";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { KeybindingsManager as PiKeybindingsManager, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
+import { matchesKey } from "@earendil-works/pi-tui";
 import {
 	assignKeymap, checkKeymap, commandKeymapId, commandKeymapIds, effectiveKey, keyFromInput, KEYMAP_ACTIONS,
 	keymapCommand, keymapSource, normalizeKeyId, readKeymaps, resetKeymap, writeKeymaps, type PiKeybindings,
@@ -13,7 +15,7 @@ import {
 
 const DEFAULTS: Record<string, string | undefined> = {
 	odd: "alt+o",
-	commands: "alt+k", changes: "alt+g", usage: "alt+u", preset: "alt+l", "agents.view": "alt+a",
+	commands: "alt+k", git: "ctrl+\\", panel: "ctrl+q", settings: "ctrl+space", changes: "alt+g", usage: "alt+u", preset: "alt+l", "agents.view": "alt+a",
 	"agents.stop": "alt+s", "agents.collapse": "ctrl+shift+a", "jobs.collapse": "ctrl+shift+j", "todo.collapse": "ctrl+shift+t", "stats.view": undefined,
 };
 
@@ -101,4 +103,23 @@ test("keymaps.json round-trips atomically and a malformed file is reported, not 
 	} finally {
 		rmSync(home, { recursive: true, force: true });
 	}
+});
+
+// Mac terminals (Ghostty/herdr) do not send Alt for Option and need Kitty reporting for ctrl+shift: the
+// defaults of the /qs commands are plain-Ctrl keys that arrive as one legacy byte.
+const LEGACY: [string, string, string, string][] = [["git", "ctrl+\\", "\x1c", "\x1b[92;5u"], ["panel", "ctrl+q", "\x11", "\x1b[113;5u"], ["settings", "ctrl+space", "\x00", "\x1b[32;5u"]];
+for (const [id, key, byte, kitty] of LEGACY) test(`${id} default ${key} is a legacy byte Pi matches and nothing else claims`, () => {
+	assert.equal(effectiveKey(id, {}, {}), key);
+	assert.equal(matchesKey(byte, key as never), true, "legacy byte");
+	assert.equal(matchesKey(kitty, key as never), true, "Kitty encoding");
+	const owners = KEYMAP_ACTIONS.filter((action) => action.defaultKey && normalizeKeyId(action.defaultKey) === normalizeKeyId(key));
+	assert.deepEqual(owners.map((action) => action.id), [id], "no other package action");
+	const pi = new PiKeybindingsManager(TUI_KEYBINDINGS).getResolvedBindings();
+	assert.ok(!Object.values(pi).flat().some((piKey) => normalizeKeyId(String(piKey)) === normalizeKeyId(key)), "no pi-tui binding");
+	// pi-coding-agent dist/core/keybindings.js app bindings on macOS/Linux (ctrl+q is only bound on Windows).
+	const app = ["ctrl+c", "ctrl+d", "ctrl+z", "ctrl+s", "ctrl+p", "shift+ctrl+p", "ctrl+l", "ctrl+o", "ctrl+t", "ctrl+n", "ctrl+g", "ctrl+x", "ctrl+v", "ctrl+r", "ctrl+a", "ctrl+left", "ctrl+right", "ctrl+-", "ctrl+shift+up", "ctrl+shift+down", "ctrl+shift+f", "ctrl+backspace"];
+	assert.ok(!app.some((appKey) => normalizeKeyId(appKey) === normalizeKeyId(key)), "no pi-coding-agent binding");
+	// herdr (~/.config/herdr-app/keys.json): ctrl-1..9, ctrl-tab, ctrl-shift-tab, ctrl-v.
+	assert.ok(!["ctrl+1", "ctrl+tab", "ctrl+shift+tab", "ctrl+v"].includes(key), "no herdr binding");
+	assert.equal(KEYMAP_ACTIONS.find((action) => action.id === id)?.command, `qs:${id}`);
 });

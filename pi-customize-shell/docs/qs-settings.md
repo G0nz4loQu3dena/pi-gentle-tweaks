@@ -7,7 +7,7 @@ Open `/qs:settings` in Pi's interactive TUI. The full-screen overlay starts on *
 Registered `/qs:*` commands appear in one, two or three responsive columns, grouped into **VIEWS**, **MODELS & PROFILES**, **SESSION** and **OTHER**. Selected-command details sit below the columns; actions, hints and notices have height-aware blank rows between them.
 
 1. Use ↑↓ to select, ←→ to move between columns, or `/` to search names and descriptions. Enter ends search; Esc leaves search without closing.
-2. Press **Enter**, then **press the combination**, rather than typing its name. Esc cancels recording. Use Ctrl, Alt or Super combinations, or F1–F12; plain typing keys cannot be assigned.
+2. Press **Enter**, then **press the combination**, rather than typing its name. Esc cancels recording. Use Ctrl, Alt or Super combinations, or F1–F12; plain typing keys cannot be assigned. **Prefer a plain Ctrl key**: `alt+shift+*`, `ctrl+shift+*` and `super+*` are accepted with a warning (“needs a terminal that reports modifiers (Kitty protocol); on macOS enable Option as Alt or prefer a Ctrl key”) because many terminals never deliver them. Ghostty users who want Alt keys set `macos-option-as-alt = true`. Defaults: `/qs:git` Ctrl+\\, `/qs:panel` Ctrl+Q, `/qs:settings` Ctrl+Space (a saved key replaces the default).
 3. Press **s** to save all pending assignments. **Unsaved** becomes **Saved** at the right of the action bar.
 4. Press **d** to immediately remove the selected assignment from disk and its draft. Other pending edits remain; shortcuts owned by other extensions are unaffected.
 5. **Esc closes and discards unsaved shortcut edits.** Saved assignments and removals remain. Run `/reload` or restart to activate changes; previous bindings apply until then.

@@ -1,5 +1,6 @@
 import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { KeyId } from "@earendil-works/pi-tui";
+import { effectiveKey, loadKeymaps } from "../lib/keymaps.ts";
 import { readShortcuts } from "../lib/qs-settings/store.ts";
 import { openSettings } from "../lib/qs-settings/view.ts";
 
@@ -18,7 +19,7 @@ export default function settings(pi: ExtensionAPI, env: NodeJS.ProcessEnv = proc
 	});
 	// The host snapshots extension shortcuts at startup and /reload. Do not
 	// pretend that registering a key from a running dialog applies it live.
-	for (const [command, key] of Object.entries(readShortcuts(agentDir))) {
+	const registerCommandKey = (command: string, key: string) => {
 		pi.registerShortcut(key as KeyId, {
 			description: `Run /${command}`,
 			handler: async ctx => {
@@ -32,5 +33,15 @@ export default function settings(pi: ExtensionAPI, env: NodeJS.ProcessEnv = proc
 				pi.sendUserMessage(`/${command}`, { expandPromptTemplates: true });
 			},
 		});
+	};
+	const saved = readShortcuts(agentDir);
+	for (const [command, key] of Object.entries(saved)) registerCommandKey(command, key);
+	// Default keys of the commands this extension opens for the whole package (/qs:panel, /qs:settings); a key
+	// saved here for the command, or an environment/keymaps override, replaces the default. /qs:git, /qs:odd
+	// register their own.
+	const keymaps = loadKeymaps(env).bindings;
+	for (const [id, command] of [["panel", "qs:panel"], ["settings", "qs:settings"]] as const) {
+		const key = saved[command] ? undefined : effectiveKey(id, env, keymaps);
+		if (key) registerCommandKey(command, key);
 	}
 }

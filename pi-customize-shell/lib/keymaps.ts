@@ -30,6 +30,12 @@ export interface KeymapAction {
 export const KEYMAP_ACTIONS: readonly KeymapAction[] = [
 	{ id: "odd", label: "Toggle ODD on/lite", env: "GENTLE_PI_ODD_KEY", defaultKey: "alt+o", command: "qs:odd" },
 	{ id: "commands", label: "Command palette", env: "GENTLE_PI_COMMANDS_KEY", defaultKey: "alt+k", command: "qs:commands" },
+	// /qs command defaults are plain-Ctrl keys: they arrive as one legacy byte (0x1c, 0x11, 0x00) in every terminal,
+	// unlike alt+* (Option is not Alt on a Mac terminal by default) or ctrl+shift+* (needs Kitty reporting).
+	// Checked against Pi's app + editor keybindings and herdr (ctrl-1..9, ctrl-tab, ctrl-v). ctrl+q is bound by Pi on Windows only.
+	{ id: "git", label: "Git history", env: "GENTLE_PI_GIT_KEY", defaultKey: "ctrl+\\", command: "qs:git" },
+	{ id: "panel", label: "Activity panel", env: "GENTLE_PI_PANEL_KEY", defaultKey: "ctrl+q", command: "qs:panel" },
+	{ id: "settings", label: "Settings", env: "GENTLE_PI_SETTINGS_KEY", defaultKey: "ctrl+space", command: "qs:settings" },
 	{ id: "changes", label: "Browse changes", env: "GENTLE_PI_SHELL_CHANGES_KEY", defaultKey: "alt+g", command: "qs:changes" },
 	{ id: "usage", label: "Subscription usage", env: "GENTLE_PI_SHELL_USAGE_KEY", defaultKey: "alt+u", command: "qs:usage" },
 	{ id: "preset", label: "Cycle visual preset", env: "GENTLE_PI_SHELL_PRESET_KEY", defaultKey: "alt+l" },
@@ -149,6 +155,13 @@ export function keyFromInput(data: string): { key: string } | { error: string } 
 	if (modifiers.some((modifier) => modifier !== "shift") || /^f([1-9]|1[0-2])$/.test(key)) return { key };
 	return { error: `${key} is needed for typing. Use a combination with ctrl or alt, or f1-f12.` };
 }
+
+/** Keys a terminal only delivers with modifier reporting (Kitty protocol): alt+shift, ctrl+shift or super. */
+export function needsModifierReporting(key: string): boolean {
+	const parts = (normalizeKeyId(key) ?? key).split("+").slice(0, -1);
+	return parts.includes("super") || (parts.includes("shift") && (parts.includes("alt") || parts.includes("ctrl")));
+}
+export const MODIFIER_REPORTING_WARNING = "needs a terminal that reports modifiers (Kitty protocol); on macOS enable Option as Alt or prefer a Ctrl key";
 
 function sameKey(left: string | undefined, right: string): boolean {
 	return left !== undefined && normalizeKeyId(left) === normalizeKeyId(right);

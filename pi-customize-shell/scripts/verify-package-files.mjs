@@ -35,6 +35,11 @@ export const installerPaths = Object.freeze([
 export const designCanvasAssetPaths = Object.freeze(Object.keys(DESIGN_CANVAS_ASSETS).map((name) => `assets/design-canvas/${name}`));
 
 export const requiredPaths = [
+  "extensions/qs-git.ts",
+  "lib/qs-git/graph.ts",
+  "lib/qs-git/contributions.ts",
+  "lib/qs-git/view.ts",
+  "docs/qs-git.md",
   "extensions/qs-settings.ts",
   "lib/qs-settings/store.ts",
   "lib/qs-settings/view.ts",

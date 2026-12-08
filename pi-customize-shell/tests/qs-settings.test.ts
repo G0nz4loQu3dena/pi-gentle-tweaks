@@ -21,12 +21,13 @@ function setup(t: TestContext) {
 	const env = { PI_CODING_AGENT_DIR: home, GENTLE_PI_CONFIG_HOME: home };
 	const path = join(home, "qs-settings-shortcuts.json");
 	function boot(child = false, width = 120, rows = 30, names?: string[]) {
-		const commands = new Map<string, any>(), shortcuts = new Map<string, any>();
+		const commands = new Map<string, any>(), shortcuts = new Map<string, any>(), defaultShortcuts = new Map<string, any>();
 		const messages: [string, string][] = [], sent: unknown[] = [], frames: string[] = [];
 		let inputs: string[] = [], options: any;
 		const pi = {
 			registerCommand: (name: string, value: unknown) => commands.set(name, value),
-			registerShortcut: (key: string, value: unknown) => shortcuts.set(key, value),
+			// ctrl+q / ctrl+space are the /qs:panel and /qs:settings defaults, not saved shortcuts.
+			registerShortcut: (key: string, value: unknown) => (["ctrl+q", "ctrl+space"].includes(key) ? defaultShortcuts : shortcuts).set(key, value),
 			getCommands: () => (names ?? ["qs:panel", "qs:agents", "qs:profiles", "qs:mode", "qs:other", "unrelated", ...commands.keys()]).map(name => ({ name, source: "extension", description: `Open ${name}` })),
 			sendUserMessage: (...args: unknown[]) => sent.push(args),
 		} as unknown as ExtensionAPI;
@@ -56,7 +57,7 @@ function setup(t: TestContext) {
 				},
 			},
 		};
-		return { commands, shortcuts, messages, frames, sent, ctx, get options() { return options; },
+		return { commands, shortcuts, defaultShortcuts, messages, frames, sent, ctx, get options() { return options; },
 			async run(keys: string[]) {
 				inputs = keys;
 				await commands.get("qs:settings").handler("", ctx);
@@ -152,7 +153,7 @@ test("column navigation follows contiguous visual order and nearest adjacent row
 	for (const frame of scroll.frames) {
 		assert.match(frame, /▸ \/qs:/);
 		assert.ok(frame.includes(ACTIONS));
-		assert.ok(frame.includes("Current none · Pending none"));
+		assert.match(frame, /Current (none|ctrl\+q|ctrl\+space) · Pending (none|ctrl\+q|ctrl\+space)/);
 		assert.ok(frame.includes("esc close"));
 	}
 	assert.match(scroll.frames.at(-1)!, /▸ \/qs:update/);
@@ -328,6 +329,70 @@ test("ODD default appears in Shortcuts, can be reassigned, and keeps collision p
  await collision.run([...record("panel", "\x1b[111;3u"), "s", ESC]);
  assert.equal(readFileSync(path, "utf8"), before);
  assert.ok(collision.messages.some(([message]) => message.includes("Toggle ODD on/lite")));
+});
+
+test("Git default appears, can be reassigned/restored and protects its key", async t => {
+ const { boot, path } = setup(t);
+ const names = ["qs:git", "qs:panel", "qs:settings"];
+ const initial = boot(false, 120, 30, names);
+ await initial.run([...select("git"), ESC]);
+ assert.match(initial.frames.join("\n"), /Current ctrl\+\\ · Pending ctrl\+\\/);
+ assert.match(initial.frames[0], /\/qs:git\s+ctrl\+\\/);
+ const assigned = boot(false, 120, 30, names);
+ await assigned.run([...record("git", "\x1b[103;7u"), "s", ESC]);
+ assert.deepEqual(JSON.parse(readFileSync(path,"utf8")).bindings,{"qs:git":"ctrl+alt+g"});
+ const before = readFileSync(path,"utf8"), collision = boot(false,120,30,names);
+ await collision.run([...record("panel", "\x1b[103;7u"), "s", ESC]);
+ assert.equal(collision.messages.length, 1); assert.equal(collision.messages[0][1], "warning");
+ assert.equal(readFileSync(path,"utf8"),before);
+ const removed = boot(false,120,30,names);
+ await removed.run([...select("git"), "d", ESC]);
+ assert.deepEqual(JSON.parse(readFileSync(path,"utf8")).bindings,{});
+ assert.match(removed.frames.at(-1)!,/Current ctrl\+\\ · Pending ctrl\+\\/);
+ const defaultOwner = boot(false,120,30,names);
+ await defaultOwner.run([...record("panel", "\x1c"), "s", ESC]);
+ assert.deepEqual(defaultOwner.messages,[["ctrl+\\ is used by Git history; choose another key.","warning"]], "default git key protected");
+ const own = boot(false,120,30,names);
+ await own.run([...record("git", "\x1c"), "s", ESC]);
+ assert.equal(own.messages.length,1); assert.equal(own.messages[0][1],"info");
+});
+
+test("panel and settings defaults appear in Shortcuts, register as keys and protect them", async t => {
+ const { boot } = setup(t);
+ const names = ["qs:git", "qs:panel", "qs:settings"];
+ const r = boot(false,120,30,names);
+ await r.run([...select("panel"), ESC]);
+ assert.match(r.frames.join("\n"), /Current ctrl\+q · Pending ctrl\+q/);
+ const s = boot(false,120,30,names);
+ await s.run([...select("settings"), ESC]);
+ assert.match(s.frames.join("\n"), /Current ctrl\+space · Pending ctrl\+space/);
+ assert.deepEqual([...s.defaultShortcuts.keys()].sort(), ["ctrl+q", "ctrl+space"]); assert.equal(s.shortcuts.size, 0);
+ await s.defaultShortcuts.get("ctrl+q").handler({ ui: { notify() {} } });
+ assert.deepEqual(s.sent, [["/qs:panel", { expandPromptTemplates: true }]]);
+ const clash = boot(false,120,30,names);
+ await clash.run([...record("git", "\x11"), "s", ESC]);
+ assert.deepEqual(clash.messages,[["ctrl+q is used by Activity panel; choose another key.","warning"]]);
+ const child = boot(true,120,30,names);
+ assert.equal(child.shortcuts.size + child.defaultShortcuts.size, 0);
+ const saved = boot(false,120,30,names);
+ await saved.run([...record("panel", "\x12"), "s", ESC]);
+ const after = boot(false,120,30,names);
+ assert.deepEqual([...after.shortcuts.keys()], ["ctrl+r"]); assert.deepEqual([...after.defaultShortcuts.keys()], ["ctrl+space"], "a saved key replaces the panel default");
+});
+
+for (const [name, bytes, key] of [["alt+shift", "\x1b[104;4u", "shift+alt+h"], ["ctrl+shift", "\x1b[104;6u", "ctrl+shift+h"], ["super", "\x1b[104;9u", "super+h"]] as const)
+test(`recording ${name}+* warns about modifier reporting but still stages the key`, async t => {
+ const { boot, path } = setup(t);
+ const r = boot(false,120,30,["qs:git","qs:panel","qs:settings"]);
+ await r.run([...record("panel", bytes), "s", ESC]);
+ assert.ok(r.messages.some(([m, level]) => level === "warning" && m.includes(key) && m.includes("needs a terminal that reports modifiers (Kitty protocol); on macOS enable Option as Alt or prefer a Ctrl key")), JSON.stringify(r.messages));
+ assert.deepEqual(JSON.parse(readFileSync(path,"utf8")).bindings,{"qs:panel":key}, "warned, not refused");
+});
+test("recording a plain ctrl key gives no modifier warning", async t => {
+ const { boot } = setup(t);
+ const r = boot(false,120,30,["qs:git","qs:panel","qs:settings"]);
+ await r.run([...record("panel", "\x12"), "s", ESC]);
+ assert.ok(!r.messages.some(([m]) => /Kitty/.test(m)));
 });
 
 test("unavailable command never becomes an agent prompt", async t => {

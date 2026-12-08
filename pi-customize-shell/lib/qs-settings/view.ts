@@ -1,6 +1,6 @@
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { Input, fuzzyFilter, isKeyRelease, matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { keyFromInput, effectiveKey, keymapLabel, keymapOwner, loadKeymaps, normalizeKeyId, KEYMAP_RELOAD_NOTICE } from "../keymaps.ts";
+import { keyFromInput, effectiveKey, needsModifierReporting, MODIFIER_REPORTING_WARNING, keymapLabel, keymapOwner, loadKeymaps, normalizeKeyId, KEYMAP_RELOAD_NOTICE } from "../keymaps.ts";
 import { createNativeFullscreenInteraction } from "../native-fullscreen-interaction.ts";
 import { sanitizeTerminalText } from "../terminal-theme.ts";
 import { panelFooterGap } from "../panel-footer.ts";
@@ -15,11 +15,13 @@ import { CustomTabView } from "./tabs-view/custom-tab.ts";
 import { sessionModelCall, settingsBuilder } from "./builder/session.ts";
 import { slugFromName } from "./custom-tabs/schema.ts";
 const GROUPS = [
-	{ label: "VIEWS", commands: ["agents", "panel", "commands", "changes", "stats", "usage", "jobs", "images"] },
+	{ label: "VIEWS", commands: ["agents", "panel", "commands", "changes", "git", "stats", "usage", "jobs", "images"] },
 	{ label: "MODELS & PROFILES", commands: ["profiles", "persona"] },
 	{ label: "SESSION", commands: ["odd", "mode", "yolo", "background-subagents", "double-esc-cancel", "scratch", "status", "status-timing", "telemetry", "rdd", "review-mode", "review-session-permission"] },
 	{ label: "OTHER", commands: [] },
 ];
+/** Commands whose default key lives in the shared keymaps (shown and protected here). */
+const DEFAULT_KEY_ACTIONS: Readonly<Record<string, string>> = { "qs:odd": "odd", "qs:git": "git", "qs:panel": "panel", "qs:settings": "settings" };
 const HINTS = "↑↓ command  ←→ column  / search  enter record key  s save  d remove  n new tab  esc close";
 const EXTRA_PACKAGE_KEYS: Readonly<Record<string, string>> = {
 	"ctrl+shift+r": "Prompt history",
@@ -120,7 +122,7 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 			const other = (bindings ? Object.entries(bindings) : [...Object.entries(readShortcuts(agentDir)), ...Object.entries(draft)]).find(([name, saved]) => name !== command && saved === key);
 			if (other) return `/${other[0]}`;
 			const packageOwner = keymapOwner(key, env, loadKeymaps(env).bindings);
-			if (packageOwner && !(command === "qs:odd" && packageOwner === "odd")) return keymapLabel(packageOwner);
+			if (packageOwner && DEFAULT_KEY_ACTIONS[command] !== packageOwner) return keymapLabel(packageOwner);
 			if (EXTRA_PACKAGE_KEYS[key]) return EXTRA_PACKAGE_KEYS[key];
 			const builtin = Object.entries(keybindings.getResolvedBindings()).find(([, keys]) => {
 				const values = Array.isArray(keys) ? keys : [keys];
@@ -196,7 +198,8 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 				}
 				lines.push(searching ? text("Search: ", "accent") + search.render(Math.max(1, inner - 8))[0] : text(search.getValue() ? `Filter: ${search.getValue()} · / to edit` : "Assign keys to /qs:* commands", "muted"));
 				const command = selected();
-				const defaultKey = command?.name === "qs:odd" ? effectiveKey("odd", env, loadKeymaps(env).bindings) : undefined;
+				const defaultAction = command ? DEFAULT_KEY_ACTIONS[command.name] : undefined;
+				const defaultKey = defaultAction ? effectiveKey(defaultAction, env, loadKeymaps(env).bindings) : undefined;
 				const current = `Current ${command ? stored[command.name] ?? defaultKey ?? "none" : "none"}`;
 				const pending = `Pending ${command ? draft[command.name] ?? defaultKey ?? "none" : "none"}`;
 				const detail = command ? [text(`/${command.name}`, "accent"), text(truncateToWidth(sanitizeTerminalText(command.description ?? ""), inner, "…"), "muted"), ...(visibleWidth(`${current} · ${pending}`) <= inner ? [text(`${current} · ${pending}`, stored[command.name] !== draft[command.name] ? "warning" : "text")] : [text(current), text(pending)]), ...(recording ? [text("Recording: press a key combination (Esc cancels).", "warning")] : []), ...(warnings[command.name] ? wrap(warnings[command.name]).map(s => text(s, "warning")) : [])] : [text("No matching commands", "muted")];
@@ -233,7 +236,8 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 					lines.push(columns.map(column => {
 						const cell = column[row];
 						if (!cell?.name) return fit(text(cell?.label ?? "", "muted"), columnWidth);
-						const key = stored[cell.name] ?? (cell.name === "qs:odd" ? effectiveKey("odd", env, loadKeymaps(env).bindings) : undefined) ?? "—", active = cell.name === command?.name;
+						const action = DEFAULT_KEY_ACTIONS[cell.name];
+						const key = stored[cell.name] ?? (action ? effectiveKey(action, env, loadKeymaps(env).bindings) : undefined) ?? "—", active = cell.name === command?.name;
 						return fit(text(fit(`${active ? "▸ " : "  "}${cell.label}`, Math.max(0, columnWidth - visibleWidth(key) - 2)) + `  ${key}`, active ? "accent" : "text"), columnWidth);
 					}).join("   "));
 				}
@@ -263,7 +267,10 @@ export async function openSettings(pi: ExtensionAPI, ctx: ExtensionCommandContex
 					else {
 						const owner = collision(parsed.key, command.name);
 						if (owner) { warnings[command.name] = `${parsed.key} is used by ${owner}; choose another key.`; report(warnings[command.name], "warning"); }
-						else { draft[command.name] = parsed.key; delete warnings[command.name]; notice = "Press s to save. Esc discards unsaved changes."; }
+						else {
+							draft[command.name] = parsed.key; delete warnings[command.name]; notice = "Press s to save. Esc discards unsaved changes.";
+							if (needsModifierReporting(parsed.key)) { warnings[command.name] = `${parsed.key} ${MODIFIER_REPORTING_WARNING}.`; report(warnings[command.name], "warning"); }
+						}
 					}
 					return;
 				}

@@ -39,6 +39,7 @@ export const COMMAND_PALETTE_CATALOG: readonly CommandPaletteCatalogGroup[] = [
 			{ command: "qs:guide", label: "Guided tour of the shell" },
 			{ command: "qs:yolo", label: "🚀 YOLO 🔥 session permission" },
 			{ command: "qs:changes", label: "Browse changes" },
+			{ command: "qs:git", label: "Git history and contributions" },
 			{ command: "qs:agents", label: "Subagents" },
 			{ command: "qs:jobs", label: "Background jobs" },
 			{ command: "qs:usage", label: "Subscription usage" },
