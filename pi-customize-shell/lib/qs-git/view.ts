@@ -224,7 +224,6 @@ export function gitLayout(columns: number, rows: number): GitLayout {
  if (columns < SIDEBAR_MIN_COLUMNS) return { mode: "full", width: columns, height: rows };
  return { mode: "sidebar", width: Math.min(60, Math.max(44, Math.round(columns * 0.4))), height: Math.max(10, rows - SIDEBAR_RESERVED_ROWS) };
 }
-const hintLabel = (key: string) => key.replace(/\+/g, "+");
 /** Compact right-hand panel: lanes + subject + age, contribution grid, hint row. Selection shows only while focused. */
 export function renderSidebar(state: GitState, width: number, height: number, focused: boolean, theme: Paint = plain, now = Date.now(), key = "ctrl+\\"): string[] {
  if(state.detail!==undefined) return renderCommit(state.detail,width,height,state.detailOffset??0,theme,now);
@@ -235,7 +234,7 @@ export function renderSidebar(state: GitState, width: number, height: number, fo
  if(state.searching||state.filter) lines.push(text(state.searching?`/ ${state.filter}▏`:`/ ${state.filter}${state.selectedBranch?` · ${state.selectedBranch}`:""}`,"dim"));
  else if(state.selectedBranch) lines.push(text(`branch ${state.selectedBranch}`,"dim"));
  lines.push(theme.fg("border","─".repeat(inner)));
- const hint=wrap(focused?"↑↓ move  enter open  / filter  b branch  r refresh  esc close":`${hintLabel(key)} focus  esc close`,inner).map(s=>text(s,"dim"));
+ const hint=wrap(focused?"↑↓ move  enter open  / filter  b branch  r refresh  esc close":`${key} focus  esc close`,inner).map(s=>text(s,"dim"));
  const grid=renderCalendar(state.contributions,inner,theme,true).lines;
  let room=available-lines.length-hint.length-1; // hint rows and the gap above them
  const showGrid=grid.length>0&&room-grid.length-1>=4;
