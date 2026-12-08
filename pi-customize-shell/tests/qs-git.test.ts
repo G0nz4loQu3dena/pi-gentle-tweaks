@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { parseLog, layoutGraph, readRepository, readDetail, filterCommits, cycleBranch, runCommand, type Commit } from "../lib/qs-git/graph.ts";
 import { parseCalendar, contributionLevel, loadContributions } from "../lib/qs-git/contributions.ts";
-import { openGit, renderGit, renderCalendar, renderSidebar } from "../lib/qs-git/view.ts";
+import { openGit, renderGit, renderCalendar, renderSidebar, renderCommit, commitBody } from "../lib/qs-git/view.ts";
+import { parsePatchCap, type CommitDetail } from "../lib/qs-git/graph.ts";
 import gitExtension from "../extensions/qs-git.ts";
 import { effectiveKey, keymapOwner, KEYMAP_ACTIONS, normalizeKeyId } from "../lib/keymaps.ts";
 import { KeybindingsManager, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
@@ -39,7 +40,13 @@ test("repository count, load-more, branches, filtering, detail through real git"
  assert.equal(filterCommits(all.commits,"ADA").length,4);assert.equal(filterCommits(all.commits,"Merge").length,1);assert.equal(filterCommits(all.commits,"missing").length,0);
  assert.equal(cycleBranch(null,all.branches),"main");assert.equal(cycleBranch("main",all.branches),"topic");assert.equal(cycleBranch("topic",all.branches),null);
  const topic=await readRepository(dir,{branch:"topic"});assert.equal(topic.total,2);assert.equal(topic.commits.length,2);
- const detail=await readDetail(dir,all.commits.find(c=>c.subject==="add topic")!.hash);assert.match(detail,/Ada <ada@example.test>/);assert.match(detail,/add topic/);assert.match(detail,/topic.*1 \+/);
+ const detail=await readDetail(dir,all.commits.find(c=>c.subject==="add topic")!.hash);
+ assert.equal(detail.author,"Ada");assert.equal(detail.email,"ada@example.test");assert.equal(detail.subject,"add topic");assert.equal(detail.truncated,false);
+ assert.deepEqual(detail.files,[{path:"topic",added:1,removed:0,binary:false}]);
+ assert.ok(detail.patch.includes("+topic"),detail.patch.join("\n"));assert.ok(detail.patch.some(l=>l.startsWith("@@")));
+ writeFileSync(join(dir,"base"),"changed");git("commit","-am","edit base\n\nWhy it changed.");
+ const edit=await readDetail(dir,git("rev-parse","HEAD").trim());
+ assert.equal(edit.body,"Why it changed.");assert.ok(edit.patch.includes("-base")&&edit.patch.includes("+changed"));assert.deepEqual(edit.files[0],{path:"base",added:1,removed:1,binary:false});
  const empty=await readRepository(scratch(t));assert.equal(empty.isRepository,false);
 });
 test("bounded async process runner rejects missing executable, timeout and output cap", async () => {
@@ -67,13 +74,36 @@ for(const width of [160,100,60]) test(`calendar and full view fit ${width} colum
  assert.equal(grid.weeks,Math.min(53,Math.floor((width-4)/2)));assert.ok(grid.lines.every(s=>visibleWidth(s)<=width));
  assert.match(grid.lines.join("\n"),/Mon/);assert.match(grid.lines.join("\n"),/cached 12m/);
  const lines=renderGit({repo:"example",branch:"main",total:300,commits:[commit("a")],isRepository:true,branches:["main"],contributions:{calendar,cached:false,age:0},cursor:0,filter:"",selectedBranch:null},width,32);
- assert.equal(lines.length,32);assert.ok(lines.every(s=>visibleWidth(s)<=width));assert.match(lines.join("\n"),/Showing 1 of 300 commits/);assert.match(lines.join("\n"),/enter details/);
+ assert.equal(lines.length,32);assert.ok(lines.every(s=>visibleWidth(s)<=width));assert.match(lines.join("\n"),/Showing 1 of 300 commits/);assert.match(lines.join("\n"),/enter open/);
+});
+const DETAIL:CommitDetail={hash:"8feb8c8b09ee657e27c10ebf1efa605eba54ac8c",author:"Ada Lovelace",email:"ada@example.test",date:"2026-12-07T20:32:12-05:00",timestamp:1796693532,subject:"feat: graph",body:"Line one of the body.",
+ files:[{path:"src/a.ts",added:2,removed:1,binary:false},{path:"img.png",added:0,removed:0,binary:true}],
+ patch:["diff --git a/src/a.ts b/src/a.ts","index 1..2 100644","--- a/src/a.ts","+++ b/src/a.ts","@@ -10,3 +10,4 @@ function x()"," keep","-gone","+added one","+added\ttwo"," tail","diff --git a/img.png b/img.png","Binary files a/img.png and b/img.png differ"],truncated:false};
+test("commit view: GitHub-style diff with red removals, green additions, line numbers and file anchors",()=>{
+ const tagged={fg:(role:string,s:string)=>`<${role}>${s}</${role}>`,bold:(s:string)=>s};
+ const body=commitBody(DETAIL,90,tagged,1796693532000+43*60000);const text=body.lines.join("\n");
+ assert.match(text,/feat: graph/);assert.match(text,/8feb8c8/);assert.match(text,/Ada Lovelace/);assert.match(text,/2026-12-07 20:32/);assert.match(text,/43m ago/);assert.match(text,/Line one of the body\./);
+ assert.match(text,/2 files changed/);assert.match(text,/<success>\+2<\/success>/);assert.match(text,/<error>−1<\/error>/);
+ assert.ok(body.lines.some(l=>/<error>.*\b11\b.*- ?gone/.test(l)),"removed line red with old number");
+ assert.ok(body.lines.some(l=>/<success>.*\b11\b.*\+ ?added one/.test(l)),"added line green with new number");
+ assert.ok(body.lines.some(l=>/<muted>.*@@ -10,3 \+10,4 @@/.test(l)),"hunk header dimmed");
+ assert.ok(body.lines.some(l=>/added  two/.test(l)),"tabs expanded");
+ assert.ok(!/index 1\.\.2|^\+\+\+|^---/.test(text.replace(/<[^>]+>/g,"")),"git plumbing lines hidden");
+ assert.match(text,/Binary file/);
+ assert.equal(body.files.length,2);assert.match(body.lines[body.files[0]],/src\/a\.ts/);assert.match(body.lines[body.files[1]],/img\.png/);
+ for(const width of [60,100,160]){const out=renderCommit(DETAIL,width,30,0);assert.equal(out.length,30);assert.ok(out.every(l=>visibleWidth(l)<=width));assert.match(out.join("\n"),/n\/p file/);}
+ const long=renderCommit({...DETAIL,patch:["diff --git a/x b/x","@@ -1 +1 @@","+"+"y".repeat(500)]},80,30,0);assert.ok(long.every(l=>visibleWidth(l)<=80),"long code lines are cut, never wrapped mid-token");
+ assert.match(renderCommit("Loading commit…",80,20,0).join("\n"),/Loading commit/);
+});
+test("large diffs are capped with a visible notice",()=>{
+ const {lines,truncated}=parsePatchCap(Array.from({length:6000},(_,i)=>`+l${i}`).join("\n"));assert.equal(truncated,true);assert.ok(lines.length<=4000);
+ assert.match(commitBody({...DETAIL,truncated:true},80).lines.join("\n"),/Diff truncated/);
 });
 test("public overlay input filters, branches, pages, details, refreshes without waiting on GitHub", async () => {
  const repo={repo:"fixture",branch:"main",branches:["main","topic"],commits:Array.from({length:200},(_,i)=>({...commit(String(i).padStart(40,"a")),subject:`commit ${i}`})),total:400,isRepository:true};
  let component:any,finish:any,options:any;let reads=0,details=0,fetches=0;const requests:any[]=[];
  const theme={fg:(_:string,s:string)=>s,bold:(s:string)=>s};
- const deps:any={readRepository:async(_cwd:string,opts:any)=>{reads++;requests.push(opts);return {...repo,commits:opts.limit>200?[...repo.commits,commit("extra")]:repo.commits};},readDetail:async()=>{details++;return "DETAIL\nfile | 1 +";},loadContributions:()=>{fetches++;return new Promise(()=>{});}};
+ const deps:any={readRepository:async(_cwd:string,opts:any)=>{reads++;requests.push(opts);return {...repo,commits:opts.limit>200?[...repo.commits,commit("extra")]:repo.commits};},readDetail:async()=>{details++;return {...DETAIL,subject:"DETAIL"};},loadContributions:()=>{fetches++;return new Promise(()=>{});}};
  const ctx:any={cwd:"/tmp",ui:{custom:(factory:any,config:any)=>new Promise<void>(resolve=>{options=config;finish=resolve;component=factory({terminal:{rows:32,columns:100},requestRender(){},isOverlayFocused:()=>false,getFocusedComponent:()=>null},theme,{},resolve);})}};
  const running=openGit(ctx,"/tmp",deps)!;const flush=async()=>{await new Promise<void>(resolve=>setImmediate(resolve));};
  assert.match(component.render(100).join("\n"),/Loading/);await flush();
@@ -95,7 +125,7 @@ test("public overlay input filters, branches, pages, details, refreshes without 
 test("non-git empty state retains contribution grid and all detail message text is reachable",()=>{
  const base={repo:"empty",branch:"",branches:[],commits:[],total:0,isRepository:false,contributions:{calendar:parseCalendar(calendarJSON()),cached:false,age:0},cursor:0,filter:"",selectedBranch:null};
  const lines=renderGit(base,80,32);assert.match(lines.join("\n"),/Not a git repository/);assert.match(lines.join("\n"),/contributions in the last year/);
- const detail=renderGit({...base,detail:"x".repeat(100)+"TAIL"},60,32);
+ const detail=renderGit({...base,detail:"x".repeat(100)+" TAIL"},60,32);
  assert.match(detail.join("\n"),/TAIL/);
 });
 

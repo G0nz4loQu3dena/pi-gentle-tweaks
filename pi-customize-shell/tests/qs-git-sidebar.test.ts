@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { TuiMainScreen, visibleWidth, type Component, type Focusable, type OverlayHandle, type Terminal } from "@earendil-works/pi-tui";
 import { createGitController, gitLayout, renderSidebar, renderGit, type GitState } from "../lib/qs-git/view.ts";
+import type { CommitDetail } from "../lib/qs-git/graph.ts";
 import { parseCalendar } from "../lib/qs-git/contributions.ts";
 import { layoutGraph, type Commit } from "../lib/qs-git/graph.ts";
 import gitExtension from "../extensions/qs-git.ts";
@@ -15,6 +16,7 @@ const theme = { fg: (_: string, s: string) => s, bold: (s: string) => s };
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const state = (over: Partial<GitState> = {}): GitState => ({ ...repo, contributions: { calendar: parseCalendar(calendarJSON), cached: false, age: 0 }, cursor: 1, filter: "", selectedBranch: null, ...over });
 const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
+const DETAIL: CommitDetail = { hash: "a".repeat(40), author: "Ada", email: "a@b.c", date: "2023-11-14T22:13:20+00:00", timestamp: 1700000000, subject: "DETAIL", body: "", files: [{ path: "file", added: 1, removed: 0, binary: false }], patch: ["diff --git a/file b/file", "@@ -0,0 +1 @@", "+x"], truncated: false };
 
 class Editor implements Component, Focusable {
  focused = false; typed = ""; render() { return ["> " + this.typed]; } invalidate() {}
@@ -33,7 +35,7 @@ function rig(columns: number, rows = 40, deps: any = {}) {
  const tui = new TuiMainScreen(terminal, false);
  const editor = new Editor(); tui.addChild(editor); tui.setFocus(editor); tui.start();
  let handle: OverlayHandle | undefined, comp: any, customCalls = 0;
- const dependencies = { readRepository: async () => repo, readDetail: async () => "DETAIL\nfile | 1 +", loadContributions: async () => ({ calendar: parseCalendar(calendarJSON), cached: false, age: 0 }), ...deps };
+ const dependencies = { readRepository: async () => repo, readDetail: async () => DETAIL, loadContributions: async () => ({ calendar: parseCalendar(calendarJSON), cached: false, age: 0 }), ...deps };
  const ctx: any = { cwd: "/tmp/fixture", hasUI: true, mode: "tui", ui: { notify() {}, onTerminalInput: (h: any) => tui.addInputListener(h), custom: (factory: any, config: any) => { customCalls++; return new Promise<void>(resolve => {
   const c = factory(tui, theme, {}, () => { handle?.hide(); resolve(); });
   comp = c;
@@ -66,12 +68,22 @@ test("sidebar content: header, lanes + subject + age without author, grid fittin
  assert.match(text, /● +commit 0 +4d/);
  assert.ok(!/Ada|AL/.test(text), "no author");
  assert.match(text, /Mon/); assert.match(text, /974 contributions/);
- assert.match(lines.at(-2)!, /ctrl\+\\ focus · esc close/);
+ assert.match(lines.at(-2)!, /ctrl\+\\ focus/);
  assert.ok(!text.includes("▸"), "no selection highlight while unfocused");
  const focused = renderSidebar(state(), 44, 30, true, theme).map(strip);
- assert.match(focused.join("\n"), /▸.*commit 1/); assert.match(focused.at(-2)!, /↑↓ enter \/ b r · esc close/);
+ const hint = focused.slice(-3, -1).join(" ");
+ assert.match(focused.join("\n"), /▸ .*commit 1/);
+ for (const action of ["↑↓ move", "enter open", "/ filter", "b branch", "esc close"]) assert.ok(hint.includes(action), `${action} in ${hint}`);
  const blank = lines.findIndex(l => /Mon|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/.test(l));
  assert.equal(lines[blank - 1].replace(/[│ ]/g, ""), "", "blank gap above the grid");
+});
+test("rows keep fixed columns: selection marker and lane width never shift the subject", () => {
+ const merge: Commit[] = [commit(1, [String(2).padStart(40, "a"), String(3).padStart(40, "a")]), commit(3, [String(4).padStart(40, "a")]), commit(2, [String(4).padStart(40, "a")]), commit(4)];
+ for (const render of [(s: GitState) => renderSidebar(s, 50, 30, true, theme), (s: GitState) => renderGit(s, 100, 30, theme)]) {
+  const out = render(state({ commits: merge, cursor: 0 })).map(strip);
+  const columns = [1, 3, 2, 4].map(i => out.find(l => l.includes(`commit ${i} `))!.indexOf(`commit ${i}`));
+  assert.equal(new Set(columns).size, 1, `subjects start in one column: ${columns}`);
+ }
 });
 for (const width of [110, 140, 200]) test(`sidebar never overflows at ${width} columns`, () => {
  const { width: w, height } = gitLayout(width, 36);
@@ -83,19 +95,25 @@ for (const width of [60, 100]) test(`full-screen view never overflows at ${width
  const out = renderGit(state(), width, 30, theme); assert.equal(out.length, 30); assert.ok(out.every(l => visibleWidth(l) <= width));
 });
 
-test("open at 160 columns does not steal input: typing reaches the editor", async t => {
+test("one press at 160 columns opens the sidebar focused: arrows select at once, the editor gets no keys", async t => {
  const r = rig(160); t.after(() => r.tui.stop());
  const running = r.press(); await flush();
- assert.equal(r.owner(), "editor");
+ assert.equal(r.owner(), "git");
  const bounds = r.render()!; assert.equal(bounds.col + bounds.width, 160); assert.equal(bounds.row, 0); assert.equal(bounds.width, 60); assert.equal(bounds.height, 32);
- await r.send("h"); await r.send("i");
- assert.equal(r.editor.typed, "hi", "editor kept every key");
- assert.equal(r.owner(), "editor");
- r.press(); await flush(); r.press(); await flush(); await running;
+ await r.send("\x1b[B"); await r.send("\x1b[B"); assert.match(r.screen(), /▸ .*commit 2/);
+ await r.send("h"); assert.equal(r.editor.typed, "", "keys stay in the sidebar");
+ await r.send("\x1b"); await running;
+ assert.equal(r.controller.isOpen(), false); assert.equal(r.owner(), "editor");
+ await r.send("i"); assert.equal(r.editor.typed, "i");
 });
-test("esc with the sidebar open and UNfocused closes it and is consumed; the next esc reaches the editor", async t => {
+test("the key again while the sidebar is open and focused closes it", async t => {
  const r = rig(160); t.after(() => r.tui.stop());
- const running = r.press(); await flush();
+ const running = r.press(); await flush(); await r.send(KEY); await running;
+ assert.equal(r.controller.isOpen(), false); assert.equal(r.owner(), "editor");
+});
+test("esc with the sidebar open but focus handed back to the editor closes it and is consumed; the next esc reaches the editor", async t => {
+ const r = rig(160); t.after(() => r.tui.stop());
+ const running = r.press(); await flush(); r.handle!.unfocus();
  await r.send("h"); await r.send("\x1b"); await running;
  assert.equal(r.controller.isOpen(), false); assert.equal(r.owner(), "editor");
  assert.equal(r.editor.typed, "h", "the esc that closed the sidebar never reached the editor");
@@ -103,29 +121,29 @@ test("esc with the sidebar open and UNfocused closes it and is consumed; the nex
 });
 test("esc inside the open sidebar overlay while focused closes it (consumed, editor untouched)", async t => {
  const r = rig(160); t.after(() => r.tui.stop());
- const running = r.press(); await flush(); await r.press(); assert.equal(r.owner(), "git");
+ const running = r.press(); await flush(); assert.equal(r.owner(), "git");
  await r.send("\x1b"); await running;
  assert.equal(r.controller.isOpen(), false); assert.equal(r.owner(), "editor"); assert.equal(r.editor.typed, "");
  await r.send("\x1b"); assert.equal(r.editor.typed, "\x1b");
 });
 test("esc in a focused search only ends the search; the next esc closes", async t => {
  const r = rig(160); t.after(() => r.tui.stop());
- const running = r.press(); await flush(); await r.press();
+ const running = r.press(); await flush();
  await r.send("/"); await r.send("c"); await r.send("\x1b");
  assert.equal(r.controller.isOpen(), true); await r.send("\x1b"); await running; assert.equal(r.controller.isOpen(), false);
 });
 test("the sidebar stops listening for esc once closed (no leaked listener)", async t => {
  const r = rig(160); t.after(() => r.tui.stop());
- const running = r.press(); await flush(); await r.press(); await r.send("\x1b"); await running;
+ const running = r.press(); await flush(); await r.send("\x1b"); await running;
  const again = r.press(); await flush(); await r.send("\x1b"); await again;
  await r.send("\x1b"); assert.equal(r.editor.typed, "\x1b");
 });
-test("enter opens commit detail inside the sidebar and esc goes back one level first, then closes", async t => {
+test("enter opens the commit full-screen; esc returns to the sidebar first, then closes", async t => {
  const r = rig(160); t.after(() => r.tui.stop());
- const running = r.press(); await flush(); await r.press();
+ const running = r.press(); await flush();
  await r.send("\r"); await flush();
- assert.match(r.screen(), /DETAIL/); assert.equal(r.handle!.getBounds()!.width, 60); assert.equal(r.owner(), "git");
- await r.send("\x1b"); assert.ok(!/DETAIL/.test(r.screen())); assert.equal(r.owner(), "git"); assert.equal(r.controller.isOpen(), true);
+ assert.match(r.screen(), /DETAIL/); assert.equal(r.render()!.width, 160); assert.equal(r.owner(), "git");
+ await r.send("\x1b"); assert.ok(!/DETAIL/.test(r.screen())); assert.equal(r.render()!.width, 60); assert.equal(r.owner(), "git"); assert.equal(r.controller.isOpen(), true);
  await r.send("\x1b"); await running; assert.equal(r.controller.isOpen(), false);
 });
 test("below 110 columns the view is full-screen and focused; esc closes and returns focus", async t => {
@@ -140,7 +158,7 @@ test("below 110 columns the view is full-screen and focused; esc closes and retu
 });
 test("resize keeps selection, filter, branch and a single focus owner in both directions", async t => {
  const r = rig(160); t.after(() => r.tui.stop());
- const running = r.press(); await flush(); await r.press();
+ const running = r.press(); await flush();
  await r.send("b"); await flush();
  await r.send("/"); for (const c of "commit") await r.send(c); await r.send("\r");
  await r.send("\x1b[B"); await r.send("\x1b[B");
@@ -152,20 +170,19 @@ test("resize keeps selection, filter, branch and a single focus owner in both di
  await r.send(KEY); await running;
  assert.equal(r.owner(), "editor");
 });
-test("resize while the sidebar is unfocused: full-screen takes input (never none), widening hands it back to the editor", async t => {
+test("resize while focus was handed back to the editor: full-screen takes input (never none), widening keeps it", async t => {
  const r = rig(160); t.after(() => r.tui.stop());
- const running = r.press(); await flush();
+ const running = r.press(); await flush(); r.handle!.unfocus();
  assert.equal(r.owner(), "editor");
  await r.resize(90); assert.equal(r.owner(), "git");
- await r.resize(170); assert.equal(r.owner(), "editor"); assert.equal(r.controller.isOpen(), true);
- await r.send("q"); assert.equal(r.editor.typed, "q");
- await r.press(); await r.press(); await running;
+ await r.resize(170); assert.equal(r.owner(), "git"); assert.equal(r.controller.isOpen(), true);
+ await r.press(); await running; assert.equal(r.owner(), "editor");
 });
 test("resize with open detail keeps it", async t => {
  const r = rig(160); t.after(() => r.tui.stop());
- const running = r.press(); await flush(); await r.press(); await r.send("\r"); await flush();
+ const running = r.press(); await flush(); await r.send("\r"); await flush();
  await r.resize(100); assert.match(r.screen(), /DETAIL/);
- await r.resize(160); assert.match(r.screen(), /DETAIL/);
+ await r.resize(160); assert.match(r.screen(), /DETAIL/); assert.equal(r.render()!.width, 160);
  await r.send(KEY); await running;
 });
 test("/qs:git command behaves like the key and does not block; child sessions register nothing", async () => {

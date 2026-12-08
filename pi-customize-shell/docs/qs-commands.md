@@ -18,7 +18,7 @@ This table follows registrations in `extensions/*.ts`, including their registrat
 | `/qs:dev-binary` | Inspect, register or clear the persistent native dev-binary override (`status`, absolute path, `off`); unpinned field testing only. | — |
 | `/qs:doctor` | Run read-only workspace diagnostics. | — |
 | `/qs:double-esc-cancel` | Toggle or set the global double-Esc cancellation preference (`status`, `enable`, `disable`). | — |
-| `/qs:git` | Right sidebar (full screen below 110 columns) with a local commit graph, branch/filter/detail navigation and cached GitHub profile contributions. [Guide](qs-git.md). | Ctrl+\\ |
+| `/qs:git` | Right sidebar (full screen below 110 columns) with a local commit graph, branch/filter navigation, a full-screen colored commit diff and cached GitHub profile contributions. [Guide](qs-git.md). | Ctrl+\\ |
 | `/qs:guide` | Take an agent-guided tour; `local` steps through without the agent, `stop` ends it. | — |
 | `/qs:images` | List draft image disk paths; requires `GENTLE_PI_IMAGES_DISK_CACHE=session`. | — |
 | `/qs:install-delegation` | Repair or refresh global delegation assets only. | — |

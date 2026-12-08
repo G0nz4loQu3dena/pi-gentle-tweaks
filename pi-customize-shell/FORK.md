@@ -45,7 +45,7 @@ Banner controls: `showTextLogo` toggles the lockup; `showRose` is a compatibilit
 
 Slash commands use **`/qs:*`**, not the former `/gentle:*` namespace; old names are not aliases. See the complete [command table](docs/qs-commands.md).
 
-- **`/qs:git` · Alt+Shift+G:** full-screen local branch/commit graph plus GitHub profile contributions through the existing `gh` login, with a one-hour cache and offline fallback. Read-only, busy-safe, primary sessions only; reassign in Shortcuts. See the [Git history guide](docs/qs-git.md).
+- **`/qs:git` · Ctrl+\\:** focused right sidebar (full screen below 110 columns) with the local branch/commit graph, a full-screen GitHub-style colored diff per commit, plus GitHub profile contributions through the existing `gh` login, with a one-hour cache and offline fallback. Read-only, busy-safe, primary sessions only; reassign in Shortcuts. See the [Git history guide](docs/qs-git.md).
 - **`/qs:settings`: Shortcuts + custom tabs.** Assign command keys in responsive columns; conflicts are refused, assignments persist and apply after `/reload` or restart. **+** turns a description into an allowlisted settings form or session preferences with optional installed-skill links: name → inherited-model confirmation → background build → validated JSON Draft. Save, request changes on top, undo or revisit history; no generated code or run-command buttons. Preferences enter primary sessions only. See the [settings guide](docs/qs-settings.md) for keys, storage, safety and reload behavior.
 
 ### ODD lite for quick tasks

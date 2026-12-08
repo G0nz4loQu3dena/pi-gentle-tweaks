@@ -34,17 +34,17 @@ function rig() {
    config.onHandle?.(handle);
   }),
  } };
- return { tui, editor, controller: createGitController("/tmp/none", "ctrl+\\", deps), ctx,
+ return { tui, editor, get handle() { return handle; }, controller: createGitController("/tmp/none", "ctrl+\\", deps), ctx,
   send: async (data: string) => { input(data); await flush(); },
   listeners: () => (tui as any).inputListeners.size as number };
 }
 
-test("esc goes to a capturing overlay opened on top of the unfocused sidebar", async t => {
+test("esc goes to a capturing overlay opened on top of the sidebar", async t => {
  const r = rig(); t.after(() => r.tui.stop()); r.controller.press(r.ctx); await flush();
  const top = new Box("settings"); r.tui.showOverlay(top, { anchor: "center", width: 40 }); await flush();
  await r.send("\x1b"); assert.equal(top.typed, "\x1b"); assert.equal(r.controller.isOpen(), true);
 });
-test("esc goes to an editor-replacing dialog while the sidebar is unfocused", async t => {
+test("esc goes to an editor-replacing dialog while the sidebar is open", async t => {
  const r = rig(); t.after(() => r.tui.stop()); r.controller.press(r.ctx); await flush();
  const dialog = new Box("confirm"); r.tui.setFocus(dialog); await r.send("\x1b");
  assert.equal(dialog.typed, "\x1b"); assert.equal(r.controller.isOpen(), true);
@@ -54,8 +54,11 @@ test("no listener leak across every close path; kitty esc consumed, release igno
  for (let i = 0; i < 3; i++) {
   let run = r.controller.press(r.ctx); await flush(); for (const c of "ab") await r.send(c);
   await r.send("\x1b[27;1:3u"); assert.equal(r.controller.isOpen(), true); await r.send("\x1b[27u"); await run;
-  run = r.controller.press(r.ctx); await flush(); r.controller.press(r.ctx); await r.send("\x1c"); await run;
-  run = r.controller.press(r.ctx); await flush(); r.controller.press(r.ctx); r.controller.press(r.ctx); await run;
+  run = r.controller.press(r.ctx); await flush(); await r.send("\x1c"); await run;
+  run = r.controller.press(r.ctx); await flush(); r.controller.press(r.ctx); await run;
+  run = r.controller.press(r.ctx); await flush(); r.handle!.unfocus(); await r.send("\x1b[27u"); await run;
  }
- assert.equal(r.listeners(), base); assert.equal(r.editor.typed, "ababab");
+ assert.equal(r.controller.isOpen(), false); assert.equal(r.listeners(), base);
+ assert.equal(r.editor.typed, "", "keys typed while the sidebar had focus never reached the editor");
+ await r.send("a"); assert.equal(r.editor.typed, "a");
 });

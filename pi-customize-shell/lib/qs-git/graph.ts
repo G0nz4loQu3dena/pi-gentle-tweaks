@@ -93,11 +93,31 @@ export async function readRepository(cwd: string, options: { limit?: number; bra
   return { repo: basename(root), branch: branch.trim(), branches, commits: parseLog(raw), total: Number(count.trim()) || 0, isRepository: true };
  } catch { return { ...empty, repo: basename(root), isRepository: true, error: "Git history unavailable; press r to refresh." }; }
 }
-export async function readDetail(cwd: string, hash: string, runner: Runner = runCommand): Promise<string> {
+export interface FileChange { path: string; added: number; removed: number; binary: boolean; }
+export interface CommitDetail { hash: string; author: string; email: string; date: string; timestamp: number; subject: string; body: string; files: FileChange[]; patch: string[]; truncated: boolean; }
+/** Patches are shown line by line; beyond this the view says the diff was truncated. */
+export const MAX_PATCH_LINES = 4000;
+export function parsePatchCap(raw: string, cap = MAX_PATCH_LINES): { lines: string[]; truncated: boolean } {
+ const lines = raw.replace(/\n$/, "").split("\n");
+ return lines.length > cap ? { lines: lines.slice(0, cap), truncated: true } : { lines: raw ? lines : [], truncated: false };
+}
+/** --numstat -z: "added\tremoved\tpath\0" ("-\t-" for binary files; renames are disabled). */
+export function parseNumstat(raw: string): FileChange[] {
+ return raw.split("\0").filter(Boolean).map(entry => {
+  const [added, removed, ...path] = entry.replace(/^\n+/, "").split("\t");
+  const binary = added === "-" && removed === "-";
+  return { path: path.join("\t"), added: binary ? 0 : Number(added) || 0, removed: binary ? 0 : Number(removed) || 0, binary };
+ }).filter(file => file.path);
+}
+export async function readDetail(cwd: string, hash: string, runner: Runner = runCommand): Promise<CommitDetail> {
  if (!/^[a-f0-9]{40,64}$/.test(hash)) throw Error("Invalid commit hash");
- const [message, stat] = await Promise.all([
-  runner("git", ["show", "-s", "--format=%H%n%an <%ae>%n%aI%n%n%B", hash, "--"], cwd),
-  runner("git", ["show", "--stat", "--format=", "--no-ext-diff", "--no-renames", hash, "--"], cwd),
+ const show = ["show", "--no-ext-diff", "--no-renames", "--no-color"];
+ const [message, numstat, patch] = await Promise.all([
+  runner("git", ["show", "-s", "-z", "--format=%H%x00%an%x00%ae%x00%aI%x00%at%x00%s%x00%b", hash, "--"], cwd),
+  runner("git", [...show, "--numstat", "-z", "--format=", hash, "--"], cwd),
+  // A diff over the runner's byte cap is reported as truncated instead of failing the whole view.
+  runner("git", [...show, "--patch", "--format=", hash, "--"], cwd).then(raw => parsePatchCap(raw), () => ({ lines: [] as string[], truncated: true })),
  ]);
- return `${message.trimEnd()}\n\n${stat.trimEnd()}`;
+ const [full, author, email, date, time, subject, body = ""] = message.split("\0");
+ return { hash: full, author, email, date, timestamp: Number(time) || 0, subject, body: body.trim(), files: parseNumstat(numstat), patch: patch.lines, truncated: patch.truncated };
 }
