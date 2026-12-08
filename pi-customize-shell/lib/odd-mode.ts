@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { buildSessionContext, estimateTokens, getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { gentlePiConfigHome } from "./agent-home.ts";
 import { writeJsonAtomic } from "../extensions/history/atomic-write.ts";
 import { effectiveKey, loadKeymaps } from "./keymaps.ts";
@@ -61,15 +61,21 @@ export function registerOddMode(pi: ExtensionAPI, env: NodeJS.ProcessEnv = proce
   if (next !== current && ctx.hasUI && typeof ctx.ui.confirm === "function") {
    // Session-entry timestamps record persistence of the response, unlike the
    // assistant message timestamp, which records when its request started.
-   let cachedTokens: number | undefined;
+   let cachedTokens: number | undefined, conversationTokens = 0;
    try {
     const tokens = ctx.getContextUsage?.()?.tokens;
-    if (typeof tokens === "number" && Number.isFinite(tokens) && tokens >= 20_000) {
-     const last = ctx.sessionManager?.getBranch?.().findLast(entry => entry.type === "message" && entry.message.role === "assistant");
+    const manager = ctx.sessionManager;
+    // Only the conversation is avoidable cost: the fixed prompt and tools of either mode are
+    // re-sent by any new session too. Count what the next request carries (after compaction),
+    // independent of which mode wrote the earlier replies.
+    const messages = manager?.getEntries && manager.getLeafId ? buildSessionContext(manager.getEntries(), manager.getLeafId()).messages : [];
+    const conversation = messages.reduce((sum, message) => sum + estimateTokens(message), 0);
+    if (typeof tokens === "number" && Number.isFinite(tokens) && conversation >= 20_000) {
+     const last = manager?.getBranch?.().findLast(entry => entry.type === "message" && entry.message.role === "assistant");
      const at = last?.timestamp ? Date.parse(last.timestamp) : NaN;
      const age = Date.now() - at;
      const ttl = env.PI_CACHE_RETENTION === "long" ? 3_600_000 : 300_000;
-     if (age >= 0 && age < ttl) cachedTokens = tokens;
+     if (age >= 0 && age < ttl) { cachedTokens = Math.max(tokens, conversation); conversationTokens = conversation; }
     }
    } catch { /* Minimal hosts may not expose context or branch data. */ }
    if (cachedTokens !== undefined) {
@@ -77,7 +83,7 @@ export function registerOddMode(pi: ExtensionAPI, env: NodeJS.ProcessEnv = proce
     try {
      confirmed = await ctx.ui.confirm(
       `Switch to ${oddModeLabel(next)}?`,
-      `This session holds ~${Math.round(cachedTokens / 1000)}k tokens of cached context. Switching ODD mode changes the system prompt and tools, so your next message re-sends all of it uncached (once). Continue?`,
+      `This session holds ~${Math.round(cachedTokens / 1000)}k tokens of cached context, ~${Math.round(conversationTokens / 1000)}k of them conversation. Switching ODD mode changes the system prompt and tools, so your next message re-sends all of it uncached (once). Continue?`,
      );
     } catch {
      // A dialog that cannot be shown (UI disposed, replaced) is never a yes.

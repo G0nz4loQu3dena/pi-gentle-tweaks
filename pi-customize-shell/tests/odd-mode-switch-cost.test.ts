@@ -13,6 +13,15 @@ after(() => mock.restoreAll());
 function response(age: number) {
  return { type: "message", timestamp: new Date(now - age).toISOString(), message: { role: "assistant", timestamp: now - age } };
 }
+/** A session whose context carries `chars` of user text (chars/4 tokens) plus a one-token reply; extra entries go first. */
+function conversation(chars: number, before: object[] = []) {
+ let id = 0; const chain: any[] = [];
+ const add = (entry: any) => { chain.push({ id: `e${++id}`, parentId: chain.at(-1)?.id ?? null, timestamp: new Date(now).toISOString(), ...entry }); };
+ for (const entry of before) add(entry);
+ add({ type: "message", message: { role: "user", content: [{ type: "text", text: "x".repeat(chars) }], timestamp: now } });
+ add({ type: "message", message: { role: "assistant", content: [{ type: "text", text: "ok" }], timestamp: now } });
+ return { getEntries: () => chain, getLeafId: () => chain.at(-1).id };
+}
 function harness(t: any, extra: Record<string, string> = {}) {
  const home = mkdtempSync(join(tmpdir(), "odd-switch-cost-"));
  t.after(() => rmSync(home, { recursive: true, force: true }));
@@ -25,7 +34,7 @@ function harness(t: any, extra: Record<string, string> = {}) {
  const ctx: any = {
   hasUI: true,
   getContextUsage: () => ({ tokens: 151_600, contextWindow: 200_000 }),
-  sessionManager: { getBranch: () => [response(60_000), { type: "message", timestamp: new Date(now).toISOString(), message: { role: "user" } }] },
+  sessionManager: { ...conversation(100_000), getBranch: () => [response(60_000), { type: "message", timestamp: new Date(now).toISOString(), message: { role: "user" } }] },
   ui: {
    confirm: async (title: string, message: string) => { confirms.push([title, message]); return accept; },
    notify: (...args: unknown[]) => notices.push(args),
@@ -70,9 +79,23 @@ test("explicit on switches from lite after confirmation", async t => {
  const h = harness(t); h.seedLite(); await h.command("on");
  assert.equal(h.confirms[0]?.[0], "Switch to ODD?"); h.switched("on");
 });
-test("explicit lite switches after confirmation at the 20k boundary", async t => {
- const h = harness(t); h.ctx.getContextUsage = () => ({ tokens: 20_000 });
- await h.command("lite"); assert.equal(h.confirms.length, 1); assert.match(h.confirms[0][1], /~20k tokens/); h.switched();
+test("explicit lite asks once the conversation itself reaches 20k tokens", async t => {
+ const h = harness(t); Object.assign(h.ctx.sessionManager, conversation(80_000));
+ await h.command("lite"); assert.equal(h.confirms.length, 1);
+ assert.match(h.confirms[0][1], /~152k tokens/); assert.match(h.confirms[0][1], /~20k of them conversation/); h.switched();
+});
+test("a fresh session (fixed prompt and a hello) switches without asking, whatever the prompt size", async t => {
+ const h = harness(t); h.ctx.getContextUsage = () => ({ tokens: 60_000 }); Object.assign(h.ctx.sessionManager, conversation("Hola".length));
+ await h.command(); assert.deepEqual(h.confirms, []); h.switched();
+});
+test("after compaction only the kept context counts", async t => {
+ const h = harness(t);
+ const big = { type: "message", message: { role: "user", content: [{ type: "text", text: "y".repeat(400_000) }], timestamp: now } };
+ const session = conversation(4, [big, { type: "compaction", summary: "short summary", firstKeptEntryId: "e3", tokensBefore: 100_000 }]);
+ Object.assign(h.ctx.sessionManager, session);
+ await h.command(); assert.deepEqual(h.confirms, []); h.switched();
+ const without = harness(t); Object.assign(without.ctx.sessionManager, conversation(4, [big]));
+ await without.command(); assert.equal(without.confirms.length, 1, "the same history without compaction asks");
 });
 for (const [retention, age, asks] of [
  ["", 299_999, true], ["", 300_000, false], ["", 1_800_000, false],
@@ -83,11 +106,12 @@ for (const [retention, age, asks] of [
  h.ctx.sessionManager.getBranch = () => [response(age), { type: "message", timestamp: new Date(now).toISOString(), message: { role: "user" } }];
  await h.command(); assert.equal(h.confirms.length, asks ? 1 : 0); h.switched();
 });
-for (const unavailable of ["small", "no UI", "no confirm", "no usage", "unknown tokens", "no usage method", "no branch method", "no timestamps", "invalid timestamp", "no assistant", "latest assistant unknown"])
+for (const unavailable of ["small", "no session entries", "no UI", "no confirm", "no usage", "unknown tokens", "no usage method", "no branch method", "no timestamps", "invalid timestamp", "no assistant", "latest assistant unknown"])
  test(`${unavailable}: switches without confirmation`, async t => {
   const h = harness(t);
   switch (unavailable) {
-   case "small": h.ctx.getContextUsage = () => ({ tokens: 19_999 }); break;
+   case "small": Object.assign(h.ctx.sessionManager, conversation(79_992)); break;
+   case "no session entries": delete h.ctx.sessionManager.getEntries; break;
    case "no UI": h.ctx.hasUI = false; break;
    case "no confirm": delete h.ctx.ui.confirm; break;
    case "no usage": h.ctx.getContextUsage = () => undefined; break;
