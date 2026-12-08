@@ -50,7 +50,7 @@ Slash commands use **`/qs:*`**, not the former `/gentle:*` namespace; old names 
 
 ### ODD lite for quick tasks
 
-`/qs:odd` or **Alt+O** cycles `on` ↔ `lite`; `/qs:odd lite|on|status` sets or shows it. The choice persists in `odd-mode.json` beside the other Gentle config (`GENTLE_PI_CONFIG_HOME` when set); default is `on`. Busy toggles apply from the next message, never rewrite the current run. The model/status line shows **ODD** or **ODD lite**.
+`/qs:odd` or **Alt+O** cycles `on` ↔ `lite`; `/qs:odd lite|on|status` sets or shows it. The choice persists in `odd-mode.json` beside the other Gentle config (`GENTLE_PI_CONFIG_HOME` when set); default is `on`. Busy toggles apply from the next message, never rewrite the current run. The model/status line shows **ODD** or **ODD lite**. With interactive UI, switching confirms the approximate one-time prompt-cache rewrite cost when context is ≥20k tokens and the last model response is under 5 minutes old (1 hour with `PI_CACHE_RETENTION=long`); cancel keeps the mode unchanged.
 
 Lite keeps identity, persona, reply-language rules and safety guards, but works inline: understand, do the work, run the relevant check once, report concisely. It creates no feature documents or Engram task mirrors, launches no automatic explore/worker/verify agents, makes no automatic commits, and runs no review lifecycle unless asked. Delegation, verifier, commit-slice, context-backstop and todo nags are suppressed; the todo tool remains available. Child and named-agent instructions are unchanged. `on` retains the full workflow. Both modes instruct long generated scripts/documents (>~150 lines) to be written once, patched with targeted edits rather than regenerated, and long scripts to be run from their file.
 

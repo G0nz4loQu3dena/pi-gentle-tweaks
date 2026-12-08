@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { gentlePiConfigHome } from "./agent-home.ts";
 import { writeJsonAtomic } from "../extensions/history/atomic-write.ts";
 import { effectiveKey, loadKeymaps } from "./keymaps.ts";
@@ -53,11 +53,33 @@ export function oddModeForRun(manager: object | undefined, env: NodeJS.ProcessEn
 export function registerOddMode(pi: ExtensionAPI, env: NodeJS.ProcessEnv = process.env): void {
  if (env.GENTLE_PI_AGENTS_CHILD === "1") return;
  const publish = (ctx: { ui: { setStatus?: (key: string, text: string) => void } }, mode: OddMode) => ctx.ui.setStatus?.(ODD_STATUS_KEY, oddModeLabel(mode));
- const change = (arg: string, ctx: { ui: { notify(message: string, type: "info" | "warning" | "error"): void; setStatus?: (key: string, text: string) => void } }) => {
+ const change = async (arg: string, ctx: ExtensionContext) => {
   const current = readOddMode(env);
   if (arg === "status") { publish(ctx, current); ctx.ui.notify(oddModeLabel(current), "info"); return; }
   if (arg !== "" && arg !== "on" && arg !== "lite") { ctx.ui.notify("Usage: /qs:odd [lite|on|status]. ODD unchanged.", "warning"); return; }
   const next: OddMode = arg === "on" || arg === "lite" ? arg : current === "on" ? "lite" : "on";
+  if (next !== current && ctx.hasUI && typeof ctx.ui.confirm === "function") {
+   // Session-entry timestamps record persistence of the response, unlike the
+   // assistant message timestamp, which records when its request started.
+   let cachedTokens: number | undefined;
+   try {
+    const tokens = ctx.getContextUsage?.()?.tokens;
+    if (typeof tokens === "number" && Number.isFinite(tokens) && tokens >= 20_000) {
+     const last = ctx.sessionManager?.getBranch?.().findLast(entry => entry.type === "message" && entry.message.role === "assistant");
+     const at = last?.timestamp ? Date.parse(last.timestamp) : NaN;
+     const age = Date.now() - at;
+     const ttl = env.PI_CACHE_RETENTION === "long" ? 3_600_000 : 300_000;
+     if (age >= 0 && age < ttl) cachedTokens = tokens;
+    }
+   } catch { /* Minimal hosts may not expose context or branch data. */ }
+   if (cachedTokens !== undefined && !await ctx.ui.confirm(
+    `Switch to ${oddModeLabel(next)}?`,
+    `This session holds ~${Math.round(cachedTokens / 1000)}k tokens of cached context. Switching ODD mode changes the system prompt and tools, so your next message re-sends all of it uncached (once). Continue?`,
+   )) {
+    ctx.ui.notify(`ODD unchanged (${oddModeLabel(current)}).`, "info");
+    return;
+   }
+  }
   if (!writeJsonAtomic(join(gentlePiConfigHome(env), ODD_MODE_FILE), { schema: 1, mode: next })) {
    ctx.ui.notify("Could not save ODD mode. ODD unchanged.", "error"); return;
   }
@@ -65,14 +87,14 @@ export function registerOddMode(pi: ExtensionAPI, env: NodeJS.ProcessEnv = proce
   ctx.ui.notify(`${oddModeLabel(next)} — applies from the next message`, "info");
  };
  pi.registerCommand("qs:odd", {
-  description: "Toggle ODD on/lite, or set lite|on|status. Persists; applies from the next message, including while busy. Alt+O cycles by default.",
-  handler: async (args, ctx) => change(args.trim().toLowerCase(), ctx),
+  description: "Toggle ODD on/lite, or set lite|on|status. Persists; applies from the next message, including while busy. Confirms warm prompt-cache cost for large contexts. Alt+O cycles by default.",
+  handler: async (args, ctx) => { await change(args.trim().toLowerCase(), ctx); },
  });
  // /qs:settings owns a saved command shortcut; never also register the default.
  const agentDir = env === process.env ? getAgentDir() : env.PI_CODING_AGENT_DIR || getAgentDir();
  const key = readShortcuts(agentDir)["qs:odd"] ? undefined : effectiveKey("odd", env, loadKeymaps(env).bindings);
  if (key) pi.registerShortcut?.(key as Parameters<ExtensionAPI["registerShortcut"]>[0], {
-  description: "Toggle /qs:odd on/lite (next message)", handler: async ctx => change("", ctx),
+  description: "Toggle /qs:odd on/lite (next message)", handler: async ctx => { await change("", ctx); },
  });
  // The owning gentle-ai startup hook publishes status without adding an await
  // before its epoch guard; shutdown must not revive a stale startup owner.
