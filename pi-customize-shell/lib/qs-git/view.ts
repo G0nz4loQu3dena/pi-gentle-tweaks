@@ -27,9 +27,16 @@ function wrapWords(text: string, width: number): string[] {
  for (const paragraph of text.split("\n")) {
   let row = "";
   for (let word of clean(tabs(paragraph)).split(" ")) {
-   while (visibleWidth(word) > size) {
+   if (visibleWidth(word) > size) {
+    // Split by characters, never by truncateToWidth (it returns a bare reset for a too-wide head).
+    // A character wider than the row still gets its own row, so every step consumes input.
     if (row) { out.push(row); row = ""; }
-    const head = truncateToWidth(word, size, ""); out.push(head); word = word.slice(head.length);
+    let head = "";
+    for (const char of Array.from(word)) {
+     if (head && visibleWidth(head + char) > size) { out.push(head); head = ""; }
+     head += char;
+    }
+    word = head;
    }
    const next = row ? `${row} ${word}` : word;
    if (row && visibleWidth(next) > size) { out.push(row); row = word; } else row = next;
@@ -290,6 +297,12 @@ async function openView(ctx: ExtensionContext, agentDir: string, key: string, de
   const layout=layoutOf;
   const close=()=>{closed=true;disposeEsc();register(undefined);done();};
   const focusView=()=>{handle?.focus();};
+  // Key handling needs the body's length and file anchors; build it once per commit and width.
+  let cachedBody:{detail:GitState["detail"];width:number;body:ReturnType<typeof commitBody>}|undefined;
+  const bodyFor=(detail:CommitDetail|string,width:number)=>{
+   if(cachedBody?.detail!==detail||cachedBody.width!==width) cachedBody={detail,width,body:commitBody(detail,width)};
+   return cachedBody.body;
+  };
   const setDetail=(detail:GitState["detail"])=>{state.detail=detail;state.detailOffset=0;commitOpen=detail!==undefined;};
   async function refresh() {
    const token=++generation;state.loading=true;redraw();
@@ -340,7 +353,7 @@ async function openView(ctx: ExtensionContext, agentDir: string, key: string, de
     const page=Math.max(1,Math.floor((layout().mode==="sidebar"?layout().height-12:tui.terminal.rows-18)/2));
     const delta=matchesKey(data,"down")?1:matchesKey(data,"up")?-1:matchesKey(data,"pageDown")?page:matchesKey(data,"pageUp")?-page:0;
     if(state.detail!==undefined){
-     const body=commitBody(state.detail,Math.max(1,lastWidth-4)),room=commitRoom(tui.terminal.rows),offset=state.detailOffset??0;
+     const body=bodyFor(state.detail,Math.max(1,lastWidth-4)),room=commitRoom(tui.terminal.rows),offset=state.detailOffset??0;
      const last=Math.max(0,body.lines.length-room),commitPage=Math.max(1,room-2);
      const move=matchesKey(data,"pageDown")?commitPage:matchesKey(data,"pageUp")?-commitPage:delta;
      if(move) state.detailOffset=Math.max(0,Math.min(last,offset+move));

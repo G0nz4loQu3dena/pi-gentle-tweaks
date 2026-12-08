@@ -118,3 +118,11 @@ test("children register nothing", t => {
  const h = harness(t, { GENTLE_PI_AGENTS_CHILD: "1" });
  assert.equal(h.commands.size, 0); assert.equal(h.shortcuts.size, 0);
 });
+
+for (const route of ["command", "shortcut"] as const) test(`${route}: a failing confirmation dialog leaves ODD unchanged and says so`, async t => {
+ const h = harness(t);
+ h.ctx.ui.confirm = async () => { throw new Error("ui disposed"); };
+ await assert.doesNotReject(h[route]());
+ assert.deepEqual(h.statuses, []);
+ assert.deepEqual(h.notices, [["ODD unchanged (ODD): the confirmation could not be shown.", "warning"]]);
+});

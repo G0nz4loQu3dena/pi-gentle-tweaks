@@ -72,12 +72,19 @@ export function registerOddMode(pi: ExtensionAPI, env: NodeJS.ProcessEnv = proce
      if (age >= 0 && age < ttl) cachedTokens = tokens;
     }
    } catch { /* Minimal hosts may not expose context or branch data. */ }
-   if (cachedTokens !== undefined && !await ctx.ui.confirm(
-    `Switch to ${oddModeLabel(next)}?`,
-    `This session holds ~${Math.round(cachedTokens / 1000)}k tokens of cached context. Switching ODD mode changes the system prompt and tools, so your next message re-sends all of it uncached (once). Continue?`,
-   )) {
-    ctx.ui.notify(`ODD unchanged (${oddModeLabel(current)}).`, "info");
-    return;
+   if (cachedTokens !== undefined) {
+    let confirmed: boolean;
+    try {
+     confirmed = await ctx.ui.confirm(
+      `Switch to ${oddModeLabel(next)}?`,
+      `This session holds ~${Math.round(cachedTokens / 1000)}k tokens of cached context. Switching ODD mode changes the system prompt and tools, so your next message re-sends all of it uncached (once). Continue?`,
+     );
+    } catch {
+     // A dialog that cannot be shown (UI disposed, replaced) is never a yes.
+     ctx.ui.notify(`ODD unchanged (${oddModeLabel(current)}): the confirmation could not be shown.`, "warning");
+     return;
+    }
+    if (!confirmed) { ctx.ui.notify(`ODD unchanged (${oddModeLabel(current)}).`, "info"); return; }
    }
   }
   if (!writeJsonAtomic(join(gentlePiConfigHome(env), ODD_MODE_FILE), { schema: 1, mode: next })) {

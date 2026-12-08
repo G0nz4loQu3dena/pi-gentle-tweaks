@@ -95,6 +95,33 @@ test("commit view: GitHub-style diff with red removals, green additions, line nu
  const long=renderCommit({...DETAIL,patch:["diff --git a/x b/x","@@ -1 +1 @@","+"+"y".repeat(500)]},80,30,0);assert.ok(long.every(l=>visibleWidth(l)<=80),"long code lines are cut, never wrapped mid-token");
  assert.match(renderCommit("Loading commit…",80,20,0).join("\n"),/Loading commit/);
 });
+test("a character wider than the row never stalls wrapping (one-column commit view)",()=>{
+ const body=commitBody({...DETAIL,subject:"世界 feat",body:"漢字"},1),text=body.lines.join("");
+ assert.ok(body.lines.length>0&&body.lines.length<50);
+ for(const char of "世界漢字feat")assert.ok(text.includes(char),`${char} kept, never dropped`);
+ assert.ok(!body.lines.includes("\x1b[0m"),"no empty reset-only rows");
+ assert.ok(renderCommit({...DETAIL,subject:"世界"},5,12,0).length===12);
+});
+test("commit view keys: n/p jump between files, pgdn/pgup scroll and clamp at both ends",async()=>{
+ const many:CommitDetail={...DETAIL,files:[0,1,2].map(i=>({path:`f${i}.ts`,added:40,removed:0,binary:false})),
+  patch:[0,1,2].flatMap(i=>[`diff --git a/f${i}.ts b/f${i}.ts`,"@@ -0,0 +1,40 @@",...Array.from({length:40},(_,l)=>`+file ${i} line ${l}`)])};
+ let component:any;const theme={fg:(_:string,s:string)=>s,bold:(s:string)=>s};
+ const repo={repo:"fixture",branch:"main",branches:["main"],commits:[commit("a".repeat(40))],total:1,isRepository:true};
+ const deps:any={readRepository:async()=>repo,readDetail:async()=>many,loadContributions:()=>new Promise(()=>{})};
+ const ctx:any={cwd:"/tmp",ui:{custom:(factory:any)=>new Promise<void>(resolve=>{component=factory({terminal:{rows:30,columns:100},requestRender(){},getFocusedComponent:()=>null},theme,{},resolve);})}};
+ const running=openGit(ctx,"/tmp",deps)!;const flush=()=>new Promise<void>(r=>setImmediate(r));await flush();
+ const key=async(s:string)=>{component.handleInput(s);await flush();};
+ const top=()=>component.render(100)[1] as string, position=()=>/(\d+)–(\d+) of (\d+)/.exec(component.render(100).join("\n"))!;
+ await key("\r");assert.match(top(),/feat: graph/);
+ await key("n");assert.match(top(),/▌ f0\.ts/);await key("n");assert.match(top(),/▌ f1\.ts/);
+ await key("p");assert.match(top(),/▌ f0\.ts/);await key("p");assert.match(top(),/feat: graph/);
+ await key("\x1b[6~");const paged=Number(position()[1]);assert.ok(paged>1,"pgdn scrolls");
+ for(let i=0;i<20;i++)await key("\x1b[6~");const end=position();assert.equal(end[2],end[3],"pgdn stops on the last line");
+ await key("n");assert.equal(position()[2],end[3],"n past the last file stays at the end");
+ for(let i=0;i<20;i++)await key("\x1b[5~");assert.equal(position()[1],"1","pgup stops at the top");
+ await key("\x1b[B");assert.equal(position()[1],"2");await key("\x1b[A");await key("\x1b[A");assert.equal(position()[1],"1");
+ await key("\x1b");await key("\x1b");await running;
+});
 test("large diffs are capped with a visible notice",()=>{
  const {lines,truncated}=parsePatchCap(Array.from({length:6000},(_,i)=>`+l${i}`).join("\n"));assert.equal(truncated,true);assert.ok(lines.length<=4000);
  assert.match(commitBody({...DETAIL,truncated:true},80).lines.join("\n"),/Diff truncated/);
