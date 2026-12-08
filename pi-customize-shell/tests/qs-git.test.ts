@@ -74,7 +74,7 @@ test("public overlay input filters, branches, pages, details, refreshes without 
  let component:any,finish:any,options:any;let reads=0,details=0,fetches=0;const requests:any[]=[];
  const theme={fg:(_:string,s:string)=>s,bold:(s:string)=>s};
  const deps:any={readRepository:async(_cwd:string,opts:any)=>{reads++;requests.push(opts);return {...repo,commits:opts.limit>200?[...repo.commits,commit("extra")]:repo.commits};},readDetail:async()=>{details++;return "DETAIL\nfile | 1 +";},loadContributions:()=>{fetches++;return new Promise(()=>{});}};
- const ctx:any={cwd:"/tmp",ui:{custom:(factory:any,config:any)=>new Promise<void>(resolve=>{options=config;finish=resolve;component=factory({terminal:{rows:32,columns:100},requestRender(){}},theme,{},resolve);})}};
+ const ctx:any={cwd:"/tmp",ui:{custom:(factory:any,config:any)=>new Promise<void>(resolve=>{options=config;finish=resolve;component=factory({terminal:{rows:32,columns:100},requestRender(){},isOverlayFocused:()=>false,getFocusedComponent:()=>null},theme,{},resolve);})}};
  const running=openGit(ctx,"/tmp",deps)!;const flush=async()=>{await new Promise<void>(resolve=>setImmediate(resolve));};
  assert.match(component.render(100).join("\n"),/Loading/);await flush();
  assert.equal(fetches,1);assert.match(component.render(100).join("\n"),/commit 0/);

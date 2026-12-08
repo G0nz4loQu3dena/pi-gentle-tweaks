@@ -201,6 +201,10 @@ async function openView(ctx: ExtensionContext, agentDir: string, key: string, de
  };
  try { await ctx.ui.custom<void>((tui,theme,_keys,done)=>{
   size=tui.terminal as typeof size;
+  // Remember the editor's identity before our non-capturing overlay is installed.
+  // The TUI type handed to extensions omits getFocusedComponent; without it esc is never claimed.
+  const focusedNow=():unknown=>(tui as unknown as {getFocusedComponent?:()=>unknown}).getFocusedComponent?.()??null;
+  const editorFocus=focusedNow();
   const state:GitState={repo:ctx.cwd.split(/[\\/]/).at(-1)??"",branch:"",branches:[],commits:[],total:0,isRepository:false,cursor:0,filter:"",selectedBranch:null,contributions:{cached:false,age:0},loading:true};
   const search=new Input();let limit=200,generation=0,detailGeneration=0,lastWidth=80,focused=false,mode:GitLayout["mode"]|undefined,restoreUnfocused=false;
   const redraw=()=>{if(!closed)tui.requestRender();};
@@ -219,10 +223,10 @@ async function openView(ctx: ExtensionContext, agentDir: string, key: string, de
    if(!closed){state.contributions=result;redraw();}
   }
   void refresh();void contributions();
-  // The unfocused sidebar leaves the keyboard to the editor, so esc is claimed before the editor sees it:
-  // it closes the sidebar and is consumed (no abort, no editor clear). While focused the panel handles esc itself.
+  // Input listeners run before focus routing. Claim esc only for the editor we left focused,
+  // never for a newer overlay or an editor-replacing dialog. The focused panel handles esc itself.
   const stopEsc=ctx.ui.onTerminalInput?.(data=>{
-   if(closed||focused||!matchesKey(data,"escape")||isKeyRelease(data))return undefined;
+   if(closed||focused||!editorFocus||focusedNow()!==editorFocus||!matchesKey(data,"escape")||isKeyRelease(data))return undefined;
    close();return {consume:true};
   });
   disposeEsc=()=>{stopEsc?.();};

@@ -10,7 +10,7 @@ The layout follows the terminal width, live, also while the view is open:
 - **Under 110 columns** (half-screen terminals, small windows) → the full-screen view, focused from the start; **Esc** closes it and returns focus to the editor.
 
 
-The key (or `/qs:git`) cycles: closed → open, editor focused → sidebar focused → closed. While the sidebar is focused, ↑↓, PgUp/PgDn, Enter, `/`, `b` and `r` work. **Esc closes the sidebar** whether it is focused or not, and that press is consumed: it does not also abort the agent or clear the editor. In a focused detail view (or while editing the filter) Esc first goes back one level. With the sidebar closed, Esc behaves as usual (including `/qs:double-esc-cancel`).
+The key (or `/qs:git`) cycles: closed → open, editor focused → sidebar focused → closed. While the sidebar is focused, ↑↓, PgUp/PgDn, Enter, `/`, `b` and `r` work. **Esc closes the sidebar** when it or the editor has focus, and that press is consumed: it does not also abort the agent or clear the editor. If another overlay, dialog or picker owns focus, Esc goes to that layer instead and leaves the sidebar open. In a focused detail view (or while editing the filter) Esc first goes back one level. With the sidebar closed, Esc behaves as usual (including `/qs:double-esc-cancel`).
 
 The sidebar is compact: `⎇ branch` and the commit count, one row per commit (lanes, subject, age — no author; the selected row is highlighted only while focused), the most recent contribution weeks that fit with the total and legend, and a hint row (`ctrl+\ focus · esc close`, or `↑↓ enter / b r · esc close` when focused). Commit details (Enter) open inside the sidebar and Esc goes back.
 

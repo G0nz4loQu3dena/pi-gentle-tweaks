@@ -32,7 +32,7 @@ export const KEYMAP_ACTIONS: readonly KeymapAction[] = [
 	{ id: "commands", label: "Command palette", env: "GENTLE_PI_COMMANDS_KEY", defaultKey: "alt+k", command: "qs:commands" },
 	// /qs command defaults are plain-Ctrl keys: they arrive as one legacy byte (0x1c, 0x11, 0x00) in every terminal,
 	// unlike alt+* (Option is not Alt on a Mac terminal by default) or ctrl+shift+* (needs Kitty reporting).
-	// Checked against Pi's app + editor keybindings and herdr (ctrl-1..9, ctrl-tab, ctrl-v). ctrl+q is bound by Pi on Windows only.
+	// Checked against Pi's app + editor keybindings and herdr (ctrl-1..9, ctrl-tab, ctrl-v). ctrl+q is reserved by Pi on Windows and WSL (reported at startup).
 	{ id: "git", label: "Git history", env: "GENTLE_PI_GIT_KEY", defaultKey: "ctrl+\\", command: "qs:git" },
 	{ id: "panel", label: "Activity panel", env: "GENTLE_PI_PANEL_KEY", defaultKey: "ctrl+q", command: "qs:panel" },
 	{ id: "settings", label: "Settings", env: "GENTLE_PI_SETTINGS_KEY", defaultKey: "ctrl+space", command: "qs:settings" },

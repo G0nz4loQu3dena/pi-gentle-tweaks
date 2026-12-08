@@ -2,7 +2,7 @@
 
 Use `/qs:settings` → **Shortcuts** to assign, change or remove a key for any registered `/qs:*` command. Press Enter to record the combination, `s` to save, then `/reload`; see [settings and shortcuts](qs-settings.md) for persistence, conflict warnings and terminal limitations. For fork setup and differences, start with the [owner's guide](../FORK.md).
 
-This table follows registrations in `extensions/*.ts`, including their registration helpers in `lib/`. **—** means no default command-opening key; collapse/stop/push-to-talk keys are not command shortcuts. Defaults can be overridden or disabled. The `/qs:git`, `/qs:panel` and `/qs:settings` defaults are plain Ctrl keys (one legacy byte each) so they work on macOS terminals that do not send Alt for Option; `Ctrl+Q` is bound by Pi itself on Windows only. For Alt defaults on a Mac, enable Option as Alt (Ghostty: `macos-option-as-alt = true`). Availability depends on loaded extensions, session type and Shell mode; `/qs:settings` lists commands registered in the current session. `/qs:panel` also works with Shell off; Shell-only commands such as `/qs:commands`, `/qs:customize` and `/qs:changes` do not.
+This table follows registrations in `extensions/*.ts`, including their registration helpers in `lib/`. **—** means no default command-opening key; collapse/stop/push-to-talk keys are not command shortcuts. Defaults can be overridden or disabled. The `/qs:git`, `/qs:panel` and `/qs:settings` defaults are plain Ctrl keys (one legacy byte each) so they work on macOS terminals that do not send Alt for Option; `Ctrl+Q` is reserved by Pi itself on Windows and WSL (reported at startup). For Alt defaults on a Mac, enable Option as Alt (Ghostty: `macos-option-as-alt = true`). Availability depends on loaded extensions, session type and Shell mode; `/qs:settings` lists commands registered in the current session. `/qs:panel` also works with Shell off; Shell-only commands such as `/qs:commands`, `/qs:customize` and `/qs:changes` do not.
 
 | Command | What it does | Default key |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ This table follows registrations in `extensions/*.ts`, including their registrat
 | `/qs:dev-binary` | Inspect, register or clear the persistent native dev-binary override (`status`, absolute path, `off`); unpinned field testing only. | — |
 | `/qs:doctor` | Run read-only workspace diagnostics. | — |
 | `/qs:double-esc-cancel` | Toggle or set the global double-Esc cancellation preference (`status`, `enable`, `disable`). | — |
-| `/qs:git` | Full-screen local commit graph, branch/filter/detail navigation and cached GitHub profile contributions. [Guide](qs-git.md). | Ctrl+\\ |
+| `/qs:git` | Right sidebar (full screen below 110 columns) with a local commit graph, branch/filter/detail navigation and cached GitHub profile contributions. [Guide](qs-git.md). | Ctrl+\\ |
 | `/qs:guide` | Take an agent-guided tour; `local` steps through without the agent, `stop` ends it. | — |
 | `/qs:images` | List draft image disk paths; requires `GENTLE_PI_IMAGES_DISK_CACHE=session`. | — |
 | `/qs:install-delegation` | Repair or refresh global delegation assets only. | — |
