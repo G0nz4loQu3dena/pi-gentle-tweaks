@@ -13,8 +13,8 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DefaultPackageManager, InteractiveMode, SettingsManager, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Text } from "@earendil-works/pi-tui";
-import { loadConfig, resolveAgentDir, type GentleTweaksConfig } from "./config.ts";
+import { loadConfig, resolveAgentDir, type GentleTweaksConfig, type FooterConfig } from "./config.ts";
+import { insetFooterLine } from "./footer-layout.ts";
 import { buildTargets, newlyEnabled, scalarOverrides, type Resolved } from "./project-guard.ts";
 import { enforceSettingsFile } from "./settings.ts";
 
@@ -23,12 +23,14 @@ const YOLO_KEY = "gentle:yolo";
 const LINE_KEY = "gentle-tweaks:statuses";
 const PATCHED = Symbol.for("gentle-tweaks.patched.v2");
 const STATE = Symbol.for("gentle-tweaks.state.v2");
+const FOOTER_CONFIG = Symbol.for("gentle-tweaks.footer-config.v1");
 
 type Proto = {
 	setExtensionStatus?: (this: unknown, key: string, text: string | undefined) => void;
 	setExtensionWidget?: (this: unknown, key: string, content: unknown, options?: { placement?: string }) => void;
 	resetExtensionUI?: (this: unknown) => void;
 	[PATCHED]?: boolean;
+	[FOOTER_CONFIG]?: FooterConfig;
 };
 
 const g = globalThis as typeof globalThis & { [STATE]?: Map<string, string> };
@@ -41,29 +43,31 @@ function ordered(): [string, string][] {
 	return [...(mode ? [[MODE_KEY, mode] as [string, string]] : []), ...rest, ...(yolo ? [[YOLO_KEY, yolo] as [string, string]] : [])];
 }
 
-function lineContent() {
+function lineContent(config: FooterConfig) {
 	if (statuses.size === 0) return undefined;
 	return (_tui: unknown, theme: { fg: (c: string, s: string) => string }) => {
 		const sep = theme.fg("dim", "  ·  ");
 		const text = ordered().map(([k, v]) => (k === YOLO_KEY ? theme.fg("warning", v) : k === MODE_KEY ? theme.fg("dim", v) : v)).join(sep);
-		return new Text(text, 0, 0); // no padding: aligns with the footer's column 0
+		return { render: (width: number) => [insetFooterLine(text, width, config.margin)], invalidate() {} };
 	};
 }
 
-function patchInteractiveMode(): boolean {
-	const proto = (InteractiveMode as unknown as { prototype: Proto })?.prototype;
+export function patchInteractiveMode(config: FooterConfig, proto = (InteractiveMode as unknown as { prototype: Proto })?.prototype): boolean {
 	if (!proto || typeof proto.setExtensionStatus !== "function" || typeof proto.setExtensionWidget !== "function" ||
 		typeof proto.resetExtensionUI !== "function") return false;
+	proto[FOOTER_CONFIG] = config;
 	if (proto[PATCHED]) return true;
 	const origStatus = proto.setExtensionStatus;
 	const origWidget = proto.setExtensionWidget;
 	const origReset = proto.resetExtensionUI;
-	const repaint = (self: unknown) => origWidget.call(self, LINE_KEY, lineContent(), { placement: "belowEditor" });
-	// Every extension status leaves the footer and goes to one line below the editor.
+	const repaint = (self: unknown) => origWidget.call(self, LINE_KEY, lineContent(proto[FOOTER_CONFIG]!), { placement: "belowEditor" });
+	// All but the configured usage-line statuses move below the editor.
 	proto.setExtensionStatus = function (key, text) {
 		const clean = typeof text === "string" && text.trim() ? text : undefined;
-		if (clean === undefined) statuses.delete(key); else statuses.set(key, clean);
-		origStatus.call(this, key, undefined);
+		const onUsageLine = proto[FOOTER_CONFIG]!.rightStatuses.includes(key);
+		if (clean === undefined || onUsageLine) statuses.delete(key); else statuses.set(key, clean);
+		// Native setStatus updates footerData and requests a TUI render immediately.
+		origStatus.call(this, key, onUsageLine ? clean : undefined);
 		repaint(this);
 	};
 	proto.setExtensionWidget = function (key, content, options) {
@@ -103,7 +107,7 @@ export default function (pi: ExtensionAPI) {
 	// gentle-shell reads GENTLE_PI_SHELL when it loads; setting it here also covers /reload in this
 	// process when the shell rc did not export it. An explicit user value always wins.
 	if (config.gentleShell === "off" && !process.env.GENTLE_PI_SHELL) process.env.GENTLE_PI_SHELL = "off";
-	const patched = config.statusLine ? patchInteractiveMode() : true;
+	const patched = config.statusLine ? patchInteractiveMode(config.footer) : true;
 	const fixed = enforceSettingsFile(agentDir, config.settings);
 	pi.on("session_start", async (_event, ctx) => {
 		if (ctx.mode !== "tui") return;

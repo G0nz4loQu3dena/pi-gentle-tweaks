@@ -21,7 +21,7 @@ export function isNamedAgentStartEvent(event: unknown): boolean {
  return [["agentName"], ["agent"], ["name"], ["agent", "name"], ["subagent", "name"]].some(read);
 }
 export const ODD_MODE_FILE = "odd-mode.json";
-export const ODD_STATUS_KEY = "gentle-pi.odd";
+export const ODD_STATUS_KEY = "qs:odd";
 const runs = new WeakMap<object, OddMode>();
 const boundaries = new WeakMap<object, OddMode>();
 

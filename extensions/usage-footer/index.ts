@@ -2,13 +2,15 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { sessionTotals, type Snapshot } from "./data.ts";
 import { readUsage } from "./query.ts";
 import { footerLines } from "./view.ts";
+import { loadConfig, resolveAgentDir, type FooterConfig } from "../gentle-tweaks/config.ts";
 
 const REFRESH_MS = 60_000;
 const DEADLINE_MS = 15_000;
 type Query = (ctx: ExtensionContext, signal: AbortSignal) => Promise<Snapshot>;
 
 // Injection keeps lifecycle/renderer tests offline. No prompts, tools, payloads or auth policies are changed.
-export function setupFooter(pi: ExtensionAPI, query: Query = readUsage) {
+export function setupFooter(pi: ExtensionAPI, query: Query = readUsage,
+  options: FooterConfig = loadConfig(resolveAgentDir()).config.footer) {
   let ctx: ExtensionContext | undefined;
   let enabled = true;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -67,8 +69,11 @@ export function setupFooter(pi: ExtensionAPI, query: Query = readUsage) {
         dispose() { unsub(); stop(); repaint = () => {}; },
         render(width) {
           if (!ctx) return [];
+          const statuses = [...footerData.getExtensionStatuses()];
           return footerLines(ctx, theme, width, totals, snapshot, footerData.getGitBranch() ?? undefined,
-            [...footerData.getExtensionStatuses().values()], extraInUse, Date.now(), pi.getSettings().compaction?.enabled !== false);
+            statuses.filter(([key]) => !options.rightStatuses.includes(key)).map(([, text]) => text),
+            extraInUse, Date.now(), pi.getSettings().compaction?.enabled !== false, options,
+            options.rightStatuses.flatMap(key => { const text = footerData.getExtensionStatuses().get(key); return text ? [text] : []; }));
         },
       };
     });

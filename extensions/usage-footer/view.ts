@@ -1,5 +1,7 @@
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { stripTerminalSequences, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { defaultConfig, type FooterConfig } from "../gentle-tweaks/config.ts";
+import { footerGeometry, insetFooterLine } from "../gentle-tweaks/footer-layout.ts";
 import { clean, compact, quotaSegments, severity, type Segment, type Snapshot, type Totals } from "./data.ts";
 
 /** Wrap whole groups first; only an individual oversized group is truncated. */
@@ -74,7 +76,10 @@ export function shortenPath(path: string, max: number): string {
 }
 
 export function footerLines(ctx: ExtensionContext, theme: Theme, width: number, totals: Totals, snapshot: Snapshot,
-  branch?: string, statuses: readonly string[] = [], _extraInUse = false, now = Date.now(), autoCompact = true): string[] {
+  branch?: string, statuses: readonly string[] = [], _extraInUse = false, now = Date.now(), autoCompact = true,
+  options: FooterConfig = defaultConfig().footer, rightStatuses: readonly string[] = []): string[] {
+  const outerWidth = width;
+  width = footerGeometry(width, options.margin).innerWidth;
   const fg = (tone: Segment["tone"], s: string) => theme.fg(tone, s);
   // Generic display-only shortening: the user's home directory (from $HOME) is shown as "~".
   const home = process.env.HOME;
@@ -89,7 +94,7 @@ export function footerLines(ctx: ExtensionContext, theme: Theme, width: number, 
   const path = fg("dim", shortenPath(clean(cwd), Math.max(12, room))) + extras;
   const identity = visibleWidth(path) + visibleWidth(model) + 4 <= width
     ? [path + " ".repeat(width - visibleWidth(path) - visibleWidth(model)) + model]
-    : [...wrapTextWithAnsi(model, Math.max(1, width)), ...wrapTextWithAnsi(path, Math.max(1, width))];
+    : [" ".repeat(Math.max(0, width - visibleWidth(model))) + truncateToWidth(model, width), truncateToWidth(path, width)];
   const usage = ctx.getContextUsage();
   const percent = usage?.percent;
   const context = `${percent == null ? "?" : percent.toFixed(1) + "%"} / ${compact(usage?.contextWindow ?? ctx.model?.contextWindow ?? 0)}`;
@@ -100,9 +105,14 @@ export function footerLines(ctx: ExtensionContext, theme: Theme, width: number, 
   const parts = quotaSegments(snapshot, ctx.model?.id ?? "", now);
   const account = parts.filter(p => p.kind !== "meta").map(p => fg(p.tone, p.text));
   // One metrics row, without section labels or secondary account metadata.
-  const lines = width > 0 ? [truncateToWidth(
-    [stats[0], ...account, stats[1]].join(fg("dim", " │ ")), width,
-  )] : [];
+  const metrics = [stats[0], ...account, stats[1]].join(fg("dim", " │ "));
+  const label = rightStatuses.map(value => clean(stripTerminalSequences(value))).filter(Boolean).join(" · ");
+  const indicator = label ? fg("muted", label) : "";
+  // Indicators never displace usage: drop them first, then truncate metrics if necessary.
+  const metricsLine = indicator && visibleWidth(metrics) + 2 + visibleWidth(indicator) <= width
+    ? metrics + " ".repeat(width - visibleWidth(metrics) - visibleWidth(indicator)) + indicator
+    : truncateToWidth(metrics, width);
+  const lines = width > 0 ? [metricsLine] : [];
   if (statuses.length) lines.push(...wrapGroups(statuses, width, fg("dim", "   ·   ")));
-  return [...lines, ...identity].map(line => truncateToWidth(line, width));
+  return [...lines, ...identity].map(line => insetFooterLine(line, outerWidth, options.margin));
 }

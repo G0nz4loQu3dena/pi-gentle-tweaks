@@ -8,7 +8,9 @@ A compact footer for the Pi interactive TUI that shows session token usage, the 
 - The metrics row has no section labels: cumulative input/output tokens, quota windows with a countdown to their reset, and context usage with the auto-compaction marker.
 - Example: `↑ 6 ↓ 851 │ 5h 78% ↻3h7m │ 7d 90% ↻2d2h │ Ctx 2.8% / 500.0k auto`.
 - Cache (R/W/CH), costs, Extra usage, credits, credit resets, plan and refresh age are not shown. Account quotas are account-wide, not exclusive to Pi.
-- The row is truncated to the terminal width and never adds extra rows. The model and path keep their own wrapping; semantic colors and other extensions' statuses are preserved.
+- The metrics row is truncated and never wraps. When path and model cannot share a row, the right-aligned model gets its own row followed by the path/branch row; each is truncated without wrapping. Semantic colors and other extensions' statuses are preserved.
+- Configured right-routed statuses (by default `ODD` / `ODD lite`) sit on the metrics row, aligned with the model's right edge, and disappear before metrics are truncated. ANSI sequences in these labels are stripped before layout.
+- Shared side margins default to 2 columns, shrink to at most 1 below 60 columns and 0 below 40, and are capped to leave at least 20 content columns when the terminal permits, even with an oversized margin setting.
 - Paths under your home directory (`$HOME`) are displayed as `~/…`; long paths are shortened in the middle.
 
 Window percentages show **used** quota (green < 70 %, yellow ≥ 70 %, red ≥ 90 %), not the remaining balance. For Anthropic, the 5h, weekly and model-specific weekly windows are added when present.

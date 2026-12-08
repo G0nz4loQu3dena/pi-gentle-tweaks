@@ -11,6 +11,9 @@ Branch: `feat/customize-shell` (base ccde715, = main). Package: `pi-customize-sh
 - **S4 (scripts + cache)** "Guía de scripts + caché larga: Editar scripts por partes en vez de regenerarlos y activar la caché de 1 h si Pi lo permite." Required: a short prompt rule (both modes): long generated scripts/documents are written to a file once and then patched with edits instead of regenerated whole; if Pi/provider supports long (1 h) prompt-cache retention, enable it for the primary session (document how), else report that it is unsupported.
 - **S5 (proof)** before/after numbers: base prompt + tool tokens in `on` and `lite`, image tokens for a 2000×1129 slide, and the full test suite with no new failures vs base.
 
+- **S6 (footer ODD indicator)** "segun el toggle o combinacion para intercambiar el ODD ... sea visible aqui en el footer, quizas justo arriba de [claude-opus-5-5  anthropic  ◇ medium], pegado a la derecha alineado obviamente". Required: with Gentle Shell off (owner setup: root usage-footer + gentle-tweaks status line), the current ODD mode (`ODD` / `ODD lite`) renders right-aligned on the footer line directly above the model line (the usage line "↑ … ↓ … │ 5h … │ 7d … │ Ctx …"), its right edge aligned with the model line's right edge; it updates immediately on /qs:odd or alt+o; it is not duplicated in the statuses line; narrow widths drop it before truncating usage.
+- **S7 (footer margins)** "meter un poco mas para adentro el contenido sin malograr el responsive, es decir darle como un poquito mas de margin por los lados para que no parezca tan pegado a los bordes". Required: the footer lines (statuses, usage, cwd/model) get a horizontal margin on both sides (default 2 columns, consistent across lines), shrinking to 0–1 on narrow terminals; nothing overflows or wraps.
+
 ## Tasks
 
 - T1 · S1 · worker · ODD lite mode, /qs:odd, cycle key, status indicator, persistence · commit: see git log (done)
@@ -18,6 +21,7 @@ Branch: `feat/customize-shell` (base ccde715, = main). Package: `pi-customize-sh
 - T3 · S3 · worker · tools/skills diet + memoized skill scan · commit: see git log (done, trimming partial)
 - T4 · S4 · worker · script-editing rule + long cache · commit: see git log (done)
 - T5 · S1, S3 · verify (Risk item 3: prompt/tool contract changes) · commit: —
+- T7 · S6, S7 · worker · footer ODD indicator + side margins (no commit until owner confirms, L15) · commit: pending
 - T6 · S5 · parent · measurements, full suite vs base, docs, push main · commit: pending
 
 ## Log
@@ -35,3 +39,9 @@ Branch: `feat/customize-shell` (base ccde715, = main). Package: `pi-customize-sh
 - L11 decision (parent): fix the S3 defect (dedupe only when the same canonical path or identical content; keep scope winners), lite prompt tells the user to switch with /qs:odd on (alt+o) to run a review, restore tools in original registration order, restore the lost qualifiers, commit the verifier's probe tests.
 - L12 evidence fixes: skill dedupe by identity/content keeps scope-winner overrides; lite review → /qs:odd on; restore order preserved; qualifiers restored; probe tests added; focused 985/985. Full suite at 0073edf vs ccde715: 14 HEAD-only failures (pinned texts / activation) → being fixed.
 - L13 evidence: 14 regressions fixed — restored contract-pinned tool texts (ask-user digests, gentle-agents session/admission guidance, gentle_review escalate, todo blocked note) and removed odd-mode's extra startup hook (WeakMap on absent session manager; owner-hook ordering, shutdown epoch). Only test change: prompt-diet budget allows the S4 bullet bytes. No-space copy: 1096/1096.
+- L14 (user, verbatim): "en esta sesion no volver a hacer commit o push hasta confirmacion ok? postreirmente, necesiot que segun el toggle o combinacion para intercambiar el ODD'…6.02.28 PM.png', sea visible aqui en el footer, quizas justo arriba de '…6.02.44 PM.png', pegado a la derecha alineado obaimente, posteriormente '…6.03.11 PM.png', te pedira meter un poco mas para adentro el contenido sin malograr el responsive, es decir darle como un poquito mas de margin por los lados para que no parezca tan pegado a los bordes"
+- L15 limit (owner): no commits or pushes in this session until the owner confirms. d5eb406 is the last commit made before this limit; nothing pushed after ccde715 (main).
+- L16 evidence: PI_CACHE_RETENTION=long added to ~/.zshrc (backup ~/.zshrc.pre-cache-retention-*), verified in a new zsh.
+- L17 evidence T6: full suite ccde715 vs d5eb406 (no-space worktrees): 40 vs 39 fails, 0 HEAD-only, +51 tests.
+- L18 evidence T7 (UNCOMMITTED per L15): qs:odd status published by odd-mode; root footer renders configured right-status keys (default ["qs:odd"]) right-aligned on the usage line, removed from the statuses line; footer.margin default 2, 1 below ~60 cols, 0 below ~40; root npm test 116/116; odd-mode + shell-bar 89/89. Live note: the owner's Pi loads the ROOT package from ~/.pi/agent/git/github.com/G0nz4loQu3dena/pi-gentle-tweaks (at ccde715), so the footer part is not visible until pushed + `pi update`, or the root package entry points to the local repo.
+- L19 evidence: independent verify of T7 → S6 met, S7 blocker (narrow footer dropped cwd/branch line, view.ts:97) fixed with the verifier's regression test (RED → GREEN), plus ANSI stripping and margin cap; usage-footer runtime 17/17, root 120/120, odd-mode/shell-bar/child 96/96. Still uncommitted (L15).

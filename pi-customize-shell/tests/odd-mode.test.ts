@@ -59,8 +59,16 @@ test("toggle, key cycle, status and persistence; invalid arguments do not change
  await odd(h,"bad"); assert.equal(h.notices.at(-1),"Usage: /qs:odd [lite|on|status]. ODD unchanged."); assert.equal(readFileSync(join(h.home,"odd-mode.json"),"utf8"),saved); assert.equal(h.sent.length,0);
  const fresh=harness({},h.home); assert.match(await fresh.prompt(),/ODD lite/);
  assert.ok(fresh.shortcuts.has("alt+o")); await fresh.shortcuts.get("alt+o").handler(fresh.ctx); assert.doesNotMatch(await fresh.prompt(),/## ODD lite/);
- await fresh.shortcuts.get("alt+o").handler(fresh.ctx); assert.match(await fresh.prompt(),/ODD lite/); assert.equal(fresh.statuses.get("gentle-pi.odd"),"ODD lite");
+ await fresh.shortcuts.get("alt+o").handler(fresh.ctx); assert.match(await fresh.prompt(),/ODD lite/); assert.equal(fresh.statuses.get("qs:odd"),"ODD lite");
 });
+test("primary startup publishes persisted status and toggles update it immediately", async () => {
+ const h=harness(); await h.emit("session_start"); assert.equal(h.statuses.get("qs:odd"),"ODD");
+ await odd(h,"lite"); assert.equal(h.statuses.get("qs:odd"),"ODD lite");
+ const fresh=harness({},h.home); await fresh.emit("session_start"); assert.equal(fresh.statuses.get("qs:odd"),"ODD lite");
+ await fresh.shortcuts.get("alt+o").handler(fresh.ctx); assert.equal(fresh.statuses.get("qs:odd"),"ODD");
+ const child=harness({GENTLE_PI_AGENTS_CHILD:"1"}); await child.emit("session_start"); assert.equal(child.statuses.has("qs:odd"),false);
+});
+
 test("busy toggle preserves current run and applies at next before_agent_start", async () => {
  const h=harness(); await h.prompt(); h.busy(); await h.shortcuts.get("alt+o").handler(h.ctx);
  const event={ toolName:"bash", toolCallId:"c", input:{command:"git commit -m test"}, content:[{type:"text",text:"ok"}], isError:false };

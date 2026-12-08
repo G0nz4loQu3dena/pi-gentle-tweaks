@@ -10,6 +10,7 @@ const EXPECTED_DEFAULTS = {
 	gentleShell: "off",
 	statusLine: true,
 	projectWarnings: true,
+	footer: { margin: 2, rightStatuses: ["qs:odd"] },
 	settings: {
 		values: { tuiMode: "regular", quietStartup: "header" },
 		lists: { extensions: ["-builtin:codemode"] },
@@ -28,6 +29,13 @@ test("defaultConfig matches the documented defaults and returns a fresh copy", (
 	const a = defaultConfig();
 	a.settings.lists.extensions.push("-x");
 	assert.deepEqual(defaultConfig(), EXPECTED_DEFAULTS);
+});
+
+test("footer config overrides independently and rejects invalid values", () => {
+ assert.deepEqual(mergeConfig({ footer: { margin: 4, rightStatuses: ["custom"] } }).footer, { margin: 4, rightStatuses: ["custom"] });
+ assert.deepEqual(mergeConfig({ footer: { margin: 0, rightStatuses: [] } }).footer, { margin: 0, rightStatuses: [] });
+ for (const margin of [-1, 1.5, "2", Infinity]) assert.equal(mergeConfig({ footer: { margin } }).footer.margin, 2);
+ assert.deepEqual(mergeConfig({ footer: { rightStatuses: [3] } }).footer.rightStatuses, ["qs:odd"]);
 });
 
 test("resolveAgentDir prefers PI_CODING_AGENT_DIR, else <home>/.pi/agent", () => {

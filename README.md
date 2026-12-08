@@ -185,6 +185,7 @@ Defaults (what you get without the file):
   "gentleShell": "off",
   "statusLine": true,
   "projectWarnings": true,
+  "footer": { "margin": 2, "rightStatuses": ["qs:odd"] },
   "settings": {
     "values": { "tuiMode": "regular", "quietStartup": "header" },
     "lists": { "extensions": ["-builtin:codemode"] },
@@ -197,10 +198,14 @@ Defaults (what you get without the file):
 | --- | --- | --- |
 | `gentleShell` | `"off"` \| `"keep"` | `"off"` sets `GENTLE_PI_SHELL=off` for the Pi process when it is unset. A value you set yourself always wins. `"keep"` does nothing. |
 | `statusLine` | boolean | `true` moves extension statuses to one line below the editor. |
+| `footer.margin` | non-negative integer | Horizontal margin for statuses, usage and cwd/model lines (default 2). Capped at 1 below 60 columns and 0 below 40; oversized settings are bounded to the terminal. |
+| `footer.rightStatuses` | string array | Extension status keys shown right-aligned on the usage line, not duplicated in the statuses line (default `["qs:odd"]`). Any extension can publish these keys. An empty array disables routing. Indicators use the model line's secondary (`muted`) theme role and drop before usage is truncated. |
 | `projectWarnings` | boolean | `true` warns when a trusted project's `.pi/settings.json` overrides your configuration. |
 | `settings.values` | object | Scalar `settings.json` keys. They are restored when they are changed or removed. |
 | `settings.lists` | object of string arrays | List `settings.json` keys. Missing entries are appended. Nothing is removed. |
 | `settings.packageFilters` | object | Per-package resource filters, for example `{ "extensions": [...] }`. They apply only to package entries that already exist in `settings.json`, matched by package name with any `@version` ignored. Packages are never added. A pinned version in the entry is kept. |
+
+`footer` fields override independently; `rightStatuses` replaces the list. The ODD publisher updates `qs:odd` on startup and `/qs:odd` / alt+o toggles; Pi requests a render on status changes. Gentle Shell's own shell-bar layout is unchanged.
 
 **Merge rules.** Top-level keys (`gentleShell`, `statusLine`, `projectWarnings`) override their default one by one. Inside `settings`, each of `values`, `lists` and `packageFilters` **replaces its default object as a whole** when present. If you set `settings.lists`, include the default `"-builtin:codemode"` entry yourself if you want to keep it.
 

@@ -35,13 +35,14 @@ const skip = modules ? false : explicit
   : "Pi not found: set PI_INSTALL_DIR to a Pi install directory or run `npm install` at the repository root";
 const it = (name: string, fn: () => unknown) => skip ? test(name, { skip }, fn) : test(name, fn);
 
-let setupFooter: any, footerLines: any, wrapGroups: any, alignedRows: any, readAnthropicJson: any, visibleWidth: any, sessionTotals: any;
+let setupFooter: any, footerLines: any, wrapGroups: any, alignedRows: any, readAnthropicJson: any, visibleWidth: any, sessionTotals: any, patchInteractiveMode: any;
 if (modules) {
   const require = createRequire(join(modules, "@earendil-works/pi-coding-agent/package.json"));
   const { createJiti } = require("jiti");
   const aliases = Object.fromEntries(["pi-coding-agent", "pi-ai", "pi-tui", "pi-agent-core"].map(p => [`@earendil-works/${p}`, join(modules, "@earendil-works", p, "dist/index.js")]));
   const jiti = createJiti(import.meta.url, { alias: aliases });
   ({ setupFooter } = await jiti.import("../index.ts"));
+  ({ patchInteractiveMode } = await jiti.import("../../gentle-tweaks/index.ts"));
   ({ footerLines, wrapGroups, alignedRows } = await jiti.import("../view.ts"));
   ({ readAnthropicJson } = await jiti.import("../query.ts"));
   ({ visibleWidth } = await jiti.import(join(modules, "@earendil-works/pi-tui/dist/index.js")));
@@ -49,7 +50,7 @@ if (modules) {
 }
 const flush = () => new Promise(resolve => setTimeout(resolve, 10));
 
-function fixture(query: any) {
+function fixture(query: any, statuses = new Map(), options = { margin: 2, rightStatuses: ["qs:odd"] }) {
   const handlers = new Map<string, Function[]>();
   const commands = new Map();
   let component: any;
@@ -62,11 +63,11 @@ function fixture(query: any) {
     ui: { notify() {}, setFooter(f: any) {
       component?.dispose(); component = undefined; factory = f;
       if (!f) { restored = true; return; }
-      component = f({ requestRender() {} }, theme, { onBranchChange: () => () => {}, getGitBranch: () => "main", getExtensionStatuses: () => new Map() });
+      component = f({ requestRender() {} }, theme, { onBranchChange: () => () => {}, getGitBranch: () => "main", getExtensionStatuses: () => statuses });
     } },
   };
   const pi: any = { on(name: string, fn: Function) { handlers.set(name, [...(handlers.get(name) ?? []), fn]); }, registerCommand(name: string, value: any) { commands.set(name, value); }, getSettings: () => ({ compaction: { enabled: true } }) };
-  setupFooter(pi, query);
+  setupFooter(pi, query, options);
   const emit = async (name: string, event = {}, context = ctx) => { for (const fn of handlers.get(name) ?? []) await fn(event, context); };
   return { ctx, emit, commands, theme, get component() { return component; }, get restored() { return restored; } };
 }
@@ -83,6 +84,158 @@ it("footer fits narrow/wide terminals; keeps session data, path, model and custo
     }
   }
   assert.equal(wrapGroups(["a", "b"], 0).length, 0);
+});
+
+it("narrow footer keeps cwd/branch on its own truncated line (no drop)", () => {
+ const f = fixture(async () => ({ state: "unused", checkedAt: 0 }));
+ f.ctx.model = { id: "claude-opus-5-5", provider: "anthropic", reasoning: true, contextWindow: 1000000 };
+ f.ctx.cwd = "/tmp/github/some/deep/project-dir";
+ for (const width of [60, 45, 30]) {
+  const lines = footerLines(f.ctx, f.theme, width, sessionTotals([]), { state: "unused", checkedAt: 0 }, "master", [], false, 0, true);
+  assert.equal(lines.length, 3, `metrics, model, cwd at ${width}`);
+  assert.ok(lines.every((l: string) => visibleWidth(l) <= width));
+  assert.ok(lines[1].includes("claude-"), `model at ${width}`);
+  assert.ok(/project|⎇/.test(lines[2]), `cwd/branch kept at ${width}`);
+ }
+});
+
+it("ODD indicator boundary: hidden until metrics+2+label fit, right edge = model edge", () => {
+ const f = fixture(async () => ({ state: "unused", checkedAt: 0 }));
+ f.ctx.cwd = "/tmp/github/some/deep/project-dir";
+ // Keep the boundary above 60 columns, where the default margins are two per side.
+ const totals = { ...sessionTotals([]), input: 610, output: 187500 };
+ const render = (w: number) => footerLines(f.ctx, f.theme, w, totals, { state: "unused", checkedAt: 0 }, "main", [], false, 0, true, undefined, ["ODD lite"]);
+ const need = visibleWidth(render(200)[0].replace("ODD lite", "").trim()) + 2 + 8 + 4;
+ assert.ok(!render(need - 1)[0].includes("ODD"));
+ assert.ok(render(need)[0].trimEnd().endsWith("ODD lite"));
+ const lines = render(need);
+ const model = lines.find((l: string) => l.includes("gpt-example"));
+ assert.equal(visibleWidth(lines[0].trimEnd()), visibleWidth(model.trimEnd()));
+});
+
+it("right-routed colored statuses strip full ANSI sequences before layout", () => {
+ const f = fixture(async () => ({ state: "unused", checkedAt: 0 }));
+ const render = (label: string) => footerLines(f.ctx, f.theme, 160, sessionTotals([]), { state: "unused", checkedAt: 0 }, "main", [], false, 0, true, undefined, [label]);
+ assert.deepEqual(render("\x1b[31mODD lite\x1b[0m"), render("ODD lite"));
+ assert.deepEqual(render("\x1b]8;;https://example.invalid\x07ODD lite\x1b]8;;\x07"), render("ODD lite"));
+});
+
+it("oversized margins preserve at least 20 content columns across footer and statuses", () => {
+ const f = fixture(async () => ({ state: "unused", checkedAt: 0 }));
+ let widget: any;
+ const proto: any = { setExtensionStatus() {}, setExtensionWidget(_k: string, value: any) { widget = value; }, resetExtensionUI() {} };
+ patchInteractiveMode({ margin: 1000000, rightStatuses: ["qs:odd"] }, proto);
+ proto.resetExtensionUI();
+ const status = "12345678901234567890";
+ proto.setExtensionStatus("custom", status);
+ for (const width of [20, 30, 40, 60, 70, 160]) {
+  const margin = Math.min(1000000, width < 40 ? 0 : width < 60 ? 1 : 1000000, Math.max(0, Math.floor((width - 20) / 2)));
+  assert.equal(widget({}, f.theme).render(width)[0], " ".repeat(margin) + status + " ".repeat(margin));
+  const lines = footerLines(f.ctx, f.theme, width, sessionTotals([]), { state: "unused", checkedAt: 0 }, "main", [], false, 0, true, { margin: 1000000, rightStatuses: ["qs:odd"] });
+  assert.ok(lines.every((l: string) => visibleWidth(l) <= width));
+  assert.ok(lines[1].includes("gpt-example"));
+ }
+ proto.resetExtensionUI();
+});
+
+it("footer routes configured statuses once, requests render and shares responsive margins", () => {
+ const stored = new Map(); let widget: any; let renders = 0;
+ const proto: any = {
+  setExtensionStatus(k: string, v: string) { if (v === undefined) stored.delete(k); else stored.set(k,v); renders++; },
+  setExtensionWidget(_k: string, v: any) { widget = v; }, resetExtensionUI() {},
+ };
+ assert.equal(patchInteractiveMode({ margin: 2, rightStatuses: ["qs:odd", "custom"] }, proto), true);
+ const f = fixture(async () => ({ state: "unused", checkedAt: 0 }));
+ for (const label of ["ODD", "ODD lite"]) {
+  proto.setExtensionStatus("gentle:mode", "Permissions: SUPER-YOLO");
+  const before = renders; proto.setExtensionStatus("qs:odd", label); assert.ok(renders > before);
+  for (const width of [30, 40, 60, 120, 200]) {
+   const margin = width < 40 ? 0 : width < 60 ? 1 : 2;
+   const status = widget({}, f.theme).render(width);
+   assert.equal(status.length, 1); assert.ok(!status[0].includes("ODD"));
+   assert.ok(status[0].startsWith(" ".repeat(margin) + "Permissions"));
+   const lines = footerLines(f.ctx, f.theme, width, sessionTotals([]), { state: "unused", checkedAt: 0 }, "main", [], false, 0, true, undefined, [...stored.values()]);
+   assert.ok(lines.length === 2 || lines.length === 3);
+   assert.ok([...status, ...lines].every((line: string) => visibleWidth(line) <= width));
+   assert.ok([...status, ...lines].every((line: string) => line.endsWith(" ".repeat(margin))));
+   if (width >= 120) {
+    assert.equal(lines[0].trimEnd().endsWith(label), true);
+    assert.equal(visibleWidth(lines[0].trimEnd()), width - margin);
+    assert.equal(visibleWidth(lines[1].trimEnd()), width - margin);
+    assert.equal(lines.join("\n").split(label).length - 1, 1);
+   } else if (width <= 40) assert.ok(!lines[0].includes("ODD"));
+  }
+ }
+ proto.setExtensionStatus("custom", "SECONDARY"); assert.equal(stored.get("custom"), "SECONDARY");
+ proto.setExtensionStatus("qs:odd", undefined); assert.ok(!stored.has("qs:odd"));
+ // /reload reuses the patched prototype but must take the new configuration.
+ patchInteractiveMode({ margin: 4, rightStatuses: ["other"] }, proto);
+ proto.resetExtensionUI();
+ proto.setExtensionStatus("custom", "STATUS");
+ proto.setExtensionStatus("other", "RIGHT");
+ assert.equal(stored.get("other"), "RIGHT");
+ assert.equal(stored.has("custom"), false);
+ assert.equal(widget({}, f.theme).render(120)[0], "    STATUS    ");
+ proto.resetExtensionUI();
+});
+
+test("owner footer plain-text renders at 160, 70, 60, 45 and 30 columns", { skip }, t => {
+ const f = fixture(async () => ({ state: "unused", checkedAt: 0 }));
+ f.ctx.model = { id: "claude-opus-5-5", provider: "anthropic", reasoning: true };
+ f.ctx.cwd = "/tmp/github/some/deep/project-dir";
+ f.ctx.getContextUsage = () => ({ percent: 49.4, contextWindow: 1000000 });
+ const now = 1000000;
+ const report = { capturedAt: now, buckets: [
+  { id: "five_hour", label: "5h", used: 61, unit: "percent", windowMinutes: 300, resetsAt: now / 1000 + 6480 },
+  { id: "seven_day", label: "7d", used: 66, unit: "percent", windowMinutes: 10080, resetsAt: now / 1000 + 237600 },
+ ], metrics: [] };
+ let widget: any;
+ const proto: any = { setExtensionStatus() {}, setExtensionWidget(_k: string, value: any) { widget = value; }, resetExtensionUI() {} };
+ patchInteractiveMode({ margin: 2, rightStatuses: ["qs:odd"] }, proto);
+ proto.resetExtensionUI();
+ proto.setExtensionStatus("gentle:mode", "Permissions: SUPER-YOLO");
+ proto.setExtensionStatus("engram", "🧠 gonzaloquedena · ✓ saved #26");
+ proto.setExtensionStatus("jobs", "⧗ 1 job");
+ proto.setExtensionStatus("gentle:yolo", "💥 SUPER YOLO ON");
+ for (const width of [160, 70, 60, 45, 30]) for (const label of ["ODD", "ODD lite"]) {
+  const totals = { ...sessionTotals([]), input: 610, output: 187500 };
+  const lines = [...widget({}, f.theme).render(width), ...footerLines(f.ctx, f.theme, width, totals,
+   { state: "ready", checkedAt: now, report }, "master", [], false, now, true, undefined, [label])];
+  assert.equal(lines.length, width >= 70 ? 3 : 4);
+  assert.ok(lines.every(line => visibleWidth(line) <= width));
+  if (width === 160) assert.ok(lines[1].trimEnd().endsWith(label));
+  else assert.ok(!lines.join("\n").includes("ODD"));
+  t.diagnostic(`${width} columns / ${label}\n${lines.join("\n").replace(/\x1b\[[0-9;]*m/g, "")}`);
+ }
+ proto.resetExtensionUI();
+});
+
+it("installed footer routes only configured keys and reads updated statuses on every render", async () => {
+ const statuses = new Map([["custom", "CUSTOM"], ["other", "preserved"]]);
+ const f = fixture(async () => ({ state: "unused", checkedAt: 0 }), statuses, { margin: 4, rightStatuses: ["custom"] });
+ await f.emit("session_start"); await flush();
+ let lines = f.component.render(200);
+ assert.ok(lines[0].trimEnd().endsWith("CUSTOM"));
+ assert.equal(visibleWidth(lines[0].trimEnd()), 196);
+ assert.ok(lines.slice(1).join("\n").includes("preserved"));
+ assert.equal(lines.join("\n").split("CUSTOM").length - 1, 1);
+ statuses.set("custom", "UPDATED"); lines = f.component.render(200);
+ assert.ok(lines[0].trimEnd().endsWith("UPDATED")); assert.ok(!lines.join("\n").includes("CUSTOM"));
+ await f.emit("session_shutdown");
+});
+
+it("indicator drops before usage truncation and custom margins apply", () => {
+ const f = fixture(async () => ({ state: "unused", checkedAt: 0 }));
+ const render = (width: number, statuses: string[] = [], options?: any) => footerLines(f.ctx, f.theme, width, sessionTotals([]), { state: "unused", checkedAt: 0 }, "main", [], false, 0, true, options, statuses);
+ const base = render(200)[0].trimEnd().trimStart();
+ const width = visibleWidth(base) + 4;
+ assert.equal(render(width, ["ODD lite"])[0], render(width)[0]);
+ for (const margin of [0, 4]) {
+  const lines = render(200, ["CUSTOM"], { margin, rightStatuses: ["custom"] });
+  assert.equal(lines.length, 2);
+  assert.equal(visibleWidth(lines[0].trimEnd()), 200 - margin);
+  assert.ok(lines[0].trimEnd().endsWith("CUSTOM"));
+ }
 });
 
 it("shared responsive grid aligns separators across sections and wrapped lines", () => {

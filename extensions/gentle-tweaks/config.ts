@@ -24,10 +24,13 @@ export type SettingsConfig = {
 	packageFilters: Record<string, PackageFilter>;
 };
 
+export type FooterConfig = { margin: number; rightStatuses: string[] };
+
 export type GentleTweaksConfig = {
 	gentleShell: "off" | "keep";
 	statusLine: boolean;
 	projectWarnings: boolean;
+	footer: FooterConfig;
 	settings: SettingsConfig;
 };
 
@@ -36,6 +39,7 @@ export function defaultConfig(): GentleTweaksConfig {
 		gentleShell: "off",
 		statusLine: true,
 		projectWarnings: true,
+		footer: { margin: 2, rightStatuses: ["qs:odd"] },
 		settings: {
 			values: { tuiMode: "regular", quietStartup: "header" },
 			lists: { extensions: ["-builtin:codemode"] },
@@ -75,6 +79,11 @@ export function mergeConfig(user: unknown): GentleTweaksConfig {
 	if (user.gentleShell === "off" || user.gentleShell === "keep") config.gentleShell = user.gentleShell;
 	if (typeof user.statusLine === "boolean") config.statusLine = user.statusLine;
 	if (typeof user.projectWarnings === "boolean") config.projectWarnings = user.projectWarnings;
+	if (isObject(user.footer)) {
+		const { margin, rightStatuses } = user.footer;
+		if (typeof margin === "number" && Number.isSafeInteger(margin) && margin >= 0) config.footer.margin = margin;
+		if (isStringArray(rightStatuses)) config.footer.rightStatuses = [...new Set(rightStatuses)];
+	}
 	const settings = user.settings;
 	if (isObject(settings)) {
 		if (isObject(settings.values)) config.settings.values = { ...settings.values };
